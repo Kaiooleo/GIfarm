@@ -797,6 +797,16 @@
     return o;
   }
   const weaponAt = (ST, wp) => grow(ST, ST.weapons[wp.id], wp.from, wp.up);
+  /** Os sets da build: um (4 peças) ou dois (2 + 2). */
+  const setsOf = (p) =>
+    p.art ? [p.art.set, p.art.mix && p.art.set2].filter(Boolean) : [];
+  /** Qual set farmar: no 2 + 2, o que tem menos peças prontas. */
+  function farmSet(p) {
+    const on = Object.values((p.art && p.art.p) || {});
+    const n = (id) => on.filter((x) => x.set === id).length;
+    const [a, b] = setsOf(p);
+    return b && n(b) < Math.min(2, n(a)) ? b : a;
+  }
   /** Quantas peças de cada set estão equipadas: [[id, peças], ...] */
   function setsOn(pieces) {
     const n = new Map();
@@ -855,8 +865,8 @@
     const seen = new Set();
     const artifacts = (i) => {
       const p = acc.plans[i];
-      const set =
-        p.art && p.art.s === "farm" && DB.sets.find((x) => x.id === p.art.set);
+      const id = p.art && p.art.s === "farm" && farmSet(p);
+      const set = id && DB.sets.find((x) => x.id === id);
       if (!set || !set.dom || left < 20) return;
       const n = Math.floor(left / 20);
       grant(
@@ -1087,6 +1097,8 @@
     mainValue,
     weaponAt,
     setsOn,
+    setsOf,
+    farmSet,
     sheet,
     nextLevel,
     prevLevel,

@@ -341,10 +341,14 @@
   const phaseOf = (i) => L.phase(acc().plans[i], each[i]);
   const setOf = (p) =>
     p.art && p.art.set && DB.sets.find((x) => x.id === p.art.set);
+  const setNames = (p) =>
+    L.setsOf(p)
+      .map((id) => setById(id).n)
+      .join(" + ");
   function status(p, r) {
     const ph = L.phase(p, r);
     if (ph === "done") return "Completo";
-    if (ph === "art") return setOf(p) ? setOf(p).n : "Escolher o set";
+    if (ph === "art") return setNames(p) || "Escolher o set";
     if (r.ready) return "Pronto para upar";
     if (!r.open) return "Metas prontas";
     if (!r.resin) return "Falta coletar";
@@ -358,11 +362,11 @@
     const r = each[i];
     const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
     const w = when[i];
-    const set = setOf(p);
+    const set = setNames(p);
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}${slim ? " slim" : ""}">${back(id)}<div class="info">
       <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
       ${r.open ? meter(r.progress) : ""}
-      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set.n)}</b></span>` : ""}</div>
+      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set)}</b></span>` : ""}</div>
       <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei tudo</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
@@ -503,6 +507,13 @@
   // ---------- Ficha ----------
   const weaponPic = (w) =>
     `<div class="ic r${w.r}">${sprite("weapons", w.id, w.n)}</div>`;
+  /** Ícone de um talento: 0 ataque normal (igual por arma), 1 e 2 do personagem. */
+  const skillPic = (id, k) =>
+    `<span class="sk">${sprite(
+      "skills",
+      k ? id + (CH[id].vars ? elOf(id) : "") + "se"[k - 1] : CH[id].w,
+      TAL[k],
+    )}</span>`;
   const stars = (n) =>
     `<span class="stars r${n}" role="img" aria-label="${n} estrelas">${"★".repeat(n)}</span>`;
   /** Texto da passiva no refinamento `ref` (1 a 5), com os valores em destaque. */
@@ -542,11 +553,29 @@
       }
       <div class="two">${levelField("wfrom", "Nível atual", { n: p.wp.from, up: p.wp.up }, `data-wp="${p.id}"`)}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp }, `data-wp="${p.id}"`)}</div></article>`;
   }
+  /** O set da build: um de 4 peças ou dois de 2. */
   function setBox(p) {
     const s = setOf(p);
     if (!s)
       return `<button type="button" class="btn" data-do="sets" data-v="${p.id}">Escolher set</button>`;
-    return `<article class="gear"><div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
+    const mix = !!p.art.mix;
+    const two = mix && p.art.set2 && setById(p.art.set2);
+    const mode = `<div class="seg refs" role="group" aria-label="Combinação">${[
+      [0, "4 peças"],
+      [1, "2 + 2"],
+    ]
+      .map(
+        ([k, n]) =>
+          `<button type="button" data-do="mix" data-v="${p.id}:${k}" aria-pressed="${!!k === mix}">${n}</button>`,
+      )
+      .join("")}</div>`;
+    const half = (x, act) =>
+      x
+        ? `<div class="top half">${setPic(x)}<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><button type="button" class="btn" data-do="${act}" data-v="${p.id}">Trocar</button></div><div class="fx"><p><b>2 peças</b>${esc(x.p2)}</p></div>`
+        : `<button type="button" class="btn" data-do="${act}" data-v="${p.id}">Escolher o segundo set</button>`;
+    if (mix)
+      return `<article class="gear">${mode}${half(s, "sets")}<hr />${half(two, "sets2")}</article>`;
+    return `<article class="gear">${mode}<div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
       <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div>${setText(s)}</article>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
@@ -599,7 +628,7 @@
     const low = o ? !L.prevLevel(o) : t[0] === 1;
     const b = (act, d, sign, label, off, on) =>
       `<button type="button" ${on ? 'class="on"' : ""} data-do="${act}" data-v="${v}:${d}" aria-label="${label}: ${name}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
-    return `<h3>${name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
+    return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
       <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b><small>Atual</small>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b><small>Meta</small>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
       ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
@@ -628,7 +657,7 @@
   function talentBox(p, goals, edit) {
     const rows = TAL.map((n, k) => {
       const g = goals.find((x) => x.k === "t" + k);
-      return `<div class="aim">${g ? goalBits(p, g) : `<h3>${n}</h3>${edit}`}</div>`;
+      return `<div class="aim">${g ? goalBits(p, g) : `<h3>${skillPic(p.id, k)}${n}</h3>${edit}`}</div>`;
     }).join("");
     return `<article class="goal">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
   }
@@ -671,7 +700,7 @@
     `<div class="build">${section("Arma", weaponBox(p, p.wp && L.weaponOf(DB, p.wp)))}${section("Set de artefatos", setBox(p))}</div>`;
   function partArt(p) {
     const now = p.art ? p.art.s : "no";
-    const set = setOf(p);
+    const sets = L.setsOf(p).map(setById);
     return (
       section("Peças", pieceCards(p)) +
       section(
@@ -680,8 +709,8 @@
       ) +
       section(
         "Onde farmar",
-        set
-          ? `<div class="cards"><article class="card"><h3>${esc(set.dom || set.n)}</h3><p class="dim">${esc([set.place, set.n].filter(Boolean).join(" · "))}</p></article></div>`
+        sets.length
+          ? `<div class="cards">${sets.map((s) => `<article class="card"><h3>${esc(s.dom || s.n)}</h3><p class="dim">${esc([s.place, s.n].filter(Boolean).join(" · "))}</p></article>`).join("")}</div>`
           : `<button type="button" class="btn" data-do="sets" data-v="${p.id}">Escolher set</button>`,
       )
     );
@@ -1060,12 +1089,12 @@
     const tal = TAL.map((name, k) => {
       const h = acc().have[p.id] || {};
       const v = (p.tal && p.tal[k] && p.tal[k][0]) || (h.tal && h.tal[k]);
-      return `<div${v === 10 ? ' class="top10"' : ""}><b>${v || "–"}</b><span>${name}</span></div>`;
+      return `<div${v === 10 ? ' class="top10"' : ""}>${skillPic(p.id, k)}<b>${v || "–"}</b><span>${name}</span></div>`;
     }).join("");
     const on = L.setsOn(pieces)
       .map(([id, c]) => {
         const s = setById(id);
-        return `<div class="on">${setPic(s)}<div><h3>${esc(s.n)}</h3><p class="dim">${c >= 4 ? "4 peças" : "2 peças"}</p></div></div>`;
+        return `<div class="active">${setPic(s)}<div><h3>${esc(s.n)}</h3><p class="dim">${c >= 4 ? "4 peças" : "2 peças"}</p></div></div>`;
       })
       .join("");
     return `<div class="sum"><div class="side">
@@ -1090,7 +1119,7 @@
         const v = `${p.id}:${slot}`;
         const [name, n] = SLOT[slot];
         if (!x)
-          return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${setOf(p) ? setPic(setOf(p), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
+          return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${L.farmSet(p) ? setPic(setById(L.farmSet(p)), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
         for (const [k, q] of x.subs) sum[k] = (sum[k] || 0) + q;
         const s = setById(x.set);
         return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main]}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
@@ -1162,8 +1191,8 @@
     const now =
       kind === "piece"
         ? draft.x.set
-        : kind === "set"
-          ? p.art && p.art.set
+        : kind === "set" || kind === "set2"
+          ? p.art && p.art[kind]
           : p.wp && p.wp.id;
     choice = { kind, id, now, at: now };
     const c = CH[id];
@@ -1646,7 +1675,7 @@
         x: old
           ? clone(old)
           : {
-              set: p.art && p.art.set,
+              set: L.farmSet(p),
               lv: 20,
               main: slot === "goblet" ? el : L.SLOTS[slot][0],
               subs: [],
@@ -1668,6 +1697,16 @@
     },
     weapons: (v) => openChoice("weapon", +v),
     sets: (v) => openChoice("set", +v),
+    sets2: (v) => openChoice("set2", +v),
+    mix: (v) => {
+      const [id, on] = v.split(":").map(Number);
+      change((a) => {
+        const art = a.plans[idx(id)].art;
+        if (on) art.mix = true;
+        else delete art.mix;
+      });
+      if (on && !acc().plans[idx(id)].art.set2) openChoice("set2", id);
+    },
     look: (v) => {
       choice.at = +v;
       look();
@@ -1682,10 +1721,18 @@
       dlg.close();
       change((a) => {
         const p = a.plans[idx(id)];
-        if (kind === "set") {
+        if (kind === "set" || kind === "set2") {
           p.art = Object.assign({ s: "no" }, p.art);
-          if (!x) return delete p.art.set;
-          p.art.set = x;
+          if (!x) {
+            delete p.art[kind];
+            // sem o primeiro, o segundo sobe
+            if (kind === "set" && p.art.mix && p.art.set2)
+              p.art.set = p.art.set2;
+            if (!p.art.set || p.art.set === p.art.set2) delete p.art.set2;
+            return;
+          }
+          p.art[kind] = x;
+          if (p.art.set === p.art.set2) delete p.art.set2;
           if (p.art.s === "no") p.art.s = "farm";
           return;
         }

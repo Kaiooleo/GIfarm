@@ -42,6 +42,20 @@
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
+/* com uma janela aberta, a página de trás não rola */
+html {
+  scrollbar-gutter: stable;
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog,
+dialog .list,
+dialog .body,
+dialog .pick,
+dialog textarea {
+  overscroll-behavior: contain;
+}
 [hidden] {
   display: none !important;
 }
@@ -550,7 +564,7 @@ button.char {
 }
 .aim {
   display: grid;
-  grid-template-columns: 130px 380px minmax(0, 1fr) 124px;
+  grid-template-columns: 160px 380px minmax(0, 1fr) 124px;
   gap: 8px 20px;
   align-items: center;
 }
@@ -788,6 +802,36 @@ button:disabled {
   color: var(--ink);
   font-size: 16px;
 }
+.sk {
+  display: block;
+  flex: none;
+  width: 44px;
+}
+.sk i {
+  display: block;
+  aspect-ratio: 1;
+}
+.aim h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.aim .sk {
+  width: 30px;
+}
+.gear hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.half .ic {
+  width: 60px;
+}
+.half h3 {
+  font-size: 18px;
+}
+
 /* resumo */
 .sum {
   display: grid;
@@ -814,6 +858,10 @@ button:disabled {
   text-align: center;
   line-height: 1.25;
 }
+.tals3 .sk {
+  width: 48px;
+  margin: 0 auto 4px;
+}
 .tals3 b {
   display: block;
   font-size: 26px;
@@ -826,12 +874,12 @@ button:disabled {
   color: var(--dim);
   font-size: 14px;
 }
-.on {
+.active {
   display: flex;
   gap: 12px;
   align-items: center;
 }
-.on .ic {
+.active .ic {
   width: 52px;
 }
 .sheet {
@@ -1022,7 +1070,6 @@ dialog.wide {
   display: grid;
   gap: 18px;
   align-content: start;
-  overscroll-behavior: contain;
 }
 .tiles {
   display: grid;

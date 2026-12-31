@@ -3,6 +3,8 @@
  *   img/mats.webp   ícones dos materiais (paimon.moe)
  *   img/weapons.webp  armas (paimon.moe)
  *   img/sets.webp  as cinco peças de cada set (Genshin Optimizer)
+ *   img/skills.webp  Habilidade e Supremo (Genshin Optimizer) e o ataque
+ *     normal de cada tipo de arma (paimon.moe)
  *   img/chars.webp  retratos dos personagens (Genshin Optimizer)
  *   img/card/ID.webp  cartão de visita, usado de fundo
  *   tools/icones/  imagens avulsas dos materiais que o paimon.moe não tem
@@ -57,7 +59,8 @@ async function sheet(files, cols, size, out) {
     },
   })
     .composite(parts)
-    .webp({ quality: 76 })
+    // a transparência sem perda é o que mais pesa; em 60 não se nota
+    .webp({ quality: 76, alphaQuality: 60, effort: 6 })
     .toFile(path.join(img, out));
   console.log(
     out,
@@ -133,6 +136,38 @@ async function sheet(files, cols, size, out) {
     96,
     "sets.webp",
   );
+  // posição = id do personagem (e elemento, no Viajante) + "s" ou "e"; o ataque
+  // normal é o mesmo para todos que usam a arma
+  const normal = {
+    SWORD_ONE_HAND: "keqing",
+    BOW: "ganyu",
+    POLE: "hu_tao",
+    CLAYMORE: "noelle",
+    CATALYST: "nahida",
+  };
+  const both = (id, k) => [
+    [id + "s", k + " habilidade", find(k, /^Skill_S_.*?(_01)?(_HD)?\.png$/)],
+    [id + "e", k + " supremo", find(k, /^Skill_E_/)],
+  ];
+  const skills = await sheet(
+    [
+      ...Object.entries(normal).map(([w, k]) => [
+        w,
+        w,
+        path.join(items, "../skills", k, "talent_1.png"),
+      ]),
+      ...DB.chars.flatMap((c) =>
+        c.vars
+          ? Object.keys(c.vars).flatMap((el) =>
+              both(c.id + el, "traveler" + el.toLowerCase()),
+            )
+          : both(c.id, c.k),
+      ),
+    ],
+    20,
+    80,
+    "skills.webp",
+  );
   const card = [];
   for (const c of DB.chars) {
     const f = find(c.k, /^UI_NameCardPic_.*_P\.png$/);
@@ -147,7 +182,7 @@ async function sheet(files, cols, size, out) {
   fs.writeFileSync(
     path.join(__dirname, "../icons.js"),
     "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
-      JSON.stringify({ mats, weapons, sets, chars: faces, card }) +
+      JSON.stringify({ mats, weapons, sets, skills, chars: faces, card }) +
       ";\n",
   );
 })();

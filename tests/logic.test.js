@@ -591,3 +591,13 @@ test("2 + 2 peças soma os dois efeitos; 1 peça não conta", () => {
     [b, 2],
   ]);
 });
+
+test("no 2 + 2, farma o set que tem menos peças", () => {
+  const f = (p, mix = true) => L.farmSet({ art: { set: 1, set2: 2, mix, p } });
+  const x = (set) => ({ set });
+  assert.equal(f({}), 1);
+  assert.equal(f({ flower: x(1), plume: x(1) }), 2);
+  assert.equal(f({ flower: x(2), plume: x(2) }), 1);
+  assert.equal(f({ flower: x(1), plume: x(1) }, false), 1);
+  assert.equal(L.farmSet({}), undefined);
+});
