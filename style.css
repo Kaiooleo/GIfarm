@@ -850,6 +850,12 @@ dialog.wide {
   border-color: var(--ink);
   background: var(--lift);
 }
+.tiles small {
+  display: block;
+  margin-top: 3px;
+  color: var(--dim);
+  font-size: 13px;
+}
 .tiles .ic {
   width: 68px;
 }

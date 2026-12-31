@@ -71,6 +71,10 @@ npm run build:icons -- ../paimon-moe ../genshin-optimizer
 npm test
 ```
 
+## Versões do jogo
+
+A versão de cada set e arma vem da genshin-db; a data de cada versão fica em `tools/versions.json` ([GGSeason](https://ggseason.com/blog/genshin-impact-all-versions-dates/) e [Senseos](https://senseos.gg/guides/genshin-impact/genshin-version-history/), iguais entre si). A cada versão nova, acrescentar a data antes de `npm run build:data`.
+
 ## Créditos
 
 Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). Retratos e cartões: [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial. O ícone é um recorte da arte de desejo da Navia (paimon.moe, `characters/full/navia.png`).

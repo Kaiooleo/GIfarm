@@ -514,6 +514,12 @@
         );
   const weaponStats = (w) =>
     `<div class="attrs"><div><span>ATQ no nível 90</span><b>${w.atk}</b></div><div><span>${esc(w.st)}</span><b>${esc(w.sv)}</b></div></div>`;
+  // do mais novo ao mais antigo; na mesma versão, por nome
+  const newest = (x, y) =>
+    DB.versions[y.v].localeCompare(DB.versions[x.v]) ||
+    x.n.localeCompare(y.n, "pt");
+  const since = (x) =>
+    `<p class="dim">Versão ${x.v} · ${dayMonth(DB.versions[x.v])} de ${DB.versions[x.v].slice(0, 4)}</p>`;
   const PIECES = [4, 2, 5, 1, 3]; // flor, pluma, areia, cálice, tiara
   const setPic = (s, n = 4) =>
     `<div class="ic r5">${sprite("sets", `${s.id}${n}`, s.n)}</div>`;
@@ -981,20 +987,25 @@
     choice = { kind, id, now, at: now };
     const c = CH[id];
     const tile = (x, pic, words) =>
-      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}</span></button>`;
+      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind === "set" ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
     const group = (name, html) =>
       `<div class="group">${name ? `<h3>${name}</h3>` : ""}<div class="tiles">${html}</div></div>`;
     let list;
     let filter = "";
-    if (kind === "set")
-      list = group(
-        "",
-        DB.sets
-          .map((s) => tile(s, setPic(s), [s.n, s.en, s.p2, s.p4].join(" ")))
-          .join(""),
-      );
-    else {
-      const mine = DB.weapons.filter((w) => w.w === c.w);
+    if (kind === "set") {
+      const byYear = {};
+      for (const s of [...DB.sets].sort(newest)) {
+        const y = DB.versions[s.v].slice(0, 4);
+        byYear[y] =
+          (byYear[y] || "") +
+          tile(s, setPic(s), [s.n, s.en, s.p2, s.p4].join(" "));
+      }
+      list = Object.keys(byYear)
+        .sort((x, y) => y - x)
+        .map((y) => group(y, byYear[y]))
+        .join("");
+    } else {
+      const mine = DB.weapons.filter((w) => w.w === c.w).sort(newest);
       list = [5, 4, 3]
         .map((r) =>
           group(
@@ -1035,8 +1046,8 @@
     const ref = (at === now && acc().plans[idx(id)].wp?.ref) || 1;
     const body =
       kind === "set"
-        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><div class="ics five">${PIECES.map((n) => setPic(x, n)).join("")}</div>${setText(x)}`
-        : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
+        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${PIECES.map((n) => setPic(x, n)).join("")}</div>${setText(x)}`
+        : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
     $("look").innerHTML =
       `<div class="body">${body}</div>` +
       (at === now

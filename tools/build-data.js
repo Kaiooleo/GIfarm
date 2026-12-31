@@ -11,6 +11,12 @@ const path = require("path");
 const g = require("genshin-db");
 const L = require("../logic.js");
 const exp = require("./exp.json");
+// Data de cada versão do jogo; acrescentar a nova antes de gerar
+const versions = require("./versions.json");
+const versionOf = (x) => {
+  if (!versions[x.version]) throw new Error("versão sem data: " + x.version);
+  return x.version;
+};
 
 const PT = { resultLanguage: "Portuguese", queryLanguages: ["English"] };
 const all = (fn) => fn("names", { matchCategories: true });
@@ -297,7 +303,7 @@ for (const name of all(g.weapons)) {
       asPairs(L.weaponAscendCost({ fams }, w, i)),
       name + " ascensão " + i,
     );
-  weapons.push(Object.assign(w, weaponInfo(pt)));
+  weapons.push(Object.assign(w, weaponInfo(pt), { v: versionOf(en) }));
 }
 
 // Sets de artefatos 5 estrelas e o domínio em que caem (os de chefe não têm).
@@ -313,6 +319,7 @@ for (const name of all(g.artifacts)) {
     id: a.id,
     n: a.name,
     en: name,
+    v: versionOf(a),
     p2: a.effect2Pc,
     p4: a.effect4Pc,
     dom: d && d.name.replace(/\s+[IVX]+$/, "").replace(/^[^:]+:\s*/, ""),
@@ -333,6 +340,7 @@ const data = {
   mats,
   sets: sets.sort(cmp),
   exp,
+  versions,
 };
 fs.writeFileSync(
   path.join(__dirname, "../data.js"),
