@@ -109,6 +109,47 @@
       (a) =>
         a && Array.isArray(a.plans) && a.stock && typeof a.stock === "object",
     );
+  // ---------- Nível e ascensão ----------
+  // Como no jogo: 80/80 falta ascender, 80/90 já ascendeu. "80/?" é de quem veio
+  // de um arquivo que não diz; conta como não ascendido até a pessoa responder.
+  const capOf = (n, up) =>
+    [...L.CAPS, 90].find((c) => c > n || (c === n && !(up && n < 90)));
+  const lvText = (n, up, ask) => `${n}/${ask ? "?" : capOf(n, up)}`;
+  /** Campo de nível: lista com os limites, mais um número para os do meio. */
+  function levelField(id, label, o, attrs, empty) {
+    const list = [[1, false]];
+    [...L.CAPS, 90].forEach((c) =>
+      list.push([c, false], ...(c < 90 ? [[c, true]] : [])),
+    );
+    const val = (n, up) => n + (up ? "+" : "");
+    const now = o.n ? val(o.n, o.up) + (o.ask ? "?" : "") : "";
+    const opts = list.map(([n, up]) => [val(n, up), lvText(n, up)]);
+    if (o.n && !opts.some(([v]) => v === now))
+      opts.push([now, lvText(o.n, o.up, o.ask)]);
+    opts.sort((x, y) => parseInt(x[0]) - parseInt(y[0]));
+    if (empty) opts.unshift(["", "–"]);
+    return `<label class="lvl">${label}<select id="${id}" ${attrs || ""}>${opts.map(([v, t]) => `<option value="${v}" ${v === now ? "selected" : ""}>${t}</option>`).join("")}<option value="x">Outro nível</option></select><input id="${id}n" ${attrs || ""} type="number" min="1" max="90" inputmode="numeric" placeholder="1 a 90" aria-label="${label}: outro nível" hidden /></label>`;
+  }
+  function readLevel(id) {
+    const v = $(id).value;
+    if (v === "x") {
+      const n = Math.floor(+$(id + "n").value);
+      return n >= 1 && n <= 90 ? { n, up: false } : null;
+    }
+    return v
+      ? { n: parseInt(v), up: v.includes("+"), ask: v.includes("?") }
+      : null;
+  }
+  /** Junta atual e meta; a meta nunca fica atrás do atual. */
+  function levels(a, b) {
+    const o = { from: a.n, to: Math.max(a.n, b.n) };
+    if (a.up) o.up = true;
+    if (a.ask) o.ask = true;
+    if (b.up && o.to === b.n) o.toUp = true;
+    if (o.up && o.to === o.from) o.toUp = true;
+    return o;
+  }
+
   /** Guarda em `have` os níveis atuais que o plano informa. */
   function note(a, p) {
     const h = (a.have[p.id] = a.have[p.id] || {});
@@ -116,6 +157,7 @@
     if (p.lv) {
       h.lv = p.lv.from;
       h.up = !!p.lv.up;
+      h.ask = !!p.lv.ask;
     }
     if (p.tal)
       h.tal = p.tal.map((t, k) => (t ? t[0] : (h.tal && h.tal[k]) || 0));
@@ -306,7 +348,7 @@
     if (!r.open) return "Metas prontas";
     if (!r.resin) return "Falta coletar";
     const w = when[idx(p.id)];
-    return `${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
+    return `${p.lv && p.lv.ask ? lvText(p.lv.from, false, true) + " · " : ""}${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
   }
   function hero(id, buttons, side) {
     const c = CH[id];
@@ -388,7 +430,7 @@
         const top = `${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3>`;
         if (own)
           out.later.push(
-            `<button type="button" class="char ${elOf(c.id)}" data-do="new" data-v="${c.id}">${top}<p>${own.lv ? "Nível " + own.lv : "Sem meta"}</p></button>`,
+            `<button type="button" class="char ${elOf(c.id)}" data-do="new" data-v="${c.id}">${top}<p>${own.lv ? "Nível " + lvText(own.lv, own.up, own.ask) : "Sem meta"}</p></button>`,
           );
         else
           out.none.push(
@@ -458,24 +500,16 @@
   }
 
   // ---------- Ficha ----------
-  const step = (a, up, b, bup) =>
-    a === b && !!up === !!bup
-      ? `${a}${up ? "✦" : ""}`
-      : `${a}${up ? "✦" : ""} → ${b}${bup ? "✦" : ""}`;
+  const step = (a, b) => (a === b ? `${a}` : `${a} → ${b}`);
+  const lvStep = (o) => step(lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp));
   const weaponPic = (w) =>
     `<div class="ic r${w.r}">${sprite("weapons", w.id, w.n)}</div>`;
   /** A arma do personagem: qual é, nível atual e meta. */
   function weaponBox(p, w) {
     if (!w)
       return `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`;
-    const field = (k, label) =>
-      `<label>${label}<input id="w${k}" data-wp="${k}" data-id="${p.id}" type="number" min="1" max="90" inputmode="numeric" value="${p.wp[k]}" /></label>`;
-    const check = (k, label, at) =>
-      L.CAPS.includes(p.wp[at])
-        ? `<label class="chk"><input id="w${k}" data-wp="${k}" data-id="${p.id}" type="checkbox" ${p.wp[k] ? "checked" : ""} /> ${label}</label>`
-        : "<span></span>";
     return `<div class="weapon"><button type="button" class="chosen" data-do="weapons" data-v="${p.id}">${w.id ? weaponPic(w) : ""}<span><strong>${esc(w.n || "Arma a definir")}</strong><small>${w.r} estrelas · Trocar</small></span></button>
-      <fieldset>${field("from", "Nível atual")}${field("to", "Meta")}${check("up", "Já elevei neste nível", "from")}${check("toUp", "Elevar ao chegar", "to")}</fieldset></div>`;
+      <fieldset>${levelField("wfrom", "Nível atual", { n: p.wp.from, up: p.wp.up }, `data-wp="${p.id}"`)}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp }, `data-wp="${p.id}"`)}</fieldset></div>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
@@ -492,10 +526,9 @@
     const r = each[i];
     const w = p.wp && L.weaponOf(DB, p.wp);
     const goals = [];
-    if (p.lv)
-      goals.push(["Nível", step(p.lv.from, p.lv.up, p.lv.to, p.lv.toUp)]);
+    if (p.lv) goals.push(["Nível", lvStep(p.lv)]);
     (p.tal || []).forEach(
-      (t, k) => t && goals.push([TAL[k], step(t[0], 0, t[1], 0)]),
+      (t, k) => t && goals.push([TAL[k], step(t[0], t[1])]),
     );
     const f = a.focus.indexOf(id);
     const art = p.art || { s: "no" };
@@ -529,6 +562,12 @@
           ? `<div class="goals">${goals.map(([n, v]) => `<div><span>${esc(n)}</span><b>${v}</b></div>`).join("")}</div>`
           : '<p class="dim">Sem meta</p>',
       ) +
+      (p.lv && p.lv.ask
+        ? section(
+            `Já ascendeu no ${p.lv.from}?`,
+            `<div class="seg"><button type="button" data-do="asc" data-v="${id}:0">Não, ${lvText(p.lv.from, false)}</button><button type="button" data-do="asc" data-v="${id}:1">Sim, ${lvText(p.lv.from, true)}</button></div>`,
+          )
+        : "") +
       section("Arma", weaponBox(p, w)) +
       section(
         "Artefatos",
@@ -835,11 +874,6 @@
       Array.from({ length: to - from + 1 }, (_, k) => from + k)
         .map((n) => `<option ${n === v ? "selected" : ""}>${n}</option>`)
         .join("");
-    const level = (pre, o) => `
-      <label>Atual<input name="${pre}from" type="number" min="1" max="90" value="${o.from || ""}" /></label>
-      <label>Meta<input name="${pre}to" type="number" min="1" max="90" value="${o.to || ""}" /></label>
-      <label class="chk"><input name="${pre}up" type="checkbox" ${o.up ? "checked" : ""} /> Já elevei neste nível</label>
-      <label class="chk"><input name="${pre}toUp" type="checkbox" ${o.toUp ? "checked" : ""} /> Elevar ao chegar</label>`;
     open(`<form id="edit" novalidate>
       <div class="row">${face(c.id)}<h2>${esc(c.n)}</h2></div>
       ${
@@ -856,7 +890,7 @@
               )}</select></label><label>Gêmeo<select name="twin"><option value="M">Aether</option><option value="F" ${acc().opt.twin === "F" ? "selected" : ""}>Lumine</option></select></label></fieldset>`
           : ""
       }
-      <fieldset><legend>Nível</legend>${level("l", lv)}</fieldset>
+      <fieldset><legend>Nível</legend>${levelField("lfrom", "Atual", { n: lv.from, up: lv.up, ask: lv.ask }, "", true)}${levelField("lto", "Meta", { n: lv.to, up: lv.toUp }, "", true)}</fieldset>
       ${TAL.map((n, k) => {
         const t = (p.tal && p.tal[k]) || [];
         return `<fieldset><legend>${n}</legend><label>Atual<select name="t${k}a">${opts(1, 10, t[0])}</select></label><label>Meta<select name="t${k}b">${opts(1, 10, t[1])}</select></label></fieldset>`;
@@ -867,28 +901,18 @@
   }
   function readEdit(form) {
     const f = new FormData(form);
-    const range = (pre, what) => {
-      const a = f.get(pre + "from");
-      const b = f.get(pre + "to");
-      if (!a && !b) return null;
-      const o = { from: +a, to: +b };
-      if (
-        ![o.from, o.to].every((n) => Number.isInteger(n) && n >= 1 && n <= 90)
-      )
-        throw what + ": preencha atual e meta entre 1 e 90.";
-      if (o.to < o.from) throw what + ": a meta está abaixo do nível atual.";
-      if (f.get(pre + "up") && L.CAPS.includes(o.from)) o.up = true;
-      if (f.get(pre + "toUp") && L.CAPS.includes(o.to)) o.toUp = true;
-      if (o.up && o.to === o.from && L.CAPS.includes(o.to)) o.toUp = true;
-      return o;
-    };
     const p = { id: editing.p.id };
     if (editing.p.art) p.art = editing.p.art;
     if (editing.p.wp) p.wp = editing.p.wp;
     if (f.get("el")) p.el = f.get("el");
     if (editing.p.off) p.off = true;
-    const lv = range("l", "Nível");
-    if (lv) p.lv = lv;
+    const from = readLevel("lfrom");
+    const to = readLevel("lto");
+    if ($("lfrom").value || $("lto").value) {
+      if (!from || !to) throw "Nível: escolha o atual e a meta, entre 1 e 90.";
+      if (to.n < from.n) throw "Nível: a meta está abaixo do nível atual.";
+      p.lv = levels(from, to);
+    }
     const tal = TAL.map((n, k) => {
       const a = +f.get(`t${k}a`);
       const b = +f.get(`t${k}b`);
@@ -987,19 +1011,19 @@
         }
         for (const c of g.chars) {
           const h = (a.have[c.id] = a.have[c.id] || {});
-          // sem talentos lidos, a elevação também é só um palpite do leitor
-          const up = !c.tal && h.lv === c.lv ? !!h.up : c.up;
-          h.lv = c.lv;
-          h.up = up;
+          // quem não lê talentos também não lê a ascensão: pergunta, a não ser
+          // que ela já fosse conhecida neste mesmo nível
+          const known = c.tal || !L.CAPS.includes(c.lv);
+          const same = h.lv === c.lv && !h.ask;
+          const up = known ? c.up && L.CAPS.includes(c.lv) : same && !!h.up;
+          const ask = !known && !same;
+          Object.assign(h, { lv: c.lv, up, ask });
           if (c.tal) h.tal = c.tal;
           if (c.el) a.have[c.id].el = c.el;
           const p = a.plans.find((x) => x.id === c.id);
           if (!p || (c.el && c.el !== p.el)) continue;
           if (p.lv) {
-            p.lv.from = c.lv;
-            p.lv.to = Math.max(p.lv.to, c.lv);
-            delete p.lv.up;
-            if (up && L.CAPS.includes(c.lv)) p.lv.up = true;
+            p.lv = levels({ n: c.lv, up, ask }, { n: p.lv.to, up: p.lv.toUp });
           }
           (p.tal || []).forEach((t, k) => {
             if (t && c.tal) p.tal[k] = [c.tal[k], Math.max(t[1], c.tal[k])];
@@ -1095,6 +1119,7 @@
       };
       const lv = { from: h.lv || "", to: 90 };
       if (h.up) lv.up = true;
+      if (h.ask) lv.ask = true;
       openEdit(-1, { id: +v, lv, tal: [t(0), t(1), t(2)] });
     },
     got: (v) =>
@@ -1105,6 +1130,15 @@
     },
     edit: (v) => openEdit(+v, clone(acc().plans[+v])),
     pick: (v) => openPick(+v),
+    asc: (v) => {
+      const [id, up] = v.split(":").map(Number);
+      change((a) => {
+        const p = a.plans[idx(id)];
+        const { from, to, toUp } = p.lv;
+        p.lv = levels({ n: from, up: !!up }, { n: to, up: toUp });
+        note(a, p);
+      });
+    },
     weapons: (v) => openWeapons(+v),
     setweapon: (v) => {
       const [id, wid] = v.split(":").map(Number);
@@ -1275,6 +1309,11 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.matches(".lvl select")) {
+      const other = t.value === "x";
+      $(t.id + "n").hidden = !other;
+      if (other) return $(t.id + "n").focus();
+    }
     if (t.dataset.mat) {
       const n = Math.max(0, Math.floor(+t.value || 0));
       t.value = n;
@@ -1295,21 +1334,14 @@
       }
       save();
     } else if (t.dataset.wp) {
-      const key = t.dataset.wp;
-      change((a) => {
-        const w = a.plans[idx(+t.dataset.id)].wp;
-        if (t.type === "checkbox") {
-          if (t.checked) w[key] = true;
-          else delete w[key];
-        } else {
-          w[key] = Math.min(90, Math.max(1, Math.floor(+t.value || 1)));
-          // a meta nunca fica abaixo do nível atual
-          w.to = Math.max(w.to, w.from);
-        }
-        if (!L.CAPS.includes(w.from)) delete w.up;
-        if (!L.CAPS.includes(w.to)) delete w.toUp;
-        if (w.up && w.from === w.to) w.toUp = true;
-      });
+      const from = readLevel("wfrom");
+      const to = readLevel("wto");
+      if (from && to)
+        change((a) => {
+          const w = a.plans[idx(+t.dataset.wp)].wp;
+          ["from", "to", "up", "toUp"].forEach((k) => delete w[k]);
+          Object.assign(w, levels(from, to));
+        });
     } else if (t.id === "sort") {
       sort = t.value;
       $("roster").innerHTML = roster();

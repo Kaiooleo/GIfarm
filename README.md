@@ -37,6 +37,10 @@ Detalhes:
 - Nível de Mundo 9: chefes normais e o Lobo do Norte rendem 20% a mais, estimativa da [BWIKI](https://wiki.biligame.com/ys/%E6%8E%89%E8%90%BD%E7%B3%BB%E7%BB%9F%E5%AD%A6/%E5%B8%B8%E7%94%A8%E6%95%B0%E6%8D%AE). No chefe normal, são 3 drops certos e 1 chance em 15 do quarto.
 - Não conta bônus de fabricação, eventos, missões nem lojas.
 
+## Nível e ascensão
+
+Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp`). `80/?` (`ask`) é de quem veio do GI Helper, que não informa a ascensão: conta como não ascendido até a pessoa responder na ficha.
+
 ## Fases
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.

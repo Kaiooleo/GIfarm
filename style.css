@@ -576,6 +576,9 @@ button.char {
   color: var(--dim);
   font-size: 14px;
 }
+.lvl input {
+  margin-top: 6px;
+}
 .weapons {
   display: grid;
   gap: 14px;
