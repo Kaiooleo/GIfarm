@@ -795,7 +795,7 @@ test("aponta status diferentes do jogo, e aceita vitrine fechada", () => {
 test("rolls sem arredondar: dão a tabela do jogo e o total exato", () => {
   for (const id in EK.rolls) {
     const [k, v, q] = EK.rolls[id];
-    if (L.TOP[k]) assert.ok(Math.abs(L.TOP[k] * q - v) < 6e-5, k + q);
+    if (L.TOP[k]) assert.ok(Math.abs(L.TOP[k] * q - v) < 5.01e-5, k + q);
   }
   const [n] = L.readEnka(DB, EK, sample).chars;
   const { total: x } = L.sheet(ST, {

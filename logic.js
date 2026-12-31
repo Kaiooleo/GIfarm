@@ -1037,13 +1037,12 @@
     cryo_dmg_: 46,
   };
   // A tabela de rolls arredonda na 4ª casa, e o erro soma. Estes são os máximos
-  // que, vezes 70, 80, 90 e 100%, dão a tabela toda e os totais do jogo.
+  // que, vezes 70, 80, 90 e 100%, dão a tabela toda e os totais do jogo. Vida%
+  // e ATQ% ficam de fora: neles a própria tabela é que bate.
   const TOP = {
     critRate_: 0.03885,
     critDMG_: 0.0777,
     enerRech_: 0.06475,
-    hp_: 0.058273,
-    atk_: 0.058273,
     def_: 0.072875,
   };
   const SLOT_NO = {
