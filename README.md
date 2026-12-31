@@ -78,7 +78,7 @@ npm test
 
 ## Busca pelo UID
 
-`readEnka` lê a vitrine de personagens do jogo pelo [Enka.Network](https://github.com/EnkaNetwork/API-docs): nível, elevação, talentos, constelações, arma e artefatos, com os rolls exatos. O site tenta buscar direto; se o navegador não deixar, abre os dados para copiar e colar. Importar soma aos personagens que já existem e não mexe nas metas. A resposta traz os status do jogo, e `panelDiff` compara com os calculados aqui. O UID fica só no navegador. `enka.js` sai de `npm run build:enka -- ../enka`.
+`readEnka` lê a vitrine de personagens do jogo pelo [Enka.Network](https://github.com/EnkaNetwork/API-docs): nível, elevação, talentos, constelações, arma e artefatos, com os rolls exatos. O UID fica nos Ajustes, e o botão abre os dados em outra aba para copiar e colar, porque o Enka não deixa outros sites lerem a resposta direto. Importar soma aos personagens que já existem e não mexe nas metas. A resposta traz os status do jogo, e `panelDiff` compara com os calculados aqui. O UID fica só no navegador. `enka.js` sai de `npm run build:enka -- ../enka`.
 
 ## Versões do jogo
 

@@ -1443,6 +1443,8 @@
     open(`<div class="stack"><div class="row"><h2>Ajustes</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
       <fieldset><legend>Conta</legend>
         <label class="full">Nome<input id="cname" maxlength="40" value="${esc(acc().name)}" /></label>
+        <label class="full">UID<input id="cuid" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(o.uid || "")}" /></label>
+        <p class="hot full" id="uiderr" role="alert" hidden>O UID tem 9 ou 10 números.</p>
         <label>Servidor<select id="cserver">${sel(
           [
             ["america", "América"],
@@ -1460,7 +1462,7 @@
         )}</select></label></fieldset>
       <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
       <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div>
-      <div class="row"><button type="button" class="btn" data-do="uid">Buscar pelo UID</button></div>
+      <div class="row"><button type="button" class="btn" data-do="uid">Buscar personagens</button></div>
       <p class="legal">Site de fã, não oficial. Imagens e nomes do jogo: © HoYoverse.</p></div>`);
   }
 
@@ -1550,65 +1552,39 @@
     );
   }
   // ---------- Busca pelo UID (Enka.Network) ----------
-  const enkaUrl = (uid) => `https://enka.network/api/uid/${uid}/`;
-  const cache = {}; // { uid: [json, até quando vale] } — o Enka pede para esperar o ttl
-  function openUid(msg) {
-    open(`<form id="uid" class="stack" novalidate><div class="row"><h2>Buscar pelo UID</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <label>UID<input name="uid" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(acc().opt.uid || "")}" /></label>
-      <p class="hot" id="err" role="alert" ${msg ? "" : "hidden"}>${esc(msg || "")}</p>
-      <div class="row"><button class="btn main">Buscar</button></div></form>`);
-  }
-  async function fetchUid(uid) {
-    if (!/^\d{9,10}$/.test(uid)) return openUid("O UID tem 9 ou 10 números.");
-    acc().opt.uid = uid;
-    save();
-    const old = cache[uid];
-    if (old && old[1] > Date.now()) return showEnka(old[0]);
-    const b = document.querySelector("#uid .main");
-    b.disabled = true;
-    b.textContent = "Buscando…";
-    let r;
-    try {
-      r = await fetch(enkaUrl(uid));
-    } catch {
-      return $("uid") && openManual(uid); // o navegador não deixou ler
-    }
-    const why = {
-      400: "O Enka não reconheceu esse UID.",
-      404: "Não achei essa conta. Confira o UID.",
-      424: "O jogo está em manutenção. Tente mais tarde.",
-      429: "Muitas buscas seguidas. Espere um pouco.",
-    };
-    if (!$("uid")) return; // fechou antes de chegar
-    if (!r.ok)
-      return openUid(
-        why[r.status] || "O Enka não respondeu. Tente de novo mais tarde.",
-      );
-    try {
-      const json = await r.json();
-      cache[uid] = [json, Date.now() + (json.ttl || 60) * 1000];
-      if ($("uid")) showEnka(json);
-    } catch {
-      openUid("O Enka mandou uma resposta que não entendi.");
+  // O Enka não deixa outros sites lerem a resposta: ela abre em outra aba, e a
+  // pessoa copia e cola.
+  const enkaUrl = () => `https://enka.network/api/uid/${acc().opt.uid}/`;
+  const validUid = (v) => /^\d{9,10}$/.test(v);
+  function setUid(v) {
+    const ok = v === "" || validUid(v);
+    $("uiderr").hidden = ok;
+    if (ok) {
+      acc().opt.uid = v;
+      save();
     }
   }
-  /** Sem acesso direto: abre os dados em outra aba para copiar e colar. */
-  function openManual(uid) {
-    open(`<div class="stack"><div class="row"><h2>Buscar pelo UID</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <p>O navegador não deixou ler o Enka direto.</p>
-      <ol><li><a href="${enkaUrl(uid)}" target="_blank" rel="noreferrer">Abra os seus dados</a></li><li>Selecione tudo e copie</li><li>Cole aqui</li></ol>
-      <textarea id="paste" rows="6" aria-label="Cole os dados do Enka aqui"></textarea>
-      <div class="row"><button type="button" class="btn main" data-do="load">Continuar</button></div></div>`);
+  function searchUid() {
+    const v = $("cuid").value.trim();
+    setUid(v);
+    if (!validUid(v)) {
+      $("uiderr").hidden = false;
+      return $("cuid").focus();
+    }
+    window.open(enkaUrl(), "_blank", "noopener,noreferrer");
+    openEnka();
   }
-  const showEnka = (json) => {
-    const e = L.readEnka(DB, EK, json);
-    if (e) openShowcase(e);
-    else openUid("O Enka mandou uma resposta que não entendi.");
-  };
+  function openEnka(msg) {
+    open(`<div class="stack"><div class="row"><h2>Buscar</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      ${msg ? `<p class="hot" role="alert">${esc(msg)}</p>` : ""}
+      <ol><li>Copie tudo da <a href="${enkaUrl()}" target="_blank" rel="noopener noreferrer">aba do Enka</a></li><li>Cole aqui</li></ol>
+      <textarea id="paste" class="auto" rows="5" aria-label="Cole os dados do Enka aqui"></textarea></div>`);
+    $("paste").focus();
+  }
   let show = null;
   function openShowcase(e) {
     if (!e.chars.length)
-      return openUid(
+      return openEnka(
         "A vitrine está vazia ou fechada. No jogo, ponha os personagens nela e ligue Mostrar detalhes dos personagens.",
       );
     show = e;
@@ -2085,7 +2061,7 @@
     replace: () => applyImport(true),
     mergein: () => applyImport(false),
     backup,
-    uid: () => openUid(),
+    uid: searchUid,
     takeshow: takeShowcase,
     copy: copyData,
     paste: openPaste,
@@ -2104,10 +2080,14 @@
   dlg.addEventListener("mousedown", (e) => {
     if (e.target === dlg && dlg.classList.contains("wide")) dlg.close();
   });
+  // na busca, colar já basta: não precisa de botão
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "cuid") $("uiderr").hidden = true;
+    if (e.target.matches("#paste.auto") && e.target.value.trim())
+      importText(e.target.value);
+  });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
-    if (e.target.id === "uid")
-      return void fetchUid(e.target.elements.uid.value.trim());
     if (e.target.id === "piece") {
       try {
         readPiece(true);
@@ -2205,7 +2185,8 @@
     } else if (t.id === "file") {
       if (t.files[0]) t.files[0].text().then(importText);
       t.value = "";
-    } else if (t.id === "cname")
+    } else if (t.id === "cuid") setUid(t.value.trim());
+    else if (t.id === "cname")
       change((a) => (a.name = t.value.trim() || "Minha conta"));
     else if (t.id === "cserver") {
       day = null;
