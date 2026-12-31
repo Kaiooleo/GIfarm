@@ -1092,8 +1092,8 @@
         <div class="attrs"><div><span>ATQ</span><b>${num(at.atk)}</b></div>${sub ? `<div><span>${STAT[sub]}</span><b>${statText(sub, at[sub])}</b></div>` : ""}</div><div class="fx"><p><b>${esc(w.pn)}</b>${passive(w, p.wp.ref || 1)}</p></div>`
           : `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
       }</article>
-      <div class="tals3">${tal}</div></div>
-      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article>${sets ? `<article class="gear">${sets}</article>` : ""}</div></div>`;
+      <div class="tals3">${tal}</div>${sets ? `<article class="gear">${sets}</article>` : ""}</div>
+      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article></div></div>`;
   }
 
   // ---------- Peças de artefato ----------
