@@ -2,7 +2,8 @@
  * App instalável e uso sem internet (mesma ideia do CMcomps).
  * - Código e dados: sempre pergunta ao servidor se há versão nova; a cópia
  *   guardada só entra sem internet.
- * - Imagens: mostra a cópia na hora e confere a nova em segundo plano.
+ * - Imagens: mostra a cópia na hora e confere a nova em segundo plano. As folhas
+ *   de ícones levam a versão no endereço (`?h`); ao chegar uma, a antiga sai.
  */
 const CACHE = "genshin-farm";
 const CORE = [
@@ -17,11 +18,6 @@ const CORE = [
   "app.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
-  "img/mats.webp",
-  "img/chars.webp",
-  "img/weapons.webp",
-  "img/sets.webp",
-  "img/skills.webp",
 ];
 
 self.addEventListener("install", (event) => {
@@ -48,7 +44,14 @@ self.addEventListener("fetch", (event) => {
         cache.match(req).then((hit) => {
           const fresh = fetch(req)
             .then((res) => {
-              if (res.ok) cache.put(req, res.clone());
+              if (res.ok) {
+                const copy = res.clone();
+                event.waitUntil(
+                  cache
+                    .delete(url.pathname, { ignoreSearch: true })
+                    .then(() => cache.put(req, copy)),
+                );
+              }
               return res;
             })
             .catch(() => hit || Response.error());

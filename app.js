@@ -266,7 +266,7 @@
       )}</i>`;
     const x = ((i % s.cols) / (s.cols - 1)) * 100;
     const y = s.rows > 1 ? (Math.floor(i / s.cols) / (s.rows - 1)) * 100 : 0;
-    return `<i style="background-image:url(img/${set}.webp);background-size:${s.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
+    return `<i style="background-image:url(img/${set}.webp?${s.h});background-size:${s.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
   }
   const icon = (id, label) => {
     const m = DB.mats[id];

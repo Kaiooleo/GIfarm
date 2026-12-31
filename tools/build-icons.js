@@ -17,6 +17,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const crypto = require("crypto");
 const sharp = require("sharp");
 const DB = require("../data.js");
 
@@ -70,7 +71,14 @@ async function sheet(files, cols, size, out) {
     "- sem imagem:",
     missing.join(", ") || "nenhuma",
   );
-  return { pos, rows, cols };
+  // versão da imagem: vai no endereço, para o cache nunca juntar uma folha
+  // antiga com posições novas
+  const h = crypto
+    .createHash("md5")
+    .update(fs.readFileSync(path.join(img, out)))
+    .digest("hex")
+    .slice(0, 8);
+  return { pos, rows, cols, h };
 }
 
 (async () => {
