@@ -307,9 +307,12 @@
       mora: 0,
     },
   };
-  // Drop do chefe normal por Nível de Mundo: 2 + 55,56% no 8. No 9 o jogo
-  // garante 3; a chance do 4º não é conhecida e fica de fora.
-  const BOSS_DROP = { 8: 2.5556, 9: 3 };
+  // Chefe normal: 2 + 55,56% no Nível de Mundo 8. No 9, a BWIKI estima 20% a
+  // mais (3,07): 3 garantidos, que o jogo confirma, e 1 em 15 de vir o 4º.
+  // O Lobo do Norte também ganha 20%; os outros semanais não mudam.
+  const WL9 = 1.2;
+  const BOSS_DROP = { 8: 2.5556, 9: 2.5556 * WL9 };
+  const WOLF = 29020101;
   // Chefe semanal: 2 + 40%, um terço de cada tipo; Solvente dos Sonhos em 33%.
   const WEEK_DROP = 2.4;
   const SOLVENT = 0.33;
@@ -378,17 +381,17 @@
   }
   const runsFor = (lack, src, got) => estimate(tierGoals(lack, src, got));
   /** Chefe semanal: `kinds` = quantos dos três tipos servem. */
-  function weekRuns(n, kinds) {
+  function weekRuns(n, kinds, drop = WEEK_DROP) {
     const p = Math.min(1, kinds / 3);
     const solvent = p < 1 ? SOLVENT : 0;
     return estimate([
       [
         n,
         {
-          mean: WEEK_DROP * p + solvent,
+          mean: drop * p + solvent,
           vari:
-            WEEK_DROP * p * (1 - p) +
-            fracVar(WEEK_DROP) * p * p +
+            drop * p * (1 - p) +
+            fracVar(drop) * p * p +
             solvent * (1 - solvent),
         },
       ],
@@ -455,7 +458,11 @@
     }
     for (const b in weeks) {
       const { n, ...w } = weeks[b];
-      const est = weekRuns(n, w.mats.length);
+      const est = weekRuns(
+        n,
+        w.mats.length,
+        WEEK_DROP * (wl > 8 && w.bid === WOLF ? WL9 : 1),
+      );
       push({ t: "week", key: "week" + w.bid, ...w }, est, 30);
       addGem(w.el, est.runs, SOURCES.weekGem);
     }

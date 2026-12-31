@@ -391,3 +391,26 @@ test("fora do foco, artefatos só recebem o que sobrar de quem está upando", ()
     [["art", L.DAY]],
   );
 });
+
+test("Nível de Mundo 9: chefe normal e Lobo do Norte rendem mais", () => {
+  const p = plan("keqing", {
+    lv: { from: 1, to: 90 },
+    tal: [
+      [1, 10],
+      [1, 10],
+    ],
+  });
+  const jobs = (wl) =>
+    Object.fromEntries(
+      L.byChar(DB, { plans: [p], stock: {}, opt: { wl } })[0].jobs.map((j) => [
+        j.t,
+        j,
+      ]),
+    );
+  const [a, b] = [jobs(8), jobs(9)];
+  assert.equal(a.boss.runs, Math.ceil(46 / 2.5556));
+  assert.equal(b.boss.runs, 15); // 46 / 3,07
+  assert.equal(b.boss.safe, 16); // só com os 3 garantidos
+  assert.ok(b.week.runs < a.week.runs);
+  assert.equal(a.book.runs, b.book.runs);
+});

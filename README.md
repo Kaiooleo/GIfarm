@@ -31,7 +31,7 @@ Detalhes:
 - Chefe semanal: 2,4 drops, um terço de cada tipo; o Solvente dos Sonhos (33%) troca um tipo por outro.
 - Pedras: desconta as que já devem cair nos chefes do plano.
 - Mora: desconta a dos domínios de talento e arma e dos chefes normais.
-- Nível de Mundo 9: conta só os 3 drops garantidos do chefe normal.
+- Nível de Mundo 9: chefes normais e o Lobo do Norte rendem 20% a mais, estimativa da [BWIKI](https://wiki.biligame.com/ys/%E6%8E%89%E8%90%BD%E7%B3%BB%E7%BB%9F%E5%AD%A6/%E5%B8%B8%E7%94%A8%E6%95%B0%E6%8D%AE). No chefe normal, são 3 drops certos e 1 chance em 15 do quarto.
 - Não conta bônus de fabricação, eventos, missões nem lojas.
 
 ## Fases
