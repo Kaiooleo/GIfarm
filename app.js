@@ -117,31 +117,38 @@
   const capOf = (n, up) =>
     [...L.CAPS, 90].find((c) => c > n || (c === n && !(up && n < 90)));
   const lvText = (n, up, ask) => `${n}/${ask ? "?" : capOf(n, up)}`;
-  /** Campo de nível: lista com os limites, mais um número para os do meio. */
-  function levelField(id, label, o, attrs, empty) {
-    const list = [[1, false]];
-    [...L.CAPS, 90].forEach((c) =>
-      list.push([c, false], ...(c < 90 ? [[c, true]] : [])),
-    );
-    const val = (n, up) => n + (up ? "+" : "");
-    const now = o.n ? val(o.n, o.up) + (o.ask ? "?" : "") : "";
-    const opts = list.map(([n, up]) => [val(n, up), lvText(n, up)]);
-    if (o.n && !opts.some(([v]) => v === now))
-      opts.push([now, lvText(o.n, o.up, o.ask)]);
-    opts.sort((x, y) => parseInt(x[0]) - parseInt(y[0]));
-    if (empty) opts.unshift(["", "–"]);
-    return `<label class="lvl">${label}<select id="${id}" ${attrs || ""}>${opts.map(([v, t]) => `<option value="${v}" ${v === now ? "selected" : ""}>${t}</option>`).join("")}<option value="x">Outro nível</option></select><input id="${id}n" ${attrs || ""} type="number" min="1" max="90" inputmode="numeric" placeholder="1 a 90" aria-label="${label}: outro nível" hidden /></label>`;
-  }
-  function readLevel(id) {
-    const v = $(id).value;
-    if (v === "x") {
-      const n = Math.floor(+$(id + "n").value);
-      return n >= 1 && n <= 90 ? { n, up: false } : null;
+  // "80" e "80+" (já ascendido); "80?" é o de quem ainda não respondeu
+  const lvVal = (n, up, ask) => n + (ask ? "?" : up ? "+" : "");
+  const readLv = (v) => ({
+    n: parseInt(v),
+    up: v.includes("+"),
+    ask: v.includes("?"),
+  });
+  const option = (v, text, now) =>
+    `<option value="${v}" ${String(v) === String(now) ? "selected" : ""}>${text}</option>`;
+  /** Níveis para o atual: todos. Para a meta: os limites, do atual em diante. */
+  function levelOptions(o, goal) {
+    const [n0, up0] = goal ? [o.to, o.toUp] : [o.from, o.up];
+    const ask = !goal && o.ask;
+    const now = lvVal(n0, up0, ask);
+    const list = ask ? [[n0, false, true]] : [];
+    for (let n = 1; n <= 90; n++) {
+      const cap = L.CAPS.includes(n);
+      if (goal && !cap && n !== 90 && n !== n0 && n !== o.from) continue;
+      for (const up of cap ? [false, true] : [false])
+        if (!goal || n > o.from || (n === o.from && (up || !o.up)))
+          list.push([n, up]);
     }
-    return v
-      ? { n: parseInt(v), up: v.includes("+"), ask: v.includes("?") }
-      : null;
+    return list
+      .sort((x, y) => x[0] - y[0])
+      .map(([n, up, q]) => option(lvVal(n, up, q), lvText(n, up, q), now))
+      .join("");
   }
+  const talentOptions = ([a, b], goal) =>
+    Array.from({ length: 10 }, (_, k) => k + 1)
+      .filter((n) => !goal || n >= a)
+      .map((n) => option(n, n, goal ? b : a))
+      .join("");
   /** Junta atual e meta; a meta nunca fica atrás do atual. */
   function levels(a, b) {
     const o = { from: a.n, to: Math.max(a.n, b.n) };
@@ -164,6 +171,18 @@
     if (p.tal)
       h.tal = p.tal.map((t, k) => (t ? t[0] : (h.tal && h.tal[k]) || 0));
   }
+  /** Nível e talentos sempre existem no plano; sem meta, ela é igual ao atual. */
+  function fill(a, p) {
+    const h = a.have[p.id] || {};
+    if (!p.lv) {
+      const now = { n: h.lv || 1, up: h.up, ask: h.ask };
+      p.lv = levels(now, now);
+    }
+    p.tal = [0, 1, 2].map((k) => {
+      const n = (h.tal && h.tal[k]) || 1;
+      return (p.tal && p.tal[k]) || [n, n];
+    });
+  }
   function tidy(d) {
     for (const a of d.accounts) {
       a.plans = a.plans.filter((p) => CH[p.id]);
@@ -183,7 +202,10 @@
       a.have = Object.fromEntries(
         Object.entries(a.have || {}).filter(([id]) => CH[id]),
       );
-      a.plans.forEach((p) => note(a, p));
+      a.plans.forEach((p) => {
+        fill(a, p);
+        note(a, p);
+      });
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
@@ -206,6 +228,7 @@
   function change(fn, msg) {
     const before = clone(S);
     fn(acc());
+    acc().plans.forEach((p) => fill(acc(), p));
     save();
     draw();
     if (msg)
@@ -635,17 +658,16 @@
     const v = `${p.id}:${g.k}`;
     const o = g.k === "lv" ? p.lv : g.k === "wp" ? p.wp : null;
     const t = o ? null : p.tal[+g.k[1]];
-    const [now, goal] = o
-      ? [lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp)]
-      : t;
     const name = goalName(g.k);
     const ask = !!(o && o.ask);
     const top = o ? o.to === 90 : t[1] === 10;
     const low = o ? !L.prevLevel(o) : t[0] === 1;
     const b = (act, d, sign, label, off, on) =>
       `<button type="button" ${on ? 'class="on"' : ""} data-do="${act}" data-v="${v}:${d}" aria-label="${label}: ${name}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
+    const pick = (side, label) =>
+      `<label><small>${label}</small><select data-set="${v}:${side}" aria-label="${label}: ${name}">${(o ? levelOptions : talentOptions)(o || t, side === "to")}</select></label>`;
     return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${g.k === "wp" ? "Nível da arma" : name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
-      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b><small>Atual</small>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b><small>Meta</small>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
+      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}${pick("from", "Atual")}${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}${pick("to", "Meta")}${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
       ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
   /** Materiais de uma ou mais metas, somados; primeiro o que falta. */
@@ -670,12 +692,16 @@
   const goalRow = (p, g) =>
     `<article class="goal">${g.k === "wp" ? weaponHead(p) : ""}<div class="aim">${goalBits(p, g)}</div>${goalMats([g])}</article>`;
   /** Os três talentos num cartão só. */
-  function talentBox(p, goals, edit) {
-    const rows = TAL.map((n, k) => {
-      const g = goals.find((x) => x.k === "t" + k);
-      return `<div class="aim">${g ? goalBits(p, g) : `<h3>${skillPic(p.id, k)}${n}</h3>${edit}`}</div>`;
-    }).join("");
-    return `<article class="goal">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
+  function talentBox(p, goals) {
+    const mine = goals.filter((g) => g.k[0] === "t");
+    return `<article class="goal">${mine.map((g) => `<div class="aim">${goalBits(p, g)}</div>`).join("")}${goalMats(mine)}</article>`;
+  }
+  /** Só o Viajante: elemento e gêmeo. */
+  function twinBox(p) {
+    const c = CH[p.id];
+    if (!c.vars) return "";
+    const els = Object.keys(c.vars).map((e) => option(e, EL[e], elOf(p.id)));
+    return `<fieldset><label>Elemento<select data-el="${p.id}">${els.join("")}</select></label><label>Gêmeo<select data-twin="${p.id}">${option("M", "Aether", acc().opt.twin)}${option("F", "Lumine", acc().opt.twin)}</select></label></fieldset>`;
   }
   /** O que passar na bancada para as metas: 3 de um nível → 1 do seguinte. */
   function convBox({ made, swap, mora }) {
@@ -706,20 +732,18 @@
   }
   function partFarm(p, r, i) {
     const goals = L.goalsOf(DB, p, r, L.worldLevel(acc()));
-    const none = (k, act) =>
-      `<article class="goal"><div class="aim"><h3>${goalName(k)}</h3>${act}</div></article>`;
-    const edit = `<button type="button" class="btn" data-do="edit" data-v="${i}">Pôr meta</button>`;
-    const row = (k, act) => {
-      const g = goals.find((x) => x.k === k);
-      return g ? goalRow(p, g) : none(k, act);
-    };
+    const row = (k) =>
+      goalRow(
+        p,
+        goals.find((g) => g.k === k),
+      );
     const rows =
-      row("lv", edit) +
-      row(
-        "wp",
-        `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`,
-      ) +
-      talentBox(p, goals, edit);
+      twinBox(p) +
+      row("lv") +
+      (p.wp
+        ? row("wp")
+        : `<article class="goal"><div class="aim"><h3>Arma</h3><button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button></div></article>`) +
+      talentBox(p, goals);
     const free = Object.keys(r.miss).filter(
       (m) => !r.jobs.some((j) => j.mats.includes(+m)),
     );
@@ -757,10 +781,9 @@
     const b = (act, v, name, off) =>
       `<button type="button" class="btn" data-do="${act}" data-v="${v}" ${off ? "disabled" : ""}>${name}</button>`;
     open(`<div class="stack menu"><div class="row"><h2>${esc(CH[id].n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      ${b("edit", idx(id), "Editar metas")}
       ${f < 0 && a.focus.length && a.focus.length < 3 ? b("queue", id, "Pôr na fila") : ""}${f >= 0 ? b("unfocus", id, "Tirar do foco") : ""}
       ${b("move", id + ":-1", "Subir na prioridade", near(id, -1) < 0)}${b("move", id + ":1", "Descer na prioridade", near(id, 1) < 0)}
-      ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}</div>`);
+      ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}${b("drop", id, "Não tenho")}</div>`);
   }
   function viewChar(id) {
     const i = idx(id);
@@ -1391,74 +1414,6 @@
       look();
     }
   }
-  let editing = null; // { i, p } — i = -1 para um novo
-  function openEdit(i, p) {
-    editing = { i, p };
-    const c = CH[p.id];
-    const lv = p.lv || {};
-    const opts = (from, to, v) =>
-      `<option value="">–</option>` +
-      Array.from({ length: to - from + 1 }, (_, k) => from + k)
-        .map((n) => `<option ${n === v ? "selected" : ""}>${n}</option>`)
-        .join("");
-    open(`<form id="edit" novalidate>
-      <div class="row">${face(c.id)}<h2>${esc(c.n)}</h2></div>
-      ${
-        c.vars
-          ? `<fieldset><legend>Viajante</legend><label>Elemento<select name="el">${Object.keys(
-              c.vars,
-            )
-              .map(
-                (e) =>
-                  `<option value="${e}" ${e === (p.el || elOf(c.id)) ? "selected" : ""}>${EL[e]}</option>`,
-              )
-              .join(
-                "",
-              )}</select></label><label>Gêmeo<select name="twin"><option value="M">Aether</option><option value="F" ${acc().opt.twin === "F" ? "selected" : ""}>Lumine</option></select></label></fieldset>`
-          : ""
-      }
-      <fieldset><legend>Nível</legend>${levelField("lfrom", "Atual", { n: lv.from, up: lv.up, ask: lv.ask }, "", true)}${levelField("lto", "Meta", { n: lv.to, up: lv.toUp }, "", true)}</fieldset>
-      ${TAL.map((n, k) => {
-        const t = (p.tal && p.tal[k]) || [];
-        return `<fieldset><legend>${n}</legend><label>Atual<select name="t${k}a">${opts(1, 10, t[0])}</select></label><label>Meta<select name="t${k}b">${opts(1, 10, t[1])}</select></label></fieldset>`;
-      }).join("")}
-      ${p.wp ? `<fieldset><legend>Arma</legend>${levelField("wfrom", "Atual", { n: p.wp.from, up: p.wp.up })}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp })}</fieldset>` : ""}
-      <p class="hot" id="err" role="alert" hidden></p>
-      <div class="row">${i < 0 ? '<button class="btn main">Upar agora</button><button class="btn" value="off">Guardar para algum dia</button>' : '<button class="btn main">Salvar</button>'}<button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
-    </form>`);
-  }
-  function readEdit(form) {
-    const f = new FormData(form);
-    const p = { id: editing.p.id };
-    if (editing.p.art) p.art = editing.p.art;
-    if (editing.p.wp) {
-      const a = readLevel("wfrom");
-      const b = readLevel("wto");
-      if (!a || !b) throw "Arma: escolha o atual e a meta, entre 1 e 90.";
-      if (b.n < a.n) throw "Arma: a meta está abaixo do nível atual.";
-      const { id, gen, ref } = editing.p.wp;
-      p.wp = Object.assign(id ? { id } : { gen }, ref && { ref }, levels(a, b));
-    }
-    if (f.get("el")) p.el = f.get("el");
-    if (editing.p.off) p.off = true;
-    const from = readLevel("lfrom");
-    const to = readLevel("lto");
-    if ($("lfrom").value || $("lto").value) {
-      if (!from || !to) throw "Nível: escolha o atual e a meta, entre 1 e 90.";
-      if (to.n < from.n) throw "Nível: a meta está abaixo do nível atual.";
-      p.lv = levels(from, to);
-    }
-    const tal = TAL.map((n, k) => {
-      const a = +f.get(`t${k}a`);
-      const b = +f.get(`t${k}b`);
-      if (!a && !b) return null;
-      if (!a || !b) throw n + ": escolha o atual e a meta.";
-      if (b < a) throw n + ": a meta está abaixo do nível atual.";
-      return [a, b];
-    });
-    if (tal.some(Boolean)) p.tal = tal;
-    return p;
-  }
   function openConfig() {
     const o = acc().opt;
     const sel = (list, v) =>
@@ -1760,29 +1715,80 @@
     if (!p.art || p.art.s === "no")
       p.art = Object.assign({}, p.art, { s: "farm" });
   }
+  let fresh = null; // página aberta com metas sugeridas, ainda sem mudança
+  let firstPart = "sum";
+  /** Saiu da página sem mexer nas metas sugeridas: não ficam guardadas. */
+  function dropFresh() {
+    if (!fresh || location.hash === "#p-" + fresh.id) return;
+    const i = idx(fresh.id);
+    if (i >= 0 && JSON.stringify(acc().plans[i]) === fresh.was) {
+      acc().plans.splice(i, 1);
+      save();
+    }
+    fresh = null;
+  }
+  /** Nível atual ou meta escolhidos na lista. */
+  function setLevel(v, val) {
+    const [id, k, side] = v.split(":");
+    const now = side === "from";
+    change(
+      (a) => {
+        const p = a.plans[idx(+id)];
+        if (k[0] === "t") {
+          const t = p.tal[+k[1]];
+          t[now ? 0 : 1] = +val;
+          t[1] = Math.max(...t);
+        } else {
+          const { from, up, ask, to, toUp, ...rest } = p[k];
+          p[k] = Object.assign(
+            rest,
+            now
+              ? levels(readLv(val), { n: to, up: toUp })
+              : levels({ n: from, up, ask }, readLv(val)),
+          );
+        }
+        if (now && p.paid) delete p.paid[k];
+        note(a, p);
+      },
+      now
+        ? `${goalName(k)} ${k[0] === "t" ? val : lvText(...Object.values(readLv(val)))}. O estoque não mudou.`
+        : "",
+    );
+  }
   const ACTIONS = {
     day: (v) => ((day = +v), draw()),
     config: openConfig,
     close: () => dlg.close(),
+    // abre a página já com metas sugeridas; se nada mudar, elas somem ao sair
     new: (v) => {
-      // parte dos níveis conhecidos; o que não se sabe fica para preencher
-      const h = acc().have[+v] || {};
+      const a = acc();
+      const h = a.have[+v] || {};
       const t = (k) => {
-        const n = h.tal && h.tal[k];
-        return n || k ? [n || "", Math.max(n || 0, 9)] : null;
+        const n = (h.tal && h.tal[k]) || 1;
+        return [n, k ? Math.max(n, 9) : n];
       };
-      const lv = { from: h.lv || "", to: 90 };
-      if (h.up) lv.up = true;
-      if (h.ask) lv.ask = true;
-      openEdit(-1, { id: +v, lv, tal: [t(0), t(1), t(2)] });
+      const p = {
+        id: +v,
+        off: true,
+        lv: levels({ n: h.lv || 1, up: h.up, ask: h.ask }, { n: 90 }),
+        tal: [t(0), t(1), t(2)],
+      };
+      if (h.el) p.el = h.el;
+      a.plans.push(p);
+      fresh = { id: +v, was: JSON.stringify(p) };
+      firstPart = "farm";
+      location.hash = "p-" + v;
     },
     got: (v) =>
       change((a) => (a.have[+v] = {}), `${CH[+v].n} entrou na sua lista.`),
     drop: (v) => {
-      dlg.close();
-      change((a) => delete a.have[+v], `${CH[+v].n} saiu da sua lista.`);
+      goUp();
+      change((a) => {
+        a.plans = a.plans.filter((p) => p.id !== +v);
+        a.focus = a.focus.filter((id) => id !== +v);
+        delete a.have[+v];
+      }, `${CH[+v].n} saiu da sua lista.`);
     },
-    edit: (v) => openEdit(+v, clone(acc().plans[+v])),
     pick: (v) => openPick(+v),
     part: (v) => {
       part = v;
@@ -2111,23 +2117,6 @@
         if (!p.art.pin) useDetected(p);
       });
     }
-    if (e.target.id !== "edit") return;
-    let p;
-    try {
-      p = readEdit(e.target);
-      if (e.submitter && e.submitter.value === "off") p.off = true;
-    } catch (msg) {
-      $("err").textContent = msg;
-      $("err").hidden = false;
-      return;
-    }
-    dlg.close();
-    change((a) => {
-      if (p.el) a.opt.twin = e.target.elements.twin.value;
-      if (editing.i < 0) a.plans.push(p);
-      else a.plans[editing.i] = p;
-      note(a, p);
-    });
   });
   document.addEventListener("input", (e) => {
     const t = e.target;
@@ -2149,11 +2138,14 @@
   document.addEventListener("change", (e) => {
     const t = e.target;
     if (t.form && t.form.id === "piece") return fitSubs();
-    if (t.matches(".lvl select")) {
-      const other = t.value === "x";
-      $(t.id + "n").hidden = !other;
-      if (other) return $(t.id + "n").focus();
-    }
+    if (t.dataset.set) return setLevel(t.dataset.set, t.value);
+    if (t.dataset.el)
+      return change((a) => {
+        const p = a.plans[idx(+t.dataset.el)];
+        p.el = t.value;
+        note(a, p);
+      });
+    if (t.dataset.twin) return change((a) => (a.opt.twin = t.value));
     if (t.dataset.mat) {
       const n = Math.max(0, Math.floor(+t.value || 0));
       t.value = n;
@@ -2231,7 +2223,9 @@
     entry = history.state.i;
     prevHash = location.hash;
     const y = known ? scrollMem.get(entry) || 0 : 0;
-    if (!known) part = "sum";
+    if (!known) part = firstPart;
+    firstPart = "sum";
+    dropFresh();
     draw();
     scrollTo(0, y);
   });

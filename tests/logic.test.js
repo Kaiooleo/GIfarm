@@ -846,3 +846,29 @@ test("a Mora da conversão sai do estoque e entra no total", () => {
   stock[L.MORA] += extra;
   assert.equal(L.byChar(DB, acc)[0].ready, true);
 });
+
+test("bônus que o jogo soma e o Enka mostra: Viajante, Xiphos, Neblina", () => {
+  const w = (k) => DB.weapons.find((x) => x.k === k).id;
+  const t = char("traveler").id;
+  const a = L.sheet(ST, { id: t, el: "PYRO", lv: 90, pieces: {} });
+  assert.equal(Math.round(a.base.hp), 10925);
+  assert.equal(Math.round(a.base.atk), 222);
+  assert.equal(a.total.eleMas, 15);
+  const kazuha = {
+    id: char("kaedeharakazuha").id,
+    el: "ANEMO",
+    lv: 90,
+    pieces: {},
+    wp: { id: w("xiphosmoonlight"), from: 90, ref: 5 },
+  };
+  const k = L.sheet(ST, kazuha).total;
+  assert.ok(Math.abs(k.enerRech_ - (1 + k.eleMas * 0.00072)) < 1e-9);
+  const c = {
+    id: char("clorinde").id,
+    lv: 90,
+    pieces: {},
+    wp: { id: w("mistsplitterreforged"), n: 90, ref: 1 },
+    panel: { pyro_dmg_: 0.12, electro_dmg_: 0.12, physical_dmg_: 0 },
+  };
+  assert.deepEqual(L.panelDiff(DB, ST, c), []);
+});

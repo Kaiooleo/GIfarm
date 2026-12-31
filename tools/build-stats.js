@@ -114,6 +114,10 @@ for (const [k, from, to, rate, off, max] of [
   ["staffofhoma", "hp", "atk", 1],
   ["primordialjadecutter", "hp", "atk", 1],
   ["engulfinglightning", "enerRech_", "atk_", 0, 1, 1],
+  // a cada 10s por 12s, sem precisar de nada: nunca apaga
+  ["xiphosmoonlight", "eleMas", "enerRech_", 0],
+  ["makhairaaquamarine", "eleMas", "atk", 0],
+  ["wanderingevenstar", "eleMas", "atk", 0],
 ])
   out.weapons[idOf(DB.weapons, k)].v = [
     from,
@@ -134,6 +138,11 @@ own("raidenshogun", {
 own("flins", { at: 4, conv: ["atk", "eleMas", 0.08, 0, 160] });
 own("sandrone", { at: 4, conv: ["atk", "eleMas", 0.08, 0, 160] });
 own("traveler", { at: 4, el: "CRYO", conv: ["atk", "eleMas", 0.08, 0, 160] });
+
+// Viajante: bônus permanentes de missões, somados aos status base (wiki): +3 de
+// ATQ em "Ever So Close" (missão de Arconte, Cap. III) e +7 de ATQ, +50 de Vida e +15 de
+// Proficiência na missão da Skirk. Contam como feitas.
+out.chars[idOf(DB.chars, "traveler")].g = { hp: 50, atk: 10, eleMas: 15 };
 
 // constelações que mudam a ficha o tempo todo; `conv` troca o da passiva
 const cons = (k, x) => (out.chars[idOf(DB.chars, k)].q = x);

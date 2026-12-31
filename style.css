@@ -602,8 +602,40 @@ button.char {
   align-items: center;
   text-align: center;
 }
-.aim .to b {
+
+.aim .to label {
+  position: relative;
+  min-width: 0;
   line-height: 1.15;
+}
+.aim .to select {
+  appearance: none;
+  width: 100%;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
+  cursor: pointer;
+}
+.aim .to label small::after {
+  content: "";
+  display: inline-block;
+  margin: 0 0 2px 5px;
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  border-bottom: 0;
+}
+.aim .to select:hover {
+  background: var(--bg);
+}
+.aim .to option {
+  background: var(--bg);
 }
 .aim .to small {
   display: block;
@@ -707,10 +739,6 @@ button:disabled {
 .tabs + .chars,
 .tabs + .dim {
   margin-top: 18px;
-}
-
-.lvl input {
-  margin-top: 6px;
 }
 
 /* arma e set */

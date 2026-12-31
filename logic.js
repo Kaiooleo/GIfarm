@@ -945,6 +945,7 @@
   function sheet(ST, { id, el, lv, up, wp, pieces, cons }) {
     const c = ST.chars[id];
     const me = grow(ST, c, lv, up);
+    for (const k in c.g) me[k] = (me[k] || 0) + c.g[k];
     const base = { hp: me.hp, atk: me.atk, def: me.def };
     const t = { critRate_: 0.05, critDMG_: 0.5, enerRech_: 1, eleMas: 0 };
     const plus = (k, v) => (t[k] = (t[k] || 0) + v);
@@ -1011,7 +1012,7 @@
       for (const k in t)
         if (/_dmg_$/.test(k) && k !== "physical_dmg_") t[k] += all;
     }
-    return { total: t, base };
+    return { total: t, base, all };
   }
 
   // ---------- Enka.Network ----------
@@ -1172,7 +1173,7 @@
   /** Status em que a nossa conta difere da tela do jogo: [[k, nosso, jogo]]. */
   function panelDiff(DB, ST, c) {
     if (!c.panel) return [];
-    const { total } = sheet(ST, {
+    const { total, all } = sheet(ST, {
       id: c.id,
       el: c.el || DB.chars.find((x) => x.id === c.id).el,
       lv: c.lv,
@@ -1182,7 +1183,12 @@
       cons: c.cons,
     });
     return Object.keys(c.panel)
-      .map((k) => [k, total[k] || 0, c.panel[k]])
+      .map((k) => [
+        k,
+        // o bônus de todos os elementos vale até para os que a ficha não mostra
+        total[k] ?? (/_dmg_$/.test(k) && k !== "physical_dmg_" ? all : 0),
+        c.panel[k],
+      ])
       .filter(([k, a, b]) => Math.abs(a - b) > (isPct(k) ? 0.0015 : 2));
   }
 
