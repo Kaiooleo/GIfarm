@@ -1530,16 +1530,23 @@
     if (!tip && !sim && !lv) return `<p class="dim">Ainda sem dicas.</p>`;
     const { total } = sheetOf(p);
     const any = Object.keys(piecesOf(p)).length;
-    const goals = (tip ? tip.goal : [])
-      .map(([k, a, b, when, extra]) => {
-        const v = total[k] || 0;
-        const unit = L.isPct(k) ? "%" : "";
-        // a ficha mostra uma casa: 109,96% já aparece como 110%
-        const ok = Math.round(v * (unit ? 1000 : 10)) / 10 >= a;
-        const goal = num(a) + (b ? " a " + num(b) : "") + unit;
-        return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${ok ? "yes" : extra ? "" : "not"}">${statText(k, v)}</em> / ${goal}</b></div>`;
-      })
-      .join("");
+    // mínimo: Recarga, Taxa Crítica e limites do kit; o resto é referência
+    const goalRows = (min) =>
+      (tip ? tip.goal : [])
+        .filter(([k, , , , , cap]) => min === (cap || /^(ener|critR)/.test(k)))
+        .map(([k, a, b, when, extra]) => {
+          const v = total[k] || 0;
+          const unit = L.isPct(k) ? "%" : "";
+          // a ficha mostra uma casa: 109,96% já aparece como 110%
+          const ok = Math.round(v * (unit ? 1000 : 10)) / 10 >= a;
+          const goal = num(a) + (b ? " a " + num(b) : "") + unit;
+          return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${ok ? "yes" : extra || !min ? "" : "not"}">${statText(k, v)}</em> / ${goal}</b></div>`;
+        })
+        .join("");
+    const [least, more] = [goalRows(true), goalRows(false)];
+    const goals =
+      (least && `<h3>Mínimo</h3>${least}`) +
+      (more && `<h3>Referência</h3>${more}`);
     const mains = (tip ? ["Areia", "Cálice", "Tiara"] : [])
       .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
       .join("");

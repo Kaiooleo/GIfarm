@@ -1234,6 +1234,11 @@ button:disabled {
 .tips .sheet div > span {
   min-width: min-content;
 }
+.tips .sheet > h3 {
+  padding: 12px 0 6px;
+  color: var(--dim);
+  font-size: 14px;
+}
 .tips .sheet > .t {
   align-items: center;
 }
