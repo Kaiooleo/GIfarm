@@ -441,3 +441,65 @@ test("a arma soma seus materiais só quando falta nível", () => {
   assert.equal(all.need[DB.fams[w.elite].ids[2]], 41);
   assert.deepEqual(need(90), { need: {}, cexp: 0, wexp: 0 });
 });
+
+const full = (k) =>
+  plan(k, {
+    lv: { from: 70, to: 90 },
+    tal: [[2, 10], [4, 9], null],
+    wp: {
+      id: DB.weapons.find((w) => w.w === char(k).w && w.r === 4).id,
+      from: 60,
+      to: 90,
+    },
+  });
+test("as metas somadas dão o que falta ao personagem", () => {
+  const p = full("noelle");
+  const b = DB.fams[char("noelle").book].ids;
+  const acc = { plans: [p], stock: { [b[0]]: 50, [b[1]]: 20, [L.MORA]: 5e5 } };
+  const [r] = L.byChar(DB, acc);
+  const goals = L.goalsOf(DB, p, r, 8);
+  assert.deepEqual(
+    goals.map((g) => g.k),
+    ["lv", "t0", "t1", "wp"],
+  );
+  for (const m in r.need) {
+    const add = (f) => goals.reduce((s, g) => s + (g[f][m] || 0), 0);
+    assert.equal(add("need"), r.need[m]);
+    assert.equal(add("miss"), r.miss[m] || 0);
+  }
+  const resin = goals.reduce((s, g) => s + g.resin, 0);
+  assert.ok(Math.abs(resin - r.resin) < 1e-6);
+});
+
+test("próximo nível para nos limites do jogo e na meta", () => {
+  const o = (from, up, to, toUp) => L.nextLevel({ from, up, to, toUp });
+  assert.deepEqual(o(73, false, 90), { n: 80, up: false });
+  assert.deepEqual(o(80, false, 90), { n: 80, up: true });
+  assert.deepEqual(o(80, true, 90), { n: 90, up: false });
+  assert.deepEqual(o(80, true, 85), { n: 85, up: false });
+  assert.equal(o(80, false, 80), null);
+});
+
+test("a meta anda pelos limites e não fica atrás do atual", () => {
+  const o = { from: 73, to: 80 };
+  assert.deepEqual(L.moveGoal(o, 1), { n: 80, up: true });
+  assert.deepEqual(L.moveGoal(o, -1), { n: 73, up: false });
+  assert.deepEqual(L.moveGoal({ from: 80, to: 90 }, 1), { n: 90, up: false });
+});
+
+test("subir de um em um gasta o mesmo que subir de uma vez", () => {
+  const p = full("noelle");
+  const all = L.planCost(DB, p).need;
+  const sum = {};
+  for (const k of ["lv", "t0", "t1", "wp"])
+    for (let s; (s = L.nextStep(p, k)); ) {
+      const c = L.planCost(DB, s).need;
+      for (const m in c) sum[m] = (sum[m] || 0) + c[m];
+      if (k[0] === "t") p.tal[+k[1]][0]++;
+      else Object.assign(p[k], { from: s[k].to, up: s[k].toUp });
+    }
+  // a Mora da EXP é arredondada a cada passo
+  assert.ok(Math.abs(sum[L.MORA] - all[L.MORA]) < 10);
+  sum[L.MORA] = all[L.MORA];
+  assert.deepEqual(sum, all);
+});

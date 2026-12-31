@@ -350,7 +350,7 @@
     const w = when[idx(p.id)];
     return `${p.lv && p.lv.ask ? lvText(p.lv.from, false, true) + " · " : ""}${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
   }
-  function hero(id, buttons, side) {
+  function hero(id, buttons, side, slim) {
     const c = CH[id];
     const i = idx(id);
     const p = acc().plans[i];
@@ -358,11 +358,11 @@
     const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
     const w = when[i];
     const set = setOf(p);
-    return `<div class="hero ${elOf(id)}${side ? " split" : ""}">${back(id)}<div class="info">
+    return `<div class="hero ${elOf(id)}${side ? " split" : ""}${slim ? " slim" : ""}">${back(id)}<div class="info">
       <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
       ${r.open ? meter(r.progress) : ""}
       <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set.n)}</b></span>` : ""}</div>
-      <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
+      <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei tudo</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
     const i = idx(id);
@@ -500,8 +500,6 @@
   }
 
   // ---------- Ficha ----------
-  const step = (a, b) => (a === b ? `${a}` : `${a} → ${b}`);
-  const lvStep = (o) => step(lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp));
   const weaponPic = (w) =>
     `<div class="ic r${w.r}">${sprite("weapons", w.id, w.n)}</div>`;
   /** A arma do personagem: qual é, nível atual e meta. */
@@ -519,69 +517,155 @@
       .filter((n) => phaseOf(n) === phaseOf(i));
     return same[same.indexOf(i) + d] ?? -1;
   }
-  function viewChar(id) {
-    const a = acc();
-    const i = idx(id);
-    const p = a.plans[i];
-    const r = each[i];
-    const w = p.wp && L.weaponOf(DB, p.wp);
-    const goals = [];
-    if (p.lv) goals.push(["Nível", lvStep(p.lv)]);
-    (p.tal || []).forEach(
-      (t, k) => t && goals.push([TAL[k], step(t[0], t[1])]),
+  const PARTS = [
+    ["farm", "Farm"],
+    ["build", "Build"],
+    ["art", "Artefatos"],
+  ];
+  let part = "farm";
+  const goalName = (k) =>
+    k === "lv" ? "Nível" : k === "wp" ? "Arma" : TAL[+k[1]];
+  /**
+   * "12/83": o que já tem para esta meta e o que ela pede. Completo mostra só o
+   * total; se não couber (Mora), mostra quanto falta.
+   */
+  const tally = (id, need, miss) => {
+    const both = short(need - miss) + "/" + short(need);
+    const text = !miss
+      ? short(need)
+      : both.length > 7
+        ? "-" + short(miss)
+        : both;
+    return `<div class="tally${miss ? "" : " full"}">${icon(id, text)}</div>`;
+  };
+  /** Uma meta: de onde para onde, barra, resina, materiais e "Upei". */
+  function goalRow(p, g) {
+    const v = `${p.id}:${g.k}`;
+    const o = g.k === "lv" ? p.lv : g.k === "wp" ? p.wp : null;
+    const t = o ? null : p.tal[+g.k[1]];
+    const [now, goal] = o
+      ? [lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp)]
+      : t;
+    const name = goalName(g.k);
+    const low = !g.step;
+    const top = o ? o.to === 90 : t[1] === 10;
+    const mats = Object.keys(g.need).map((id) => [
+      id,
+      g.need[id],
+      g.miss[id] || 0,
+    ]);
+    const exp = (id, unit, need, miss) =>
+      need && mats.push([id, Math.ceil(need / unit), Math.ceil(miss / unit)]);
+    exp(104003, 20000, g.cexp, g.missC);
+    exp(104013, 10000, g.wexp, g.missW);
+    mats.sort((x, y) => !x[2] - !y[2]);
+    const next = g.step && (o ? g.step[g.k] : g.step.tal[+g.k[1]]);
+    const button =
+      g.k === "lv" && p.lv.ask
+        ? `<div class="ask"><span>Já ascendeu no ${p.lv.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>`
+        : next
+          ? `<button type="button" class="btn${g.ready ? " main" : ""}" data-do="up" data-v="${v}">Upei para ${o ? lvText(next.to, next.toUp) : next[1]}</button>`
+          : "";
+    return `<article class="goal"><div class="what"><h3>${name}</h3><div class="to"><b>${now}</b><span aria-hidden="true">→</span><button type="button" data-do="goal" data-v="${v}:-1" aria-label="Diminuir a meta: ${name}" ${low ? "disabled" : ""}>−</button><b>${goal}</b><button type="button" data-do="goal" data-v="${v}:1" aria-label="Aumentar a meta: ${name}" ${top ? "disabled" : ""}>+</button></div></div>
+      <div class="bill">${low ? '<p class="ok">Na meta</p>' : `${meter(g.progress)}<p>${g.resin ? `<b>${num(Math.max(10, Math.round(g.resin / 10) * 10))}</b> de resina` : g.progress < 1 ? "Falta coletar" : '<span class="ok">Tem tudo</span>'}</p>`}</div>
+      ${button}${mats.length ? `<div class="ics">${mats.map((m) => tally(...m)).join("")}</div>` : ""}</article>`;
+  }
+  function partFarm(p, r, i) {
+    const goals = L.goalsOf(DB, p, r, L.worldLevel(acc()));
+    const none = (k, act) =>
+      `<article class="goal"><div class="what"><h3>${goalName(k)}</h3></div>${act}</article>`;
+    const edit = `<button type="button" class="btn" data-do="edit" data-v="${i}">Pôr meta</button>`;
+    const rows = ["lv", "t0", "t1", "t2", "wp"]
+      .map((k) => {
+        const g = goals.find((x) => x.k === k);
+        if (g) return goalRow(p, g);
+        return none(
+          k,
+          k === "wp"
+            ? `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
+            : edit,
+        );
+      })
+      .join("");
+    const free = Object.keys(r.miss).filter(
+      (m) => !r.jobs.some((j) => j.mats.includes(+m)),
     );
-    const f = a.focus.indexOf(id);
-    const art = p.art || { s: "no" };
-    const free = r
-      ? Object.keys(r.miss).filter(
-          (m) => !r.jobs.some((j) => j.mats.includes(+m)),
-        )
-      : [];
-    const jobs = r ? r.jobs.map((j) => card(j, r.miss, r.cexp)).join("") : "";
     const world =
       free.map((m) => icon(m, short(r.miss[m]))).join("") +
-      (r && r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "");
+      (r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "");
     return (
-      `<div class="${elOf(id)}">` +
-      hero(
-        id,
-        (f === 0
-          ? ""
-          : `<button type="button" class="btn" data-do="focus" data-v="${id}">Tornar foco</button>`) +
-          (f < 0 && a.focus.length && a.focus.length < 3
-            ? `<button type="button" class="btn" data-do="queue" data-v="${id}">Pôr na fila</button>`
-            : "") +
-          (f >= 0
-            ? `<button type="button" class="btn" data-do="unfocus" data-v="${id}">Tirar do foco</button>`
-            : "") +
-          `<button type="button" class="btn" data-do="edit" data-v="${i}">Editar metas</button>`,
-      ) +
+      `<section class="goals">${rows}</section>` +
       section(
-        "Metas",
-        goals.length
-          ? `<div class="goals">${goals.map(([n, v]) => `<div><span>${esc(n)}</span><b>${v}</b></div>`).join("")}</div>`
-          : '<p class="dim">Sem meta</p>',
-      ) +
-      (p.lv && p.lv.ask
-        ? section(
-            `Já ascendeu no ${p.lv.from}?`,
-            `<div class="seg"><button type="button" data-do="asc" data-v="${id}:0">Não, ${lvText(p.lv.from, false)}</button><button type="button" data-do="asc" data-v="${id}:1">Sim, ${lvText(p.lv.from, true)}</button></div>`,
-          )
-        : "") +
-      section("Arma", weaponBox(p, w)) +
-      section(
-        "Artefatos",
-        `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div><select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
-      ) +
-      section(
-        "Com resina",
-        jobs && `<div class="cards">${jobs}</div>`,
+        "Onde farmar",
+        r.jobs.length &&
+          `<div class="cards">${r.jobs.map((j) => card(j, r.miss, r.cexp)).join("")}</div>`,
         when[i] && when[i].days[0] > r.resin / L.DAY + 3
           ? `<span class="dim push">Mais demorado: ${esc(jobTitle(when[i].last)[0])}</span>`
           : "",
       ) +
-      section("Pelo mundo", world && `<div class="ics">${world}</div>`) +
-      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${near(id, -1) < 0 ? "disabled" : ""}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${near(id, 1) < 0 ? "disabled" : ""}>Descer</button>${p.off ? "" : `<button type="button" class="btn push" data-do="later" data-v="${id}">Deixar para algum dia</button>`}<button type="button" class="btn${p.off ? " push" : ""}" data-do="remove" data-v="${id}">Apagar metas</button></section></div>`
+      section("Sem resina", world && `<div class="ics">${world}</div>`)
+    );
+  }
+  function partBuild(p) {
+    const set = p.art && p.art.set;
+    return (
+      section("Arma", weaponBox(p, p.wp && L.weaponOf(DB, p.wp))) +
+      section(
+        "Set de artefatos",
+        `<select id="set" data-id="${p.id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
+      )
+    );
+  }
+  function partArt(p) {
+    const now = p.art ? p.art.s : "no";
+    const set = setOf(p);
+    return (
+      section(
+        "Como estão",
+        `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${p.id}:${k}" aria-pressed="${k === now}">${n}</button>`).join("")}</div>`,
+      ) +
+      section(
+        "Onde farmar",
+        set
+          ? `<div class="cards"><article class="card"><h3>${esc(set.dom || set.n)}</h3><p class="dim">${esc([set.place, set.n].filter(Boolean).join(" · "))}</p></article></div>`
+          : `<button type="button" class="btn" data-do="part" data-v="build">Escolher o set</button>`,
+      )
+    );
+  }
+  /** O que não é do dia a dia: fila, prioridade, editar e apagar. */
+  function openMore(id) {
+    const a = acc();
+    const p = a.plans[idx(id)];
+    const f = a.focus.indexOf(id);
+    const b = (act, v, name, off) =>
+      `<button type="button" class="btn" data-do="${act}" data-v="${v}" ${off ? "disabled" : ""}>${name}</button>`;
+    open(`<div class="stack menu"><div class="row"><h2>${esc(CH[id].n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      ${b("edit", idx(id), "Editar metas")}
+      ${f < 0 && a.focus.length && a.focus.length < 3 ? b("queue", id, "Pôr na fila") : ""}${f >= 0 ? b("unfocus", id, "Tirar do foco") : ""}
+      ${b("move", id + ":-1", "Subir na prioridade", near(id, -1) < 0)}${b("move", id + ":1", "Descer na prioridade", near(id, 1) < 0)}
+      ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}</div>`);
+  }
+  function viewChar(id) {
+    const i = idx(id);
+    const p = acc().plans[i];
+    return (
+      `<div class="page ${elOf(id)}">` +
+      hero(
+        id,
+        (acc().focus[0] === id
+          ? ""
+          : `<button type="button" class="btn" data-do="focus" data-v="${id}">Tornar foco</button>`) +
+          `<button type="button" class="btn" data-do="more" data-v="${id}">Mais</button>`,
+        "",
+        true,
+      ) +
+      `<div class="parts">${PARTS.map(([k, n]) => `<button type="button" data-do="part" data-v="${k}" aria-pressed="${k === part}">${n}</button>`).join("")}</div>` +
+      (part === "build"
+        ? partBuild(p)
+        : part === "art"
+          ? partArt(p)
+          : partFarm(p, each[i], i)) +
+      "</div>"
     );
   }
 
@@ -1107,6 +1191,15 @@
     $("back").hidden = !location.hash.startsWith("#p-") || v !== "inicio";
   }
 
+  /** Ainda falta subir nesta meta? */
+  const left = (p, k) =>
+    (k[0] === "t" ? p.tal && p.tal[+k[1]] : p[k]) && L.nextStep(p, k);
+  /** Metas prontas: a próxima fase é a dos artefatos. */
+  function toArt(p) {
+    delete p.off;
+    if (!p.art || p.art.s === "no")
+      p.art = Object.assign({}, p.art, { s: "farm" });
+  }
   const ACTIONS = {
     day: (v) => ((day = +v), draw()),
     config: openConfig,
@@ -1131,6 +1224,51 @@
     },
     edit: (v) => openEdit(+v, clone(acc().plans[+v])),
     pick: (v) => openPick(+v),
+    part: (v) => {
+      part = v;
+      draw();
+    },
+    more: (v) => openMore(+v),
+    // muda a meta na própria linha
+    goal: (v) => {
+      const [id, k, d] = v.split(":");
+      change((a) => {
+        const p = a.plans[idx(+id)];
+        if (k[0] === "t") {
+          const t = p.tal[+k[1]];
+          t[1] = Math.min(10, Math.max(t[0], t[1] + +d));
+          return;
+        }
+        const n = L.moveGoal(p[k], +d);
+        p[k].to = n.n;
+        delete p[k].toUp;
+        if (n.up) p[k].toUp = true;
+      });
+    },
+    // sobe um nível e desconta do estoque o que ele gasta
+    up: (v) => {
+      const [id, k] = v.split(":");
+      const p = acc().plans[idx(+id)];
+      const s = L.nextStep(p, k);
+      if (!s) return;
+      const now = k[0] === "t" ? s.tal[+k[1]][1] : lvText(s[k].to, s[k].toUp);
+      change(
+        (a) => {
+          const p = a.plans[idx(+id)];
+          L.takePlan(DB, a.stock, s);
+          if (k[0] === "t") p.tal[+k[1]][0]++;
+          else {
+            p[k].from = s[k].to;
+            delete p[k].up;
+            if (s[k].toUp) p[k].up = true;
+          }
+          note(a, p);
+          if (["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x)))
+            toArt(p);
+        },
+        `${goalName(k)} ${now}. Materiais descontados do estoque.`,
+      );
+    },
     asc: (v) => {
       const [id, up] = v.split(":").map(Number);
       change((a) => {
@@ -1230,10 +1368,7 @@
           if (p.wp.toUp) p.wp.up = true;
           else delete p.wp.up;
         }
-        // próxima fase: artefatos
-        delete p.off;
-        if (!p.art || p.art.s === "no")
-          p.art = Object.assign({}, p.art, { s: "farm" });
+        toArt(p);
         note(a, p);
       }, `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.`);
     },
@@ -1259,7 +1394,9 @@
   };
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-do]");
-    if (b) ACTIONS[b.dataset.do](b.dataset.v);
+    if (!b) return;
+    if (b.closest(".menu")) dlg.close();
+    ACTIONS[b.dataset.do](b.dataset.v);
   });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1407,6 +1544,7 @@
     entry = history.state.i;
     prevHash = location.hash;
     const y = known ? scrollMem.get(entry) || 0 : 0;
+    if (!known) part = "farm";
     draw();
     scrollTo(0, y);
   });

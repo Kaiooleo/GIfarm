@@ -498,25 +498,129 @@ button.char {
 }
 
 /* ficha */
+.hero.slim {
+  min-height: 0;
+  padding: 16px 18px;
+  gap: 12px;
+}
+.hero.slim .who {
+  align-items: center;
+  gap: 14px;
+}
+.hero.slim .who .av {
+  width: 84px;
+  border-radius: 16px;
+}
+.hero.slim h1 {
+  font-size: clamp(26px, 4vw, 34px);
+}
+.parts {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 10px 0 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.parts button {
+  min-height: 52px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--dim);
+  font-size: 17px;
+  font-weight: 600;
+}
+.parts button[aria-pressed="true"] {
+  border-color: var(--el);
+  color: var(--ink);
+}
 .goals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
 }
-.goals div {
+.goal {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr) auto;
+  gap: 12px 24px;
+  align-items: center;
   background: var(--soft);
   border-radius: 14px;
-  padding: 12px 14px;
-  line-height: 1.3;
+  padding: 14px 16px;
 }
-.goals span {
-  display: block;
-  color: var(--dim);
-  font-size: 14px;
-}
-.goals b {
+.goal .to {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
   font-size: 19px;
   font-variant-numeric: tabular-nums;
+}
+.goal .to span {
+  color: var(--dim);
+}
+.goal .to button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 20px;
+  line-height: 1;
+}
+.goal .to button:hover {
+  border-color: var(--el);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bill {
+  display: grid;
+  gap: 6px;
+}
+.bill p {
+  color: var(--dim);
+  font-size: 15px;
+}
+.bill b {
+  color: var(--ink);
+}
+.bill .ok {
+  color: var(--ok);
+}
+.goal > .btn,
+.goal > .ask {
+  grid-column: 3;
+  justify-self: end;
+}
+.goal .ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.goal .ics {
+  grid-column: 1 / -1;
+}
+.tally .ic {
+  width: 66px;
+}
+.tally .ic i {
+  width: 54px;
+  margin: auto;
+}
+.tally .ic b {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tally.full {
+  opacity: 0.5;
+}
+.menu {
+  gap: 10px;
 }
 .seg {
   display: flex;
@@ -544,9 +648,8 @@ button.char {
 .tabs + .dim {
   margin-top: 18px;
 }
-.seg + select {
+#set {
   max-width: 420px;
-  margin-top: 10px;
 }
 
 .weapon {
@@ -723,6 +826,7 @@ textarea {
   justify-content: space-between;
 }
 .cost {
+  flex: none;
   text-align: right;
   white-space: nowrap;
   font-weight: 800;
@@ -941,6 +1045,39 @@ fieldset .full {
   }
 }
 @media (max-width: 640px) {
+  .goal {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    gap: 10px;
+  }
+  .goal .what {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .goal .to {
+    margin: 0;
+    font-size: 17px;
+    gap: 6px;
+  }
+  .goal > .btn,
+  .goal > .ask {
+    grid-column: 1;
+    justify-self: stretch;
+    order: 2;
+  }
+  .goal .ics {
+    order: 1;
+  }
+  .goal .ics,
+  .tally .ic {
+    width: 100%;
+  }
+  .goal .ics {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+  }
   nav {
     order: 3;
     flex-basis: 100%;

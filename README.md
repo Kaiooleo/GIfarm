@@ -41,6 +41,10 @@ Detalhes:
 
 Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp`). `80/?` (`ask`) é de quem veio do GI Helper, que não informa a ascensão: conta como não ascendido até a pessoa responder na ficha.
 
+## Ficha do personagem
+
+Três abas: Farm (metas, materiais e onde farmar), Build (arma e set) e Artefatos (como estão). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, talentos, arma), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. "Upei" sobe um nível e desconta do estoque; o botão fica colorido quando o estoque dá para esse nível.
+
 ## Fases
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.

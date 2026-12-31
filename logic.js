@@ -576,8 +576,10 @@
     for (const i of order(acc)) {
       const p = acc.plans[i];
       const c = planCost(DB, p);
+      const from = Object.assign({}, stock);
       const r = takePlan(DB, p.off ? Object.assign({}, stock) : stock, p);
       r.need = c.need;
+      r.from = from; // estoque que sobrou para este personagem
       r.open = c.cexp > 0 || c.wexp > 0 || Object.keys(c.need).length > 0;
       r.jobs = jobsFor(DB, r.miss, r.cexp, wl);
       r.resin = resinOf(r.jobs);
@@ -596,6 +598,118 @@
     }
     return out;
   }
+  // ---------- Metas, uma a uma ----------
+  // Pontos em que se para no jogo: 20/20, 20/40, 40/40 ... 80/90, 90/90
+  const POINTS = [...CAPS.flatMap((n) => [2 * n, 2 * n + 1]), 180];
+  const point = (n, up) => 2 * n + (up ? 1 : 0);
+  /** O nível seguinte, sem passar da meta; null se já chegou. */
+  function nextLevel(o) {
+    const now = point(o.from, o.up);
+    const goal = point(o.to, o.toUp);
+    if (now >= goal) return null;
+    const k = Math.min(goal, ...POINTS.filter((x) => x > now));
+    return { n: k >> 1, up: k % 2 === 1 };
+  }
+  /** Meta um passo acima ou abaixo, sem ficar atrás do nível atual. */
+  function moveGoal(o, d) {
+    const now = point(o.from, o.up);
+    const goal = point(o.to, o.toUp);
+    const k =
+      d > 0
+        ? Math.min(...POINTS.filter((x) => x > goal), 180)
+        : Math.max(now, ...POINTS.filter((x) => x < goal));
+    return { n: k >> 1, up: k % 2 === 1 };
+  }
+  /** O plano só com uma meta: "lv", "t0", "t1", "t2" ou "wp". */
+  function only(p, k) {
+    const o = { id: p.id };
+    if (p.el) o.el = p.el;
+    if (k === "lv" || k === "wp") o[k] = p[k];
+    else o.tal = p.tal.map((t, i) => (k === "t" + i ? t : null));
+    return o;
+  }
+  /** A mesma meta, mas só até o próximo nível; null se já chegou. */
+  function nextStep(p, k) {
+    const o = only(p, k);
+    if (o.tal) {
+      const [a, b] = p.tal[+k[1]];
+      if (a >= b) return null;
+      o.tal[+k[1]] = [a, a + 1];
+      return o;
+    }
+    const n = nextLevel(p[k]);
+    if (!n) return null;
+    o[k] = Object.assign({}, p[k], { to: n.n, toUp: n.up });
+    return o;
+  }
+  /**
+   * Divide o que falta ao personagem (`r`, de byChar) entre as metas dele. O
+   * que já tem vai para as primeiras; a resina de cada fonte é repartida pelo
+   * que cada meta ainda precisa dela, então a soma bate com o total.
+   *   step: plano até o próximo nível · ready: o estoque dá para esse nível
+   */
+  function goalsOf(DB, p, r, wl) {
+    const keys = [
+      p.lv && "lv",
+      ...(p.tal || []).map((t, i) => t && "t" + i),
+      p.wp && "wp",
+    ].filter(Boolean);
+    const have = {};
+    for (const id in r.need) have[id] = r.need[id] - (r.miss[id] || 0);
+    const out = keys.map((k) => {
+      const c = planCost(DB, only(p, k));
+      const miss = {};
+      for (const id in c.need) {
+        const used = Math.min(have[id], c.need[id]);
+        have[id] -= used;
+        add(miss, id, c.need[id] - used);
+      }
+      const step = nextStep(p, k);
+      const left = step && takePlan(DB, Object.assign({}, r.from), step);
+      return {
+        k,
+        need: c.need,
+        miss,
+        cexp: c.cexp,
+        wexp: c.wexp,
+        missC: c.cexp ? r.cexp : 0,
+        missW: c.wexp ? r.wexp : 0,
+        resin: 0,
+        step,
+        ready: !!step && isReady(left),
+      };
+    });
+    for (const j of r.jobs) {
+      const parts = out.map((g) =>
+        j.t === "cexp"
+          ? g.missC
+          : j.mats.reduce((s, id) => {
+              const f = DB.fams[DB.mats[id].f];
+              return s + (g.miss[id] || 0) * (f ? 3 ** f.ids.indexOf(id) : 1);
+            }, 0),
+      );
+      const total = parts.reduce((s, n) => s + n, 0);
+      if (total)
+        parts.forEach((n, i) => (out[i].resin += (j.resin * n) / total));
+    }
+    // sem resina, vale a quantidade; a Mora fica fora por ser grande demais
+    const sum = (o) =>
+      Object.keys(o).reduce((s, id) => s + (+id === MORA ? 0 : o[id]), 0);
+    for (const g of out) {
+      const open = g.missC || g.missW || Object.keys(g.miss).length;
+      const all = resinOf(jobsFor(DB, g.need, g.cexp, wl));
+      const part =
+        all && g.resin
+          ? g.resin / all
+          : Math.max(
+              sum(g.miss) / Math.max(1, sum(g.need)),
+              g.missW / Math.max(1, g.wexp),
+            );
+      g.progress = open ? Math.max(0, Math.min(0.99, 1 - part)) : 1;
+    }
+    return out;
+  }
+
   const isReady = (r) =>
     !!r && !r.cexp && !r.wexp && !Object.keys(r.miss).length;
 
@@ -842,6 +956,11 @@
   }
 
   return {
+    nextLevel,
+    moveGoal,
+    nextStep,
+    goalsOf,
+    worldLevel,
     MORA,
     CROWN,
     SOLVENT_ID,
