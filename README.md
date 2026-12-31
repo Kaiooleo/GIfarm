@@ -14,7 +14,7 @@ O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper]
 | `app.js`                  | Telas e interação                                                              |
 | `logic.js`                | Cálculos: custos, conversão 3 para 1, resina, dia do servidor, leitura do GOOD |
 | `data.js`                 | Personagens, armas, materiais, domínios e chefes (gerado)                      |
-| `icons.js`, `img/`        | Ícones agrupados em folhas (gerado)                                            |
+| `icons.js`, `img/`        | Ícones dos materiais, retratos e cartões de visita (gerado)                    |
 | `tools/`                  | Geradores de `data.js` e dos ícones                                            |
 | `tests/`                  | Testes dos cálculos                                                            |
 
@@ -26,9 +26,15 @@ O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper]
 - Pedras: desconta o que já deve cair nos chefes do plano.
 - Não conta a Mora da fabricação nem o que se ganha fora da resina.
 
+## Foco e plano do dia
+
+- O foco e até dois da fila (`focus`) usam o estoque antes dos outros.
+- O plano reparte 180 de resina: chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
+- Quem está com os artefatos em "Farmando" e com o set escolhido fica com a resina que sobrar dos próprios materiais.
+
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "stock", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "focus", "stock", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
 
 ## Atualizar para uma versão nova do jogo
 
@@ -37,10 +43,11 @@ npm install
 npm i genshin-db@latest
 npm run build:data
 git clone --depth 1 https://github.com/MadeBaruna/paimon-moe ../paimon-moe
-npm run build:icons -- ../paimon-moe
+git clone --depth 1 https://github.com/frzyc/genshin-optimizer ../genshin-optimizer
+npm run build:icons -- ../paimon-moe ../genshin-optimizer
 npm test
 ```
 
 ## Créditos
 
-Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial.
+Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). Retratos e cartões: [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial.

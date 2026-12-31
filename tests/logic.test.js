@@ -134,3 +134,84 @@ test("todo material de família aponta para a família certa", () => {
   );
   DB.fams.filter((f) => f.days).forEach((f) => assert.equal(f.days.length, 3));
 });
+
+// ---------- Foco e plano do dia ----------
+const NOW = Date.UTC(2026, 11, 31, 15); // quinta no servidor America
+const kq = () => plan("keqing", { tal: [[1, 9]] });
+const db = () => plan("diona", { tal: [[1, 9]] });
+
+test("o foco usa o estoque antes de quem está acima na lista", () => {
+  const acc = {
+    plans: [db(), kq()],
+    stock: { [L.MORA]: 1e5 },
+    focus: [char("keqing").id],
+  };
+  assert.deepEqual(L.order(acc), [1, 0]);
+  const [d, k] = L.byChar(DB, acc);
+  assert.ok(k.need[L.MORA] - k.miss[L.MORA] === 1e5);
+  assert.equal(d.miss[L.MORA], d.need[L.MORA]);
+});
+
+test("progresso vai de 0 a 1 e só fecha com tudo na mão", () => {
+  const acc = { plans: [kq()], stock: {} };
+  assert.equal(L.byChar(DB, acc)[0].progress, 0);
+  acc.stock = Object.assign({}, L.planCost(DB, kq()).need);
+  const full = L.byChar(DB, acc)[0];
+  assert.equal(full.progress, 1);
+  assert.ok(full.ready);
+  acc.stock[DB.fams[char("keqing").common].ids[2]]--;
+  const almost = L.byChar(DB, acc)[0];
+  assert.equal(almost.progress, 0.99);
+  assert.ok(!almost.ready);
+});
+
+test("o plano do dia cabe em 180, põe o foco primeiro e respeita o dia", () => {
+  const acc = {
+    plans: [db(), kq()],
+    stock: {},
+    focus: [char("keqing").id],
+    opt: {},
+  };
+  const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
+  assert.equal(d.weekday, 4);
+  assert.ok(d.tasks.reduce((s, t) => s + t.resin, 0) <= 180);
+  // Prosperidade abre segunda e quinta: chefe semanal e livros da Keqing
+  assert.deepEqual(
+    d.tasks.map((t) => t.t),
+    ["week", "book"],
+  );
+  assert.deepEqual(d.tasks[1].who, [char("keqing").id]);
+  const fri = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW + 864e5);
+  assert.ok(
+    !fri.tasks.some((t) => t.t === "book" && t.who.includes(char("keqing").id)),
+  );
+});
+
+test("chefe semanal feito não volta na mesma semana, mas volta na seguinte", () => {
+  const acc = { plans: [kq()], stock: {}, opt: {} };
+  const each = L.byChar(DB, acc);
+  const boss = L.dayPlan(DB, acc, each, NOW).tasks[0].bid;
+  acc.week = { key: "2026-12-28", done: { [boss]: "2026-12-31" } };
+  const has = (t) =>
+    L.dayPlan(DB, acc, each, t).tasks.some((x) => x.t === "week");
+  assert.ok(has(NOW)); // hoje continua na lista, marcado
+  assert.ok(!has(NOW + 864e5));
+  assert.ok(has(NOW + 5 * 864e5));
+});
+
+test("artefatos ficam com a resina que sobra do próprio personagem", () => {
+  const set = DB.sets.find((s) => s.dom);
+  const p = plan("keqing", { art: { s: "farm", set: set.id } });
+  const acc = { plans: [p, db()], stock: {}, focus: [p.id], opt: {} };
+  const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
+  assert.deepEqual(
+    d.tasks.map((t) => [t.t, t.resin]),
+    [["art", 180]],
+  );
+  p.art.s = "ok";
+  assert.ok(
+    !L.dayPlan(DB, acc, L.byChar(DB, acc), NOW).tasks.some(
+      (t) => t.t === "art",
+    ),
+  );
+});

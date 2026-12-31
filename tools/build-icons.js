@@ -1,45 +1,53 @@
 /*
- * Junta os ícones em duas folhas (img/mats.webp e img/chars.webp) e grava as
- * posições em icons.js. Os ícones vêm do repositório do paimon.moe:
+ * Prepara as imagens do site e grava as posições em icons.js:
+ *   img/mats.webp   ícones dos materiais (paimon.moe)
+ *   img/chars.webp  retratos dos personagens (Genshin Optimizer)
+ *   img/card/ID.webp  cartão de visita, usado de fundo
+ *
  *   git clone --depth 1 https://github.com/MadeBaruna/paimon-moe ../paimon-moe
- *   npm run build:icons -- ../paimon-moe
+ *   git clone --depth 1 https://github.com/frzyc/genshin-optimizer ../genshin-optimizer
+ *   npm run build:icons -- ../paimon-moe ../genshin-optimizer
  */
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
 const DB = require("../data.js");
 
-const src = path.join(process.argv[2] || "../paimon-moe", "static/images");
+const items = path.join(
+  process.argv[2] || "../paimon-moe",
+  "static/images/items",
+);
+const chars = path.join(
+  process.argv[3] || "../genshin-optimizer",
+  "libs/gi/assets/src/gen/chars",
+);
+const img = path.join(__dirname, "../img");
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-const COLS = 24;
 
-async function sheet(dir, list, size, out) {
-  const files = {};
-  for (const f of fs.readdirSync(path.join(src, dir)))
-    files[norm(f.replace(/\.png$/, ""))] = f;
+async function sheet(files, cols, size, out) {
   const pos = {};
   const parts = [];
   const missing = [];
-  for (const [id, key] of list) {
-    if (!files[key]) {
+  for (const [id, key, file] of files) {
+    if (!file) {
       missing.push(key);
       continue;
     }
     const i = parts.length;
     pos[id] = i;
     parts.push({
-      input: await sharp(path.join(src, dir, files[key]))
+      input: await sharp(file)
         .resize(size, size, { fit: "contain", background: "#0000" })
         .png()
         .toBuffer(),
-      left: (i % COLS) * size,
-      top: Math.floor(i / COLS) * size,
+      left: (i % cols) * size,
+      top: Math.floor(i / cols) * size,
     });
   }
-  const rows = Math.ceil(parts.length / COLS);
+  const rows = Math.ceil(parts.length / cols);
   await sharp({
     create: {
-      width: COLS * size,
+      width: cols * size,
       height: rows * size,
       channels: 4,
       background: "#0000",
@@ -47,33 +55,54 @@ async function sheet(dir, list, size, out) {
   })
     .composite(parts)
     .webp({ quality: 76 })
-    .toFile(path.join(__dirname, "../img", out));
+    .toFile(path.join(img, out));
   console.log(
     out,
     parts.length,
-    "ícones; sem ícone:",
-    missing.join(", ") || "nenhum",
+    "- sem imagem:",
+    missing.join(", ") || "nenhuma",
   );
-  return { pos, rows };
+  return { pos, rows, cols };
 }
 
 (async () => {
+  fs.mkdirSync(path.join(img, "card"), { recursive: true });
+  const itemFiles = {};
+  for (const f of fs.readdirSync(items))
+    itemFiles[norm(f.replace(/\.png$/, ""))] = path.join(items, f);
+  const dirs = {};
+  for (const d of fs.readdirSync(chars)) dirs[norm(d)] = path.join(chars, d);
+  const find = (k, re) => {
+    const f = dirs[k] && fs.readdirSync(dirs[k]).find((x) => re.test(x));
+    return f && path.join(dirs[k], f);
+  };
   const mats = await sheet(
-    "items",
-    Object.entries(DB.mats).map(([id, m]) => [id, m.k]),
+    Object.entries(DB.mats).map(([id, m]) => [id, m.k, itemFiles[m.k]]),
+    24,
     80,
     "mats.webp",
   );
-  const chars = await sheet(
-    "characters",
-    DB.chars.map((c) => [c.id, c.k]),
-    80,
+  const faces = await sheet(
+    DB.chars.map((c) => [c.id, c.k, find(c.k, /^UI_AvatarIcon_(?!Side)/)]),
+    12,
+    192,
     "chars.webp",
   );
+  const card = [];
+  for (const c of DB.chars) {
+    const f = find(c.k, /^UI_NameCardPic_.*_P\.png$/);
+    if (!f) continue;
+    card.push(c.id);
+    await sharp(f)
+      .resize(720)
+      .webp({ quality: 72 })
+      .toFile(path.join(img, "card", c.id + ".webp"));
+  }
+  console.log("cartões", card.length, "de", DB.chars.length);
   fs.writeFileSync(
     path.join(__dirname, "../icons.js"),
     "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
-      JSON.stringify({ cols: COLS, mats, chars }) +
+      JSON.stringify({ mats, chars: faces, card }) +
       ";\n",
   );
 })();

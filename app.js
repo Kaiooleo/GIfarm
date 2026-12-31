@@ -31,23 +31,53 @@
     "Sábado",
   ];
   const TAL = ["Ataque normal", "Habilidade", "Supremo"];
-  const TYPES = [
-    ["base", "Mora e EXP"],
-    ["book", "Livros de talento"],
-    ["week", "Chefes semanais"],
-    ["boss", "Chefes normais"],
-    ["gem", "Pedras"],
-    ["common", "Drops comuns"],
-    ["elite", "Drops de elite"],
-    ["wmat", "Materiais de arma"],
-    ["local", "Especialidades locais"],
-  ];
-  const typeOf = (id) => {
-    const m = DB.mats[id];
-    if (m.f !== undefined) return DB.fams[m.f].t;
-    if (m.t === "crown") return "week";
-    return ["mora", "cexp", "wexp"].includes(m.t) ? "base" : m.t;
+  const EL = {
+    PYRO: "Pyro",
+    HYDRO: "Hydro",
+    ANEMO: "Anemo",
+    ELECTRO: "Electro",
+    DENDRO: "Dendro",
+    CRYO: "Cryo",
+    GEO: "Geo",
   };
+  const WEAPON = {
+    SWORD_ONE_HAND: "Espada",
+    CLAYMORE: "Espadão",
+    POLE: "Lança",
+    BOW: "Arco",
+    CATALYST: "Catalisador",
+  };
+  const ART = [
+    ["no", "Não comecei"],
+    ["farm", "Farmando"],
+    ["ok", "Ok"],
+  ];
+  const TABS = [
+    ["base", "Mora e EXP"],
+    ["book", "Talentos"],
+    ["boss", "Chefes"],
+    ["gem", "Pedras"],
+    ["drop", "Drops"],
+    ["wmat", "Armas"],
+    ["local", "Especialidades"],
+  ];
+  const TAB_OF = {
+    mora: "base",
+    cexp: "base",
+    wexp: "base",
+    crown: "book",
+    week: "boss",
+    boss: "boss",
+    local: "local",
+    gem: "gem",
+    book: "book",
+    common: "drop",
+    elite: "drop",
+    wmat: "wmat",
+  };
+  const kind = (id) =>
+    DB.mats[id].f === undefined ? DB.mats[id].t : DB.fams[DB.mats[id].f].t;
+  const tabOf = (id) => TAB_OF[kind(id)];
 
   // ---------- Dados salvos ----------
   // Já guarda uma lista de contas; por enquanto a tela usa só a atual (cur).
@@ -78,6 +108,9 @@
       for (const id in a.stock)
         if (!DB.mats[id] || !(a.stock[id] >= 0)) delete a.stock[id];
         else a.stock[id] = Math.floor(a.stock[id]);
+      a.focus = (a.focus || [])
+        .filter((id) => a.plans.some((p) => p.id === id))
+        .slice(0, 3);
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
@@ -135,16 +168,22 @@
           .map((w) => w[0])
           .join(""),
       )}</i>`;
-    const x = ((i % IC.cols) / (IC.cols - 1)) * 100;
-    const y = s.rows > 1 ? (Math.floor(i / IC.cols) / (s.rows - 1)) * 100 : 0;
-    return `<i style="background-image:url(img/${set}.webp);background-size:${IC.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
+    const x = ((i % s.cols) / (s.cols - 1)) * 100;
+    const y = s.rows > 1 ? (Math.floor(i / s.cols) / (s.rows - 1)) * 100 : 0;
+    return `<i style="background-image:url(img/${set}.webp);background-size:${s.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
   }
   const icon = (id, label) => {
     const m = DB.mats[id];
     return `<div class="ic r${m.r}" title="${esc(m.n)}" role="img" aria-label="${esc(m.n + (label === undefined ? "" : ": " + label))}">${sprite("mats", id, m.n)}${label === undefined ? "" : `<b>${esc(label)}</b>`}</div>`;
   };
   const face = (id) =>
-    `<div class="av r${CH[id].r}" title="${esc(CH[id].n)}" role="img" aria-label="${esc(CH[id].n)}">${sprite("chars", id, CH[id].n)}</div>`;
+    `<div class="av ${CH[id].el}" title="${esc(CH[id].n)}" role="img" aria-label="${esc(CH[id].n)}">${sprite("chars", id, CH[id].n)}</div>`;
+  const back = (id) =>
+    IC.card.includes(id)
+      ? `<div class="bg" style="background-image:url(img/card/${id}.webp)"></div>`
+      : "";
+  const meter = (v) =>
+    `<div class="meter" role="img" aria-label="${Math.floor(v * 100)}% da meta"><i style="width:${v * 100}%"></i></div>`;
   const faces = (ids) =>
     `<div class="avs">${ids.slice(0, 7).map(face).join("")}${ids.length > 7 ? `<span class="more">+${ids.length - 7}</span>` : ""}</div>`;
   const short = (n) =>
@@ -154,240 +193,425 @@
         ? Math.round(n / 1e3) + "k"
         : num(n);
 
-  // ---------- Hoje ----------
-  let day = null;
+  // ---------- Peças das telas ----------
   let sum = null;
   let each = null;
-  /** Personagens (na ordem de prioridade) a quem ainda falta algum desses itens. */
-  const who = (ids) =>
-    acc()
-      .plans.filter((p, i) => each[i] && ids.some((id) => each[i].miss[id]))
-      .map((p) => p.id);
-  const rank = (ids) => {
-    const i = acc().plans.findIndex(
-      (p, n) => each[n] && ids.some((id) => each[n].miss[id]),
-    );
-    return i < 0 ? 999 : i;
-  };
+  const idx = (id) => acc().plans.findIndex((p) => p.id === id);
+  const section = (h, html, right) =>
+    html
+      ? `<section><div class="row"><h2>${h}</h2>${right || ""}</div>${html}</section>`
+      : "";
   const cost = (j) =>
     `<div class="cost">${num(j.resin)}<small>${plural(j.runs, "vez", "vezes")}</small></div>`;
-  const lackIcons = (ids) =>
-    `<div class="ics">${ids
-      .filter((id) => sum.miss[id])
-      .map((id) => icon(id, short(sum.miss[id])))
-      .join("")}</div>`;
-  const card = (title, sub, j, ids) =>
-    `<article class="card"><div class="head"><div><h3>${esc(title)}</h3><p class="dim">${esc(sub)}</p></div>${cost(j)}</div>${lackIcons(ids)}${faces(who(ids))}</article>`;
+  const jobTitle = (j) => {
+    if (j.t === "book" || j.t === "wmat")
+      return [
+        DB.fams[j.fam].dom,
+        DB.fams[j.fam].place + ", " + DB.fams[j.fam].reg,
+      ];
+    if (j.t === "boss") return [DB.mats[j.mat].boss, "Chefe normal"];
+    if (j.t === "week") return [j.boss, "Chefe semanal"];
+    if (j.t === "gem")
+      return ["Pedras " + EL[j.el], "Qualquer chefe do elemento"];
+    if (j.t === "mora") return ["Linha Ley de Mora", ""];
+    if (j.t === "cexp") return ["Linha Ley de EXP", ""];
+    const s = DB.sets.find((x) => x.id === j.set);
+    return [s.dom, "Artefatos: " + s.n];
+  };
+  const daysOf = (j) => {
+    const f = DB.fams[j.fam];
+    return f && f.days
+      ? f.days
+          .filter((d) => d)
+          .map((d) => DAYS[d].slice(0, 3))
+          .join(", ") + " e Dom"
+      : "";
+  };
+  /** Cartão de uma fonte: onde ir, quantas vezes e o que falta. */
+  const card = (j, miss, missC, people) => {
+    const [title, sub] = jobTitle(j);
+    const days = people ? "" : daysOf(j);
+    const icons =
+      j.t === "cexp"
+        ? icon(104003, short(Math.ceil(missC / 20000)))
+        : j.mats
+            .filter((id) => miss[id])
+            .map((id) => icon(id, short(miss[id])))
+            .join("");
+    return `<article class="card"><div class="head"><div><h3>${esc(title)}</h3><p class="dim">${esc([sub, days].filter(Boolean).join(" · "))}</p></div>${cost(j)}</div><div class="ics">${icons}</div>${people ? faces(people) : ""}</article>`;
+  };
+  /** Personagens, na ordem de prioridade, que ainda precisam desta fonte. */
+  const who = (j) =>
+    L.order(acc())
+      .filter((i) => each[i] && each[i].jobs.some((x) => x.key === j.key))
+      .map((i) => acc().plans[i].id);
 
-  function viewToday() {
-    const today = L.gameDay(acc().opt.server);
-    if (day === null) day = today;
-    const doms = sum.jobs
-      .filter(
-        (j) =>
-          (j.t === "book" || j.t === "wmat") &&
-          DB.fams[j.fam].days.includes(day),
-      )
-      .sort((a, b) => rank(DB.fams[a.fam].ids) - rank(DB.fams[b.fam].ids));
-    const list = (t) =>
-      doms
-        .filter((j) => j.t === t)
-        .map((j) => {
-          const f = DB.fams[j.fam];
-          return card(f.dom, f.place + ", " + f.reg, j, f.ids);
-        })
-        .join("");
-    const bosses = sum.jobs
-      .filter((j) => j.t === "boss" || j.t === "gem")
-      .map((j) => ({ j, ids: j.t === "boss" ? [j.mat] : DB.fams[j.fam].ids }))
-      .sort((a, b) => rank(a.ids) - rank(b.ids))
-      .map(({ j, ids }) =>
-        j.t === "boss"
-          ? card(DB.mats[j.mat].boss, DB.mats[j.mat].n, j, ids)
-          : card(
-              "Pedras que ainda faltam",
-              "Qualquer chefe do elemento",
-              j,
-              ids,
-            ),
-      )
-      .join("");
-    const weekly = sum.jobs
-      .filter((j) => j.t === "week")
-      .sort((a, b) => rank(a.mats) - rank(b.mats))
-      .map((j) => card(j.boss, plural(j.runs, "semana", "semanas"), j, j.mats))
-      .join("");
-    const ley = sum.jobs
-      .filter((j) => j.t === "mora" || j.t === "cexp")
-      .map((j) =>
-        j.t === "mora"
-          ? `<article class="card"><div class="head"><div><h3>Linha Ley de Mora</h3><p class="dim">Faltam ${num(sum.miss[L.MORA])}</p></div>${cost(j)}</div></article>`
-          : `<article class="card"><div class="head"><div><h3>Linha Ley de EXP</h3><p class="dim">Faltam ${num(Math.ceil(sum.exp.missC / 20000))} livros roxos</p></div>${cost(j)}</div></article>`,
-      )
-      .join("");
-    const sec = (h, html, none) =>
-      html || none
-        ? `<section><div class="row"><h2>${h}</h2></div>${html ? `<div class="cards">${html}</div>` : `<p class="dim">${none}</p>`}</section>`
-        : "";
+  // ---------- Início ----------
+  function status(p, r) {
+    if (p.off) return "Pausado";
+    const art = p.art ? p.art.s : "no";
+    if (r.ready) return "Pronto para upar";
+    if (!r.open)
+      return art === "ok"
+        ? "Completo"
+        : art === "farm"
+          ? "Farmando artefatos"
+          : "Falta artefatos";
+    if (!r.resin) return "Falta coletar";
     return (
-      `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-do="day" data-v="${d}" aria-pressed="${d === day}">${DAYS[d].slice(0, 3)}${d === today ? "<small>hoje</small>" : ""}</button>`).join("")}</div>` +
-      sec(
-        "Livros de talento",
-        list("book"),
-        "Nada que você precise neste dia.",
-      ) +
-      sec(
-        "Materiais de arma",
-        list("wmat"),
-        "Nada que você precise neste dia.",
-      ) +
-      sec("Chefes semanais", weekly) +
-      sec("Chefes normais", bosses) +
-      sec("Linhas Ley", ley)
+      Math.floor(r.progress * 100) +
+      "%" +
+      (r.resin ? " · " + plural(Math.ceil(r.resin / L.DAY), "dia", "dias") : "")
+    );
+  }
+  function hero(id, buttons) {
+    const c = CH[id];
+    const i = idx(id);
+    const p = acc().plans[i];
+    const r = each[i];
+    const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
+    return `<div class="hero ${c.el}">${back(id)}
+      <div class="who">${face(id)}<div><p class="dim">${EL[c.el]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
+      ${r ? meter(r.progress) : ""}
+      <div class="stats"><span><b>${r ? Math.floor(r.progress * 100) + "%" : "–"}</b> da meta</span>${r && r.resin ? `<span><b>${num(Math.ceil(r.resin / L.DAY))}</b> ${Math.ceil(r.resin / L.DAY) === 1 ? "dia" : "dias"} de resina</span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span></div>
+      <div class="row">${r && r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>`;
+  }
+  const charCard = (id) => {
+    const c = CH[id];
+    const p = acc().plans[idx(id)];
+    const r = each[idx(id)];
+    const f = acc().focus.indexOf(id);
+    return `<a class="char ${c.el}${p.off ? " off" : ""}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(c.n)}</h3>${r ? meter(r.progress) : ""}<p>${status(p, r)}</p></a>`;
+  };
+  const doneToday = () => {
+    const d = acc().day;
+    return d && d.key === L.gameDate(acc().opt.server) ? d.done : [];
+  };
+  function dayBox() {
+    const d = L.dayPlan(DB, acc(), each);
+    const done = doneToday();
+    const rows = d.tasks
+      .map((t) => {
+        const [title, sub] = jobTitle(t);
+        const pic =
+          t.t === "art"
+            ? face(t.who[0])
+            : icon(
+                t.t === "cexp"
+                  ? 104003
+                  : t.mats.filter((id) => sum.miss[id]).pop() ||
+                      t.mats[t.mats.length - 1],
+              );
+        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${pic}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
+      })
+      .join("");
+    return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}</div>`;
+  }
+  let sort = "ordem";
+  function viewHome() {
+    const a = acc();
+    const [main, ...rest] = a.focus;
+    const top = main
+      ? hero(
+          main,
+          `<a class="btn aslink" href="#p-${main}">Ver ficha</a><button type="button" class="btn" data-do="pick" data-v="0">Trocar foco</button>`,
+        )
+      : `<div class="hero"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>`;
+    const queue = main
+      ? `<div class="queue">${[0, 1]
+          .map((n) =>
+            rest[n]
+              ? `<button type="button" class="btn row ${CH[rest[n]].el}" data-do="pick" data-v="${n + 1}">${face(rest[n])}<span>${esc(CH[rest[n]].n)}</span></button>`
+              : n === rest.length
+                ? `<button type="button" class="slot" data-do="pick" data-v="${n + 1}">Pôr na fila</button>`
+                : "",
+          )
+          .join("")}</div>`
+      : "";
+    const list = L.order(a);
+    if (sort === "progresso")
+      list.sort(
+        (x, y) =>
+          (each[y] ? each[y].progress + (each[y].ready ? 1 : 0) : -1) -
+          (each[x] ? each[x].progress + (each[x].ready ? 1 : 0) : -1),
+      );
+    if (sort === "nome")
+      list.sort((x, y) =>
+        CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
+      );
+    return (
+      `<div class="home"><div>${top}${queue}</div>${dayBox()}</div>` +
+      section(
+        "Personagens",
+        `<div class="chars">${list.map((i) => charCard(a.plans[i].id)).join("")}</div>`,
+        `<span class="row push pickrow"><select id="sort" aria-label="Ordenar">${[
+          ["ordem", "Por prioridade"],
+          ["progresso", "Mais perto da meta"],
+          ["nome", "Por nome"],
+        ]
+          .map(
+            ([k, n]) =>
+              `<option value="${k}" ${k === sort ? "selected" : ""}>${n}</option>`,
+          )
+          .join(
+            "",
+          )}</select><button type="button" class="btn" data-do="add">Adicionar</button></span>`,
+      )
     );
   }
 
-  // ---------- Personagens ----------
-  const arrow = (a, up, b, bup) =>
-    `<b>${a}${up ? "✦" : ""} → ${b}${bup ? "✦" : ""}</b>`;
-  function viewChars() {
-    const rows = acc().plans.map((p, i) => {
-      const c = CH[p.id];
-      const r = each[i];
-      const w = p.wp && L.weaponOf(DB, p.wp);
-      const goals = [];
-      if (p.lv)
-        goals.push(
-          `<div><span>Nível</span> ${arrow(p.lv.from, p.lv.up, p.lv.to, p.lv.toUp)}</div>`,
-        );
-      (p.tal || []).forEach(
-        (t, k) =>
-          t &&
-          goals.push(
-            `<div><span>${TAL[k]}</span> ${arrow(t[0], 0, t[1], 0)}</div>`,
-          ),
-      );
-      if (w)
-        goals.push(
-          `<div><span>${esc(w.n || "Arma a definir")}</span> ${arrow(p.wp.from, p.wp.up, p.wp.to, p.wp.toUp)}</div>`,
-        );
-      const ready = L.isReady(r) && goals.length;
-      const ids = r ? Object.keys(r.miss) : [];
-      const extra = r
-        ? (r.cexp ? icon(104003, short(Math.ceil(r.cexp / 20000))) : "") +
-          (r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "")
-        : "";
-      const n = ids.length + (r && r.cexp ? 1 : 0) + (r && r.wexp ? 1 : 0);
-      return `<article class="plan${p.off ? " off" : ""}">${face(p.id)}
-        <div><h3>${esc(c.n)}</h3><div class="goals">${goals.join("") || "<span>Sem meta</span>"}</div></div>
-        <div class="acts">${ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}
-          <button type="button" class="btn sq" data-do="up" data-v="${i}" aria-label="Subir ${esc(c.n)} na prioridade" ${i ? "" : "disabled"}>↑</button>
-          <button type="button" class="btn sq" data-do="down" data-v="${i}" aria-label="Descer ${esc(c.n)} na prioridade" ${i < acc().plans.length - 1 ? "" : "disabled"}>↓</button>
-          <button type="button" class="btn" data-do="edit" data-v="${i}">Editar</button></div>
-        <div class="miss">${p.off ? '<span class="dim">Pausado</span>' : ready ? '<b class="ok">Você já tem tudo</b>' : n ? `<details><summary>${plural(n, "material faltando", "materiais faltando")}</summary><div class="ics">${extra}${ids.map((id) => icon(id, short(r.miss[id]))).join("")}</div></details>` : ""}</div>
-      </article>`;
-    });
-    return `<section><div class="row"><h2>Personagens</h2><button type="button" class="btn main push" data-do="add">Adicionar</button></div>${rows.join("")}</section>`;
+  // ---------- Ficha ----------
+  const step = (a, up, b, bup) =>
+    a === b && !!up === !!bup
+      ? `${a}${up ? "✦" : ""}`
+      : `${a}${up ? "✦" : ""} → ${b}${bup ? "✦" : ""}`;
+  function viewChar(id) {
+    const a = acc();
+    const i = idx(id);
+    const p = a.plans[i];
+    const r = each[i];
+    const w = p.wp && L.weaponOf(DB, p.wp);
+    const goals = [];
+    if (p.lv)
+      goals.push(["Nível", step(p.lv.from, p.lv.up, p.lv.to, p.lv.toUp)]);
+    (p.tal || []).forEach(
+      (t, k) => t && goals.push([TAL[k], step(t[0], 0, t[1], 0)]),
+    );
+    if (w)
+      goals.push([
+        w.n || "Arma a definir",
+        step(p.wp.from, p.wp.up, p.wp.to, p.wp.toUp),
+      ]);
+    const f = a.focus.indexOf(id);
+    const art = p.art || { s: "no" };
+    const free = r
+      ? Object.keys(r.miss).filter((m) =>
+          ["common", "elite", "local", "crown"].includes(kind(m)),
+        )
+      : [];
+    const jobs = r ? r.jobs.map((j) => card(j, r.miss, r.cexp)).join("") : "";
+    const world =
+      free.map((m) => icon(m, short(r.miss[m]))).join("") +
+      (r && r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "");
+    return (
+      `<div class="${CH[id].el}">` +
+      hero(
+        id,
+        (f === 0
+          ? ""
+          : `<button type="button" class="btn" data-do="focus" data-v="${id}">Tornar foco</button>`) +
+          (f < 0 && a.focus.length && a.focus.length < 3
+            ? `<button type="button" class="btn" data-do="queue" data-v="${id}">Pôr na fila</button>`
+            : "") +
+          (f >= 0
+            ? `<button type="button" class="btn" data-do="unfocus" data-v="${id}">Tirar do foco</button>`
+            : "") +
+          `<button type="button" class="btn" data-do="edit" data-v="${i}">Editar metas</button>`,
+      ) +
+      section(
+        "Metas",
+        goals.length
+          ? `<div class="goals">${goals.map(([n, v]) => `<div><span>${esc(n)}</span><b>${v}</b></div>`).join("")}</div>`
+          : '<p class="dim">Sem meta</p>',
+      ) +
+      section(
+        "Artefatos",
+        `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div>${art.s === "no" ? "" : `<select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`}`,
+      ) +
+      section("Com resina", jobs && `<div class="cards">${jobs}</div>`) +
+      section("Pelo mundo", world && `<div class="ics">${world}</div>`) +
+      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${i ? "" : "disabled"}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${i < a.plans.length - 1 ? "" : "disabled"}>Descer</button><button type="button" class="btn push" data-do="pause" data-v="${id}">${p.off ? "Retomar" : "Pausar"}</button><button type="button" class="btn" data-do="remove" data-v="${id}">Remover</button></section></div>`
+    );
+  }
+
+  // ---------- Farm ----------
+  let day = null;
+  function viewFarm() {
+    const today = L.gameDay(acc().opt.server);
+    if (day === null) day = today;
+    const list = (types, open) =>
+      sum.jobs
+        .filter(
+          (j) =>
+            types.includes(j.t) && (!open || DB.fams[j.fam].days.includes(day)),
+        )
+        .map((j) => ({ j, people: who(j) }))
+        .sort(
+          (x, y) =>
+            L.order(acc()).indexOf(idx(x.people[0])) -
+            L.order(acc()).indexOf(idx(y.people[0])),
+        )
+        .map(({ j, people }) => card(j, sum.miss, sum.exp.missC, people))
+        .join("");
+    const cards = (h, html) =>
+      section(h, html && `<div class="cards">${html}</div>`);
+    return (
+      `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button type="button" data-do="day" data-v="${d}" aria-pressed="${d === day}">${DAYS[d].slice(0, 3)}${d === today ? "<small>hoje</small>" : ""}</button>`).join("")}</div>` +
+      cards("Livros de talento", list(["book"], true)) +
+      cards("Materiais de arma", list(["wmat"], true)) +
+      cards("Chefes semanais", list(["week"])) +
+      cards("Chefes normais", list(["boss", "gem"])) +
+      cards("Linhas Ley", list(["mora", "cexp"]))
+    );
   }
 
   // ---------- O que falta ----------
   let showAll = false;
   function viewMissing() {
-    const by = {};
-    sum.jobs.forEach((j) => {
-      const t = j.t === "mora" || j.t === "cexp" ? j.t : j.t;
-      by[t] = (by[t] || 0) + j.resin;
-    });
-    const names = Object.assign(Object.fromEntries(TYPES), {
+    const names = {
+      book: "Livros de talento",
+      wmat: "Materiais de arma",
+      week: "Chefes semanais",
+      boss: "Chefes normais",
+      gem: "Pedras",
       mora: "Mora",
       cexp: "EXP de personagem",
-    });
-    const bars = Object.entries(by).sort((a, b) => b[1] - a[1]);
-    const max = Math.max(1, ...bars.map((b) => b[1]));
-    const groups = TYPES.map(([t, name]) => {
-      let rows = "";
-      if (t === "base") {
-        const e = sum.exp;
-        rows =
-          needRow(
-            L.MORA,
-            sum.need[L.MORA] || 0,
-            acc().stock[L.MORA] || 0,
-            sum.miss[L.MORA] || 0,
-          ) +
-          needRow(
-            104003,
-            Math.ceil(e.cexp / 20000),
-            Math.floor(e.haveC / 20000),
-            Math.ceil(e.missC / 20000),
-          ) +
-          needRow(
-            104013,
-            Math.ceil(e.wexp / 10000),
-            Math.floor(e.haveW / 10000),
-            Math.ceil(e.missW / 10000),
-          );
-      } else
-        rows = Object.keys(DB.mats)
-          .filter((id) => typeOf(id) === t && sum.need[id])
-          .sort((a, b) => (DB.mats[a].f ?? 0) - (DB.mats[b].f ?? 0) || a - b)
-          .map((id) =>
-            needRow(id, sum.need[id], acc().stock[id] || 0, sum.miss[id] || 0),
-          )
-          .join("");
-      return (
-        rows &&
-        `<section><div class="row"><h2>${name}</h2></div><div class="grid">${rows}</div></section>`
-      );
+    };
+    const by = {};
+    sum.jobs.forEach((j) => (by[j.t] = (by[j.t] || 0) + j.resin));
+    const bars = Object.entries(by).sort((x, y) => y[1] - x[1]);
+    const e = sum.exp;
+    const row = (id, need, have, miss) =>
+      !need || (!miss && !showAll)
+        ? ""
+        : `<div class="line">${icon(id)}<div>${esc(DB.mats[id].n)}<br /><span class="dim">${short(have)} de ${short(need)}</span></div><b class="${miss ? "hot" : "ok"}">${miss ? short(miss) : "ok"}</b></div>`;
+    const groups = TABS.map(([t, name]) => {
+      const rows =
+        t === "base"
+          ? row(
+              L.MORA,
+              sum.need[L.MORA],
+              acc().stock[L.MORA] || 0,
+              sum.miss[L.MORA],
+            ) +
+            row(
+              104003,
+              Math.ceil(e.cexp / 20000),
+              Math.floor(e.haveC / 20000),
+              Math.ceil(e.missC / 20000),
+            ) +
+            row(
+              104013,
+              Math.ceil(e.wexp / 10000),
+              Math.floor(e.haveW / 10000),
+              Math.ceil(e.missW / 10000),
+            )
+          : matsOf(t)
+              .map((id) =>
+                row(id, sum.need[id], acc().stock[id] || 0, sum.miss[id]),
+              )
+              .join("");
+      return section(name, rows && `<div class="grid">${rows}</div>`);
     }).join("");
     return (
-      (bars.length
-        ? `<section><div class="row"><h2>Para onde vai a resina</h2></div><div class="bars">${bars.map(([t, n]) => `<div><span>${names[t]}</span><i style="width:${(n / max) * 100}%"></i><b>${num(n)}</b></div>`).join("")}</div></section>`
-        : "") +
+      `<section class="figs"><div><b>${num(sum.resin)}</b>de resina</div><div><b>${num(Math.ceil(sum.days))}</b>dias</div>${sum.weeks ? `<div><b>${num(sum.weeks)}</b>semanas de chefes semanais</div>` : ""}</section>` +
+      section(
+        "Para onde vai a resina",
+        bars.length &&
+          `<div class="bars">${bars.map(([t, n]) => `<div><span>${names[t]}</span><i style="width:${(n / bars[0][1]) * 100}%"></i><b>${num(n)}</b></div>`).join("")}</div>`,
+      ) +
       `<section><label class="row"><input type="checkbox" id="showall" ${showAll ? "checked" : ""} /> Mostrar também o que já tenho</label></section>` +
       groups
     );
   }
-  function needRow(id, need, have, miss) {
-    if (!need || (!miss && !showAll)) return "";
-    return `<div class="line">${icon(id)}<div>${esc(DB.mats[id].n)}<br /><span class="dim">${short(have)} de ${short(need)}</span></div><b class="${miss ? "hot" : "ok"}">${miss ? short(miss) : "ok"}</b></div>`;
-  }
 
   // ---------- Estoque ----------
   let find = "";
+  let tab = "base";
+  let onlyFocus = false;
   const plain = (s) =>
     s
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .toLowerCase();
+  const matsOf = (t) =>
+    Object.keys(DB.mats)
+      .filter((id) => tabOf(id) === t)
+      .sort((x, y) => (DB.mats[x].f ?? 0) - (DB.mats[y].f ?? 0) || x - y);
   function stockRows() {
     const q = plain(find.trim());
+    const key = q.replace(/[^a-z0-9]/g, "");
+    const foc = new Set();
+    let exp = false;
+    if (onlyFocus)
+      acc().focus.forEach((id) => {
+        const r = each[idx(id)];
+        if (r)
+          Object.keys(r.need).forEach((m) =>
+            foc.add(DB.mats[m].f === undefined ? "m" + m : "f" + DB.mats[m].f),
+          );
+        exp = true;
+      });
+    // junta os níveis do mesmo item (família) e os drops do mesmo chefe semanal
+    const groups = new Map();
+    for (const id of q ? Object.keys(DB.mats) : matsOf(tab)) {
+      const m = DB.mats[id];
+      if (q && !plain(m.n).includes(q) && !(key && m.k.includes(key))) continue;
+      const g =
+        m.f !== undefined
+          ? "f" + m.f
+          : m.t === "week"
+            ? "w" + m.bid
+            : ["cexp", "wexp"].includes(m.t)
+              ? m.t
+              : "m" + id;
+      if (
+        onlyFocus &&
+        !(
+          foc.has(g) ||
+          foc.has("m" + id) ||
+          (exp && (m.t === "cexp" || m.t === "wexp"))
+        )
+      )
+        continue;
+      if (!groups.has(g))
+        groups.set(g, {
+          sec:
+            m.t === "local"
+              ? m.reg.replace(/^Especialidade d[eao]s? /, "")
+              : "",
+          ids: [],
+        });
+      if (m.f !== undefined) groups.get(g).ids = DB.fams[m.f].ids;
+      else groups.get(g).ids.push(id);
+    }
+    const name = (g, ids) =>
+      g[0] === "w" && g !== "wexp"
+        ? DB.mats[ids[0]].boss
+        : g === "cexp"
+          ? "EXP de personagem"
+          : g === "wexp"
+            ? "EXP de arma"
+            : DB.mats[ids[ids.length - 1]].n;
+    const tile = (id) => {
+      const m = DB.mats[id];
+      const lack = sum.miss[id];
+      return `<div class="ic r${m.r}" title="${esc(m.n)}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
+    };
+    const html = { many: "", one: {} };
+    groups.forEach(({ ids, sec }, g) => {
+      const box = `<article class="fam"><h3>${esc(name(g, ids))}</h3><div>${ids.map(tile).join("")}</div></article>`;
+      if (ids.length > 1 || +ids[0] === L.MORA) html.many += box;
+      else html.one[sec] = (html.one[sec] || "") + box;
+    });
+    const ones = Object.entries(html.one)
+      .map(
+        ([s, h]) =>
+          `<section>${s ? `<div class="row"><h2>${esc(s)}</h2></div>` : ""}<div class="fams one">${h}</div></section>`,
+      )
+      .join("");
     return (
-      TYPES.map(([t, name]) => {
-        const rows = Object.keys(DB.mats)
-          .filter(
-            (id) =>
-              typeOf(id) === t &&
-              (!q ||
-                plain(DB.mats[id].n).includes(q) ||
-                DB.mats[id].k.includes(q.replace(/[^a-z0-9]/g, ""))),
-          )
-          .sort((a, b) => (DB.mats[a].f ?? 0) - (DB.mats[b].f ?? 0) || a - b)
-          .map(
-            (id) =>
-              `<div class="line">${icon(id)}<div><label for="s${id}">${esc(DB.mats[id].n)}</label></div><input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" value="${acc().stock[id] || 0}" /></div>`,
-          )
-          .join("");
-        return (
-          rows &&
-          `<section><div class="row"><h2>${name}</h2></div><div class="grid">${rows}</div></section>`
-        );
-      }).join("") || '<p class="dim">Nenhum material com esse nome.</p>'
+      (html.many
+        ? `<section><div class="fams">${html.many}</div></section>`
+        : "") + ones ||
+      `<p class="dim">${q ? "Nenhum material com esse nome." : "Nada do foco nesta aba."}</p>`
     );
   }
-  const viewStock = () =>
-    `<section><div class="row"><h2>Estoque</h2><button type="button" class="btn main push" data-do="import">Importar arquivo</button></div>
-    <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" /></section><div id="rows">${stockRows()}</div>`;
+  const viewStock =
+    () => `<section class="tools"><div class="row"><h2>Estoque</h2><button type="button" class="btn push" data-do="import">Importar arquivo</button></div>
+    <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" />
+    <div class="seg tabs">${TABS.map(([k, n]) => `<button type="button" data-do="tab" data-v="${k}" aria-pressed="${k === tab && !find.trim()}">${n}</button>`).join("")}</div>
+    ${acc().focus.length ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
 
   // ---------- Janelas ----------
   const dlg = $("dlg");
@@ -407,6 +631,15 @@
             `<button type="button" data-do="new" data-v="${c.id}" data-n="${esc(plain(c.n + " " + c.en))}">${face(c.id)}${esc(c.n)}</button>`,
         )
         .join("")}</div></div>`);
+  }
+  function openPick(slot) {
+    const a = acc();
+    const list = L.order(a).filter(
+      (i) => !a.plans[i].off && a.focus[slot] !== a.plans[i].id,
+    );
+    open(`<div class="stack"><div class="row"><h2>${slot ? "Próximo da fila" : "Personagem foco"}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <div class="pick">${list.map((i) => `<button type="button" data-do="setfocus" data-v="${slot}:${a.plans[i].id}">${face(a.plans[i].id)}${esc(CH[a.plans[i].id].n)}</button>`).join("")}</div>
+      ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
   }
   let editing = null; // { i, p } — i = -1 para um novo
   function openEdit(i, p) {
@@ -446,8 +679,7 @@
         )
         .join("")}</select></label>${level("w", wp)}</fieldset>
       <p class="hot" id="err" role="alert" hidden></p>
-      <div class="row"><button class="btn main">Salvar</button><button type="button" class="btn" data-do="close">Cancelar</button>
-      ${i >= 0 ? `<button type="button" class="btn push" data-do="pause">${p.off ? "Retomar" : "Pausar"}</button><button type="button" class="btn" data-do="remove">Remover</button>` : ""}</div>
+      <div class="row"><button class="btn main">Salvar</button><button type="button" class="btn" data-do="close">Cancelar</button></div>
     </form>`);
   }
   function readEdit(form) {
@@ -468,6 +700,7 @@
       return o;
     };
     const p = { id: editing.p.id };
+    if (editing.p.art) p.art = editing.p.art;
     if (editing.p.off) p.off = true;
     const lv = range("l", "Nível");
     if (lv) p.lv = lv;
@@ -590,17 +823,17 @@
 
   // ---------- Desenho ----------
   const VIEWS = {
-    hoje: viewToday,
-    personagens: viewChars,
+    inicio: viewHome,
+    farm: viewFarm,
     falta: viewMissing,
     estoque: viewStock,
   };
-  const view = () =>
-    VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : "hoje";
-  function drawHero() {
-    $("hero").innerHTML = acc().plans.length
-      ? `<div class="figs"><div><b>${num(sum.resin)}</b><span>de resina para todas as metas</span></div><div><b>${num(Math.ceil(sum.days))}</b><span>dias, a ${L.DAY} por dia</span></div>${sum.weeks ? `<div><b>${num(sum.weeks)}</b><span>semanas de chefes semanais</span></div>` : ""}</div>`
-      : "";
+  function route() {
+    const h = location.hash.slice(1);
+    const id = h.startsWith("p-") ? +h.slice(2) : 0;
+    if (id && idx(id) >= 0) return { v: "inicio", html: () => viewChar(id) };
+    const v = VIEWS[h] ? h : "inicio";
+    return { v, html: VIEWS[v] };
   }
   function compute() {
     sum = L.summary(DB, acc());
@@ -608,8 +841,7 @@
   }
   function draw() {
     compute();
-    drawHero();
-    const v = view();
+    const { v, html } = route();
     document
       .querySelectorAll("#nav a")
       .forEach((a) =>
@@ -620,7 +852,7 @@
     $("main").innerHTML =
       !acc().plans.length && v !== "estoque"
         ? `<div class="empty"><h2>Comece pelos seus personagens</h2><p>Adicione um personagem e a meta dele, ou carregue um arquivo.</p><div class="row"><button type="button" class="btn main" data-do="add">Adicionar personagem</button><button type="button" class="btn" data-do="import">Importar arquivo</button></div></div>`
-        : VIEWS[v]();
+        : html();
   }
 
   const move = (i, d) =>
@@ -641,8 +873,46 @@
         ],
       }),
     edit: (v) => openEdit(+v, clone(acc().plans[+v])),
-    up: (v) => move(+v, -1),
-    down: (v) => move(+v, 1),
+    pick: (v) => openPick(+v),
+    setfocus: (v) => {
+      const [slot, id] = v.split(":").map(Number);
+      dlg.close();
+      change((a) => {
+        const old = a.focus[slot];
+        const from = a.focus.indexOf(id);
+        a.focus[slot] = id;
+        // já estava no foco ou na fila: os dois trocam de lugar
+        if (from >= 0) a.focus[from] = old;
+        a.focus = a.focus.filter(Boolean);
+      });
+    },
+    focus: (v) =>
+      change(
+        (a) =>
+          (a.focus = [+v, ...a.focus.filter((id) => id !== +v)].slice(0, 3)),
+      ),
+    queue: (v) => change((a) => a.focus.push(+v)),
+    unfocus: (v) => {
+      if (dlg.open) dlg.close();
+      change((a) => (a.focus = a.focus.filter((id) => id !== +v)));
+    },
+    move: (v) => {
+      const [id, d] = v.split(":").map(Number);
+      const i = idx(id);
+      change((a) => a.plans.splice(i + d, 0, a.plans.splice(i, 1)[0]));
+    },
+    art: (v) => {
+      const [id, s] = v.split(":");
+      change((a) => {
+        const p = a.plans[idx(+id)];
+        p.art = Object.assign({}, p.art, { s });
+      });
+    },
+    tab: (v) => {
+      tab = v;
+      find = "";
+      draw();
+    },
     done: (v) => {
       const p = acc().plans[+v];
       change((a) => {
@@ -661,20 +931,22 @@
         }
       }, `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.`);
     },
-    pause: () => {
-      dlg.close();
+    pause: (v) =>
       change((a) => {
-        const p = a.plans[editing.i];
+        const p = a.plans[idx(+v)];
         if (p.off) delete p.off;
-        else p.off = true;
-      });
-    },
-    remove: () => {
-      dlg.close();
-      change(
-        (a) => a.plans.splice(editing.i, 1),
-        `${CH[editing.p.id].n} saiu da lista.`,
-      );
+        else {
+          p.off = true;
+          a.focus = a.focus.filter((id) => id !== p.id);
+        }
+      }),
+    remove: (v) => {
+      const n = CH[+v].n;
+      location.hash = "#inicio";
+      change((a) => {
+        a.plans.splice(idx(+v), 1);
+        a.focus = a.focus.filter((id) => id !== +v);
+      }, `${n} saiu da lista.`);
     },
     import: () => $("file").click(),
     replace: () => applyImport(true),
@@ -708,6 +980,11 @@
     if (t.id === "find") {
       find = t.value;
       $("rows").innerHTML = stockRows();
+      document
+        .querySelectorAll(".tabs button")
+        .forEach((b) =>
+          b.setAttribute("aria-pressed", b.dataset.v === tab && !find.trim()),
+        );
     } else if (t.id === "findch") {
       const q = plain(t.value.trim());
       dlg
@@ -723,7 +1000,31 @@
       acc().stock[t.dataset.mat] = n;
       save();
       compute();
-      drawHero();
+    } else if (t.dataset.task) {
+      const key = L.gameDate(acc().opt.server);
+      const done = doneToday().filter((k) => k !== t.dataset.task);
+      if (t.checked) done.push(t.dataset.task);
+      acc().day = { key, done };
+      if (t.dataset.boss) {
+        const w = L.weekOf(key);
+        if (!acc().week || acc().week.key !== w)
+          acc().week = { key: w, done: {} };
+        if (t.checked) acc().week.done[t.dataset.boss] = key;
+        else delete acc().week.done[t.dataset.boss];
+      }
+      save();
+    } else if (t.id === "sort") {
+      sort = t.value;
+      draw();
+    } else if (t.id === "set") {
+      change((a) => {
+        const p = a.plans[idx(+t.dataset.id)];
+        if (t.value) p.art.set = +t.value;
+        else delete p.art.set;
+      });
+    } else if (t.id === "onlyfocus") {
+      onlyFocus = t.checked;
+      $("rows").innerHTML = stockRows();
     } else if (t.id === "showall") {
       showAll = t.checked;
       draw();

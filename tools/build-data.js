@@ -212,6 +212,24 @@ for (const name of all(g.weapons)) {
   weapons.push(w);
 }
 
+// Sets de artefatos 5 estrelas e o domínio em que caem (os de chefe não têm).
+const relics = domains.filter((d) => d.domainType === "UI_ABYSSUS_RELIC");
+const sets = [];
+for (const name of all(g.artifacts)) {
+  const a = g.artifacts(name, PT);
+  if (!a || !a.rarityList.includes(5) || !a.effect4Pc) continue;
+  const d = relics
+    .filter((x) => x.rewardPreview.some((r) => r.name === a.name))
+    .pop();
+  sets.push({
+    id: a.id,
+    n: a.name,
+    en: name,
+    dom: d && d.name.replace(/\s+[IVX]+$/, "").replace(/^[^:]+:\s*/, ""),
+    place: d && d.entranceName + ", " + d.regionName,
+  });
+}
+
 mat(202, { t: "mora" });
 [104001, 104002, 104003].forEach((id) => mat(id, { t: "cexp" }));
 [104011, 104012, 104013].forEach((id) => mat(id, { t: "wexp" }));
@@ -222,6 +240,7 @@ const data = {
   weapons: weapons.sort(cmp),
   fams,
   mats,
+  sets: sets.sort(cmp),
   exp,
 };
 fs.writeFileSync(
