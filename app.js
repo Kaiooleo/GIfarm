@@ -1461,7 +1461,6 @@
           o.wl,
         )}</select></label></fieldset>
       <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
-      <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div>
       <div class="row"><button type="button" class="btn" data-do="uid">Buscar personagens</button></div>
       <p class="legal">Site de fã, não oficial. Imagens e nomes do jogo: © HoYoverse.</p></div>`);
   }
@@ -1674,25 +1673,6 @@
     );
   }
   const dump = () => JSON.stringify(Object.assign({ app: "genshin-farm" }, S));
-  function copyData() {
-    const fail = () => {
-      // sem permissão para copiar: mostra o texto já selecionado
-      open(
-        `<div class="stack"><div class="row"><h2>Copiar dados</h2><button type="button" class="btn push" data-do="close">Fechar</button></div><textarea id="dump" readonly rows="8" aria-label="Seus dados">${esc(dump())}</textarea></div>`,
-      );
-      $("dump").select();
-    };
-    if (!navigator.clipboard) return fail();
-    navigator.clipboard.writeText(dump()).then(() => {
-      dlg.close();
-      toast("Dados copiados.");
-    }, fail);
-  }
-  function openPaste() {
-    open(`<div class="stack"><h2>Colar dados</h2><textarea id="paste" rows="8" aria-label="Cole seus dados aqui"></textarea>
-      <div class="row"><button type="button" class="btn main" data-do="load">Carregar</button><button type="button" class="btn" data-do="close">Cancelar</button></div></div>`);
-    $("paste").focus();
-  }
   function backup() {
     const blob = new Blob([dump()], { type: "application/json" });
     const a = document.createElement("a");
@@ -2063,9 +2043,6 @@
     backup,
     uid: searchUid,
     takeshow: takeShowcase,
-    copy: copyData,
-    paste: openPaste,
-    load: () => importText($("paste").value),
     undo: () => {
       $("toast").hidden = true;
       if (undo) undo();

@@ -4,8 +4,6 @@ Planejador de farm de Genshin Impact: metas de personagens, talentos e armas, es
 
 Cada pessoa salva os dados **no próprio navegador**. Em **Ajustes** dá para baixar um backup e carregar em outro aparelho.
 
-Também dá para **copiar e colar** os dados por ali.
-
 O estoque e os personagens podem ser importados de um arquivo GOOD (`.json`), como o do [GI Helper](https://gi-helper.vercel.app/). Ele não lê talentos (manda 1/1/1 para todos); nesse caso, os do site ficam como estão.
 
 ## Arquivos
