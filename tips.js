@@ -9,6 +9,7 @@
  *   wp:   [chave da arma, refinamento, % do guia, ou [de, até], nota, empate]
  *         empate = na mesma posição da anterior, em lista sem porcentagem
  *         a mesma arma pode vir em dois refinamentos
+ *   wp2:  segunda lista de armas, com o seu próprio `team`
  *   set:  [ids dos sets (dois = 2 + 2), %, nota]
  *   team: o time ou a situação em que o guia comparou
  */
@@ -16,39 +17,6 @@
   if (typeof module === "object" && module.exports) module.exports = make();
   else root.TIPS = make();
 })(typeof self !== "undefined" ? self : this, () => ({
-  fischl: {
-    src: [
-      ["KQM", "https://keqingmains.com/fischl/", "4.7"],
-      ["Rackoon", "https://rackoon.com.br/genshin/personagem/fischl"],
-    ],
-    goal: [
-      ["enerRech_", 110, 125, "C6, única Electro do time"],
-      ["enerRech_", 100, 0, "C6, com outro Electro", true],
-      ["critRate_", 60],
-      ["critDMG_", 120],
-      ["atk", 2000],
-    ],
-    main: ["ATQ ou Proficiência", "Dano Electro", "Crítico"],
-    subs: "Recarga até a meta, Crítico, ATQ e Proficiência",
-    team: "C6, time com Intensificação",
-    wp: [
-      ["hunterspath", 1, 115],
-      ["aquasimulacra", 1, 115],
-      ["polarstar", 1, 114],
-      ["thefirstgreatmagic", 1, 113],
-      ["thunderingpulse", 1, 111],
-      ["skywardharp", 1, 110],
-      ["thestringless", 5, 109],
-      ["alleyhunter", 1, 103],
-      ["fadingtwilight", 5, 100],
-    ],
-    set: [
-      [[15032], 100],
-      [[15032, 15005], 90],
-      [[15026], 90],
-      [[15005], 90],
-    ],
-  },
   kaedeharakazuha: {
     src: [
       ["KQM", "https://keqingmains.com/q/kazuha-quickguide/", "7.1"],
@@ -134,47 +102,6 @@
       [[15032], [89, 92]],
     ],
   },
-  anastasya: {
-    src: [
-      [
-        "Icy Veins",
-        "https://www.icy-veins.com/genshin-impact/anastasya-guide-best-builds",
-        "nov/2026, antes do lançamento",
-      ],
-      ["Rackoon", "https://rackoon.com.br/genshin/personagem/anastasya"],
-    ],
-    goal: [
-      ["enerRech_", 125, 145, "fora de campo"],
-      ["enerRech_", 100, 140, "em campo", true],
-      ["enerRech_", 175, 190, "única Cryo do time", true],
-      ["critRate_", 50, 60],
-      ["critDMG_", 220],
-      ["atk", 2000],
-    ],
-    main: ["ATQ ou Proficiência", "ATQ ou Proficiência", "Crítico"],
-    subs: "Recarga até a meta, Crítico, ATQ e Proficiência",
-    team: "Fora de campo",
-    wp: [
-      ["breezebornerefrain", 5, 112],
-      ["elegyfortheend", 1, 106],
-      ["silverdawn", 1, 103],
-      ["jadevista", 5, 103],
-      ["thefirstgreatmagic", 1, 102],
-      ["polarstar", 1, 101],
-      ["skywardharp", 1, 101],
-      ["thunderingpulse", 1, 101],
-      ["thedaybreakchronicles", 1, 100],
-      ["aquasimulacra", 1, 100],
-      ["hunterspath", 1, 99],
-      ["favoniuswarbow", 5, 95],
-    ],
-    set: [
-      [[15048], 100, "se ninguém mais usa"],
-      [[15017], 100],
-      [[15046], 99],
-      [[15007], 97],
-    ],
-  },
   faruzan: {
     src: [["KQM", "https://keqingmains.com/q/faruzan-quickguide/", "4.6"]],
     goal: [
@@ -196,35 +123,6 @@
       [[15032], 0, "para o dano dela"],
       [[15007], 0],
       [[15002], 0],
-    ],
-  },
-  ganyu: {
-    src: [["KQM", "https://keqingmains.com/ganyu/", "4.0"]],
-    goal: [
-      ["eleMas", 200, 0, "Fusão"],
-      ["enerRech_", 107, 111, "Congelamento", true],
-      ["critRate_", 35, 45, "Congelamento, 4 Herói Invernal", true],
-      ["critDMG_", 200, 0, "Congelamento, 4 Herói Invernal", true],
-      ["atk", 1800, 2000, "Congelamento", true],
-    ],
-    main: ["Proficiência ou ATQ", "Dano Cryo", "Crítico"],
-    subs: "Proficiência até 200, Crítico, Proficiência, ATQ",
-    team: "Fusão",
-    wp: [
-      ["hunterspath", 1, 120.2],
-      ["aquasimulacra", 1, 118.3],
-      ["polarstar", 1, 116.4],
-      ["amosbow", 1, [113.6, 117.8]],
-      ["hamayumi", 5, 113.1],
-      ["scionoftheblazingsun", 5, 112.4],
-      ["thunderingpulse", 1, 111.7],
-      ["skywardharp", 1, 109.9],
-      ["prototypecrescent", 5, 109.5],
-    ],
-    set: [
-      [[15003], 100],
-      [[15019], [97.7, 101.4]],
-      [[14001], 86],
     ],
   },
   layla: {
@@ -250,30 +148,6 @@
       [[15020], 0, "para o dano dela"],
       [[15007], 0],
       [[15017, 15030], 0],
-    ],
-  },
-  beidou: {
-    src: [["KQM", "https://keqingmains.com/beidou/", "3.1"]],
-    goal: [
-      ["enerRech_", 120, 140, "com Fischl C6"],
-      ["enerRech_", 180, 240, "única Electro", true],
-    ],
-    main: ["ATQ ou Recarga", "Dano Electro", "Crítico"],
-    subs: "Recarga até a meta, Crítico, ATQ, Proficiência",
-    team: "Sem bônus do time",
-    wp: [
-      ["akuoumaru", 5, 126.17],
-      ["serpentspine", 5, 126.15],
-      ["wolfsgravestone", 1, 123.85],
-      ["theunforged", 1, 116.44],
-      ["redhornstonethresher", 1, 116.01],
-      ["prototypearchaic", 5, 100],
-    ],
-    set: [
-      [[15020], 0],
-      [[15005, 15007], 0],
-      [[14002], 0],
-      [[15005], 0],
     ],
   },
   sucrose: {
@@ -305,33 +179,6 @@
       [[15025], 0, "em time Dendro"],
     ],
   },
-  xiangling: {
-    src: [["KQM", "https://keqingmains.com/xiangling/", "3.4"]],
-    goal: [
-      ["enerRech_", 160, 180, "com Raiden"],
-      ["enerRech_", 180, 200, "com Xingqiu ou Yelan, trocando rápido", true],
-    ],
-    main: [
-      "Recarga; com arma de Recarga, ATQ ou Proficiência",
-      "Dano Pyro",
-      "Crítico",
-    ],
-    subs: "Recarga até a meta, Crítico, Proficiência",
-    team: "Vaporização com Sombra Verde",
-    wp: [
-      ["staffofthescarletsands", 1, 106.9],
-      ["wavebreakersfin", 5, 103.9],
-      ["staffofhoma", 1, 103.1],
-      ["engulfinglightning", 1, 100.7],
-      ["thecatch", 5, 100],
-      ["deathmatch", 5, 100],
-    ],
-    set: [
-      [[15020], 100],
-      [[15006], 93.6],
-      [[15026], 91.4],
-    ],
-  },
   diona: {
     src: [
       [
@@ -357,54 +204,6 @@
     set: [
       [[15007], 0],
       [[15017, 15020], 0, "se outro usa Antigo Ritual Real"],
-    ],
-  },
-  rosaria: {
-    src: [["KQM", "https://keqingmains.com/rosaria/", "3.4"]],
-    goal: [
-      ["enerRech_", 120],
-      ["critRate_", 85, 0, "ela divide a Taxa Crítica com o time"],
-    ],
-    main: ["Proficiência ou ATQ", "Dano Cryo", "Taxa Crítica"],
-    subs: "Taxa Crítica, Dano Crítico, Proficiência e ATQ",
-    team: "Fusão",
-    wp: [
-      ["staffofthescarletsands", 1, 121.73],
-      ["staffofhoma", 1, 109.24],
-      ["wavebreakersfin", 5, 108.94],
-      ["deathmatch", 1, [104.66, 109.3]],
-      ["dragonsbane", 5, 103.64],
-      ["primordialjadewingedspear", 1, 102.43],
-      ["wavebreakersfin", 1, 97.67],
-      ["favoniuslance", 5, 83.72],
-    ],
-    set: [
-      [[15026], 101.37],
-      [[14003], 101.32],
-      [[15020], 100.5],
-      [[14001, 15007], 100],
-    ],
-  },
-  hutao: {
-    src: [["KQM", "https://keqingmains.com/hu-tao/", "4.0"]],
-    goal: [["eleMas", 100, 150]],
-    main: ["Proficiência ou Vida", "Dano Pyro", "Crítico"],
-    subs: "Proficiência até a meta, Crítico, Proficiência, Vida",
-    team: "Vaporização, sem bônus do time",
-    wp: [
-      ["staffofhoma", 1, 136],
-      ["balladofthefjords", 5, 127],
-      ["lithicspear", 5, 122],
-      ["staffofthescarletsands", 1, 121],
-      ["dragonsbane", 5, 120],
-      ["deathmatch", 5, 116],
-      ["whitetassel", 5, 101],
-    ],
-    set: [
-      [[15019], 101],
-      [[15006], 100],
-      [[15026], 97],
-      [[15006, 15017], 94],
     ],
   },
   venti: {
@@ -605,6 +404,304 @@
       [[15017], 0],
       [[10007], 0],
       [[15017, 15030], 0],
+    ],
+  },
+  anastasya: {
+    src: [
+      ["TapTap (CN)", "https://www.taptap.cn/moment/882234918409603758", "7.3"],
+      [
+        "Bahamut (TW)",
+        "https://forum.gamer.com.tw/C.php?bsn=36730&snA=47125",
+        "7.3",
+      ],
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/anastasya"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/anastasya-guide-best-builds",
+        "nov/2026",
+      ],
+    ],
+    goal: [
+      ["enerRech_", 110, 150, "varia com a arma e os Cryo do time"],
+      ["critRate_", 50, 60],
+      ["critDMG_", 220],
+      ["atk", 2000],
+    ],
+    main: ["ATQ ou Proficiência", "ATQ ou Proficiência", "Crítico"],
+    subs: "Crítico, ATQ, Recarga e Proficiência",
+    team: "Em campo, Supercondutor Estelar",
+    wp: [
+      ["silverdawn", 1, 100],
+      ["jadevista", 5, 96.07, "com 2 Cryo"],
+      ["thefirstgreatmagic", 1, 86.72, "com 2 Cryo"],
+      ["polarstar", 1, 85.37],
+      ["thunderingpulse", 1, 83.62],
+      ["kingssquire", 5, 79.63],
+      ["windblumeode", 5, 78.29],
+      ["breezebornerefrain", 5, 73.89],
+    ],
+    wp2: {
+      team: "Fora de campo, antes do lançamento",
+      wp: [
+        ["breezebornerefrain", 5, 112],
+        ["elegyfortheend", 1, 106],
+        ["silverdawn", 1, 103],
+        ["jadevista", 5, 103],
+        ["thefirstgreatmagic", 1, 102],
+        ["polarstar", 1, 101],
+        ["skywardharp", 1, 101],
+        ["thunderingpulse", 1, 101],
+        ["windblumeode", 5, 99],
+        ["favoniuswarbow", 5, 95],
+      ],
+    },
+    set: [
+      [[15049], 0],
+      [[15046], 0, "em Supercondutor Estelar"],
+      [[15048], 0, "fora de campo, se ninguém mais usa"],
+    ],
+  },
+  ganyu: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/239580",
+        "dez/2026",
+      ],
+      ["KQM", "https://keqingmains.com/ganyu/", "4.0"],
+    ],
+    goal: [
+      ["eleMas", 200, 0, "Fusão"],
+      ["enerRech_", 107, 111, "Congelamento", true],
+      ["critRate_", 35, 45, "Congelamento, 4 Herói Invernal", true],
+      ["critDMG_", 200, 0, "Congelamento, 4 Herói Invernal", true],
+      ["atk", 1800, 2000, "Congelamento", true],
+    ],
+    main: ["ATQ; em Fusão, Proficiência", "Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga e Proficiência",
+    wp: [
+      ["astralvulturescrimsonplumage", 0],
+      ["thefirstgreatmagic", 0],
+      ["hunterspath", 0, 0, "em Fusão"],
+      ["aquasimulacra", 0],
+      ["amosbow", 0],
+      ["flowerwreathedfeathers", 0],
+    ],
+    wp2: {
+      team: "Fusão, guia 4.0",
+      wp: [
+        ["hunterspath", 1, 120.2],
+        ["aquasimulacra", 1, 118.3],
+        ["polarstar", 1, 116.4],
+        ["amosbow", 1, [113.6, 117.8]],
+        ["hamayumi", 5, 113.1],
+        ["scionoftheblazingsun", 5, 112.4],
+        ["thunderingpulse", 1, 111.7],
+        ["skywardharp", 1, 109.9],
+        ["prototypecrescent", 5, 109.5],
+      ],
+    },
+    set: [
+      [[15003], 0, "em Fusão"],
+      [[14001], 0, "em Congelamento"],
+      [[15031], 0, "em Congelamento com Furina"],
+      [[15020], 0],
+    ],
+  },
+  hutao: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/246939",
+        "dez/2026",
+      ],
+      ["KQM", "https://keqingmains.com/hu-tao/", "4.0"],
+    ],
+    goal: [["eleMas", 100, 150]],
+    main: ["Vida ou Proficiência", "Dano Pyro", "Crítico"],
+    subs: "Proficiência até a meta, Crítico, Proficiência, Vida",
+    team: "Vaporização, sem bônus do time",
+    wp: [
+      ["staffofhoma", 1, 136],
+      ["balladofthefjords", 5, 127],
+      ["lithicspear", 5, 122],
+      ["staffofthescarletsands", 1, 121],
+      ["dragonsbane", 5, 120],
+      ["deathmatch", 5, 116],
+      ["whitetassel", 5, 101],
+    ],
+    set: [
+      [[15006], 0],
+      [[15031], 0, "só com Furina"],
+      [[15019], 0],
+      [[15026], 0],
+    ],
+  },
+  xiangling: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230373",
+        "dez/2026",
+      ],
+      ["KQM", "https://keqingmains.com/xiangling/", "3.4"],
+    ],
+    goal: [
+      ["enerRech_", 200, 0, "em qualquer time"],
+      ["enerRech_", 160, 0, "com Raiden", true],
+    ],
+    main: [
+      "Recarga; com arma de Recarga, ATQ ou Proficiência",
+      "Dano Pyro",
+      "Crítico",
+    ],
+    subs: "Recarga até a meta, Crítico, Proficiência",
+    team: "Vaporização com Sombra Verde",
+    wp: [
+      ["staffofthescarletsands", 1, 106.9],
+      ["wavebreakersfin", 5, 103.9],
+      ["staffofhoma", 1, 103.1],
+      ["engulfinglightning", 1, 100.7],
+      ["thecatch", 5, 100],
+      ["deathmatch", 5, 100],
+    ],
+    set: [
+      [[15020], 100],
+      [[15006], 93.6],
+      [[15026], 91.4],
+    ],
+  },
+  beidou: {
+    src: [
+      [
+        "Kamigame (JP)",
+        "https://kamigame.jp/genshin/page/116693699781459975.html",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/387483",
+        "dez/2026",
+      ],
+      ["KQM", "https://keqingmains.com/beidou/", "3.1"],
+    ],
+    goal: [
+      ["enerRech_", 180],
+      ["enerRech_", 120, 140, "com Fischl C6", true],
+    ],
+    main: ["ATQ ou Recarga", "Dano Electro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ, Proficiência",
+    wp: [
+      ["beaconofthereedsea", 0],
+      ["wolfsgravestone", 0],
+      ["serpentspine", 0],
+      ["lithicblade", 0],
+      ["skywardpride", 0],
+    ],
+    wp2: {
+      team: "Sem bônus do time, guia 3.1",
+      wp: [
+        ["akuoumaru", 5, 126.17],
+        ["serpentspine", 5, 126.15],
+        ["wolfsgravestone", 1, 123.85],
+        ["theunforged", 1, 116.44],
+        ["redhornstonethresher", 1, 116.01],
+        ["prototypearchaic", 5, 100],
+      ],
+    },
+    set: [
+      [[15020], 0],
+      [[15005], 0],
+      [[15005, 15001], 0],
+      [[15007], 0, "em Supercondutor Estelar"],
+    ],
+  },
+  rosaria: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/246443",
+        "dez/2026",
+      ],
+      ["KQM", "https://keqingmains.com/rosaria/", "3.4"],
+    ],
+    goal: [
+      ["enerRech_", 120],
+      ["critRate_", 85, 0, "ela divide a Taxa Crítica com o time"],
+    ],
+    main: ["ATQ ou Proficiência", "Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Proficiência e Recarga",
+    wp: [
+      ["staffofhoma", 0],
+      ["primordialjadewingedspear", 0],
+      ["staffofthescarletsands", 0, 0, "em Fusão"],
+      ["engulfinglightning", 0],
+      ["skywardspine", 0],
+      ["favoniuslance", 0],
+      ["deathmatch", 0],
+      ["balladofthefjords", 0, 0, "em Fusão"],
+      ["wavebreakersfin", 0],
+      ["thecatch", 0],
+    ],
+    wp2: {
+      team: "Fusão, guia 3.4",
+      wp: [
+        ["staffofthescarletsands", 1, 121.73],
+        ["staffofhoma", 1, 109.24],
+        ["wavebreakersfin", 5, 108.94],
+        ["deathmatch", 1, [104.66, 109.3]],
+        ["dragonsbane", 5, 103.64],
+        ["primordialjadewingedspear", 1, 102.43],
+        ["wavebreakersfin", 1, 97.67],
+        ["favoniuslance", 5, 83.72],
+      ],
+    },
+    set: [
+      [[15020], 0],
+      [[15007], 0, "se ninguém mais usa"],
+      [[15036], 0, "em Queimadura com Fusão"],
+      [[15026], 0, "em Fusão"],
+      [[14001], 0, "em Congelamento"],
+    ],
+  },
+  fischl: {
+    src: [
+      ["Game8 (JP)", "https://game8.jp/genshin/352612", "dez/2026"],
+      ["KQM", "https://keqingmains.com/fischl/", "4.7"],
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/fischl"],
+    ],
+    goal: [
+      ["enerRech_", 110, 125, "C6, única Electro do time"],
+      ["enerRech_", 100, 0, "C6, com outro Electro", true],
+      ["critRate_", 60],
+      ["critDMG_", 120],
+      ["atk", 2000],
+    ],
+    main: ["ATQ ou Proficiência", "Dano Electro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ e Proficiência",
+    wp: [
+      ["thedaybreakchronicles", 0],
+      ["elegyfortheend", 0, 0, "como suporte"],
+      ["songofstillness", 0],
+    ],
+    wp2: {
+      team: "C6, com Intensificação, guia 4.7",
+      wp: [
+        ["hunterspath", 1, 115],
+        ["aquasimulacra", 1, 115],
+        ["polarstar", 1, 114],
+        ["thefirstgreatmagic", 1, 113],
+        ["thunderingpulse", 1, 111],
+        ["skywardharp", 1, 110],
+        ["thestringless", 5, 109],
+        ["alleyhunter", 1, 103],
+        ["fadingtwilight", 5, 100],
+      ],
+    },
+    set: [
+      [[15032], 0],
+      [[15017], 0, "como suporte"],
+      [[15026], 0, "em time de reação"],
     ],
   },
 }));

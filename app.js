@@ -1416,29 +1416,30 @@
         })
         .join("");
     };
-    const wps = tip.wp.map(([k, ref, v, note, tie]) => {
-      const w = DB.weapons.find((x) => x.k === k);
-      // em dois refinamentos, vale o maior que não passe do dela
-      const refs = tip.wp.filter((x) => x[0] === k).map((x) => x[1]);
-      const own = (p.wp && p.wp.ref) || 1;
-      const near = Math.max(...refs.filter((x) => x <= own));
-      const mine =
-        !!p.wp && p.wp.id === w.id && (refs.length < 2 || ref === near);
-      return {
-        v,
-        mine,
-        tie,
-        n: w.n,
-        pic: weaponPic(w),
-        sub: [
-          ref && "R" + ref,
-          note,
-          mine && `a sua: R${p.wp.ref || 1}, ${lvText(p.wp.from, p.wp.up)}`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    });
+    const arms = (all) =>
+      all.map(([k, ref, v, note, tie]) => {
+        const w = DB.weapons.find((x) => x.k === k);
+        // em dois refinamentos, vale o maior que não passe do dela
+        const refs = all.filter((x) => x[0] === k).map((x) => x[1]);
+        const own = (p.wp && p.wp.ref) || 1;
+        const near = Math.max(...refs.filter((x) => x <= own));
+        const mine =
+          !!p.wp && p.wp.id === w.id && (refs.length < 2 || ref === near);
+        return {
+          v,
+          mine,
+          tie,
+          n: w.n,
+          pic: weaponPic(w),
+          sub: [
+            ref && "R" + ref,
+            note,
+            mine && `a sua: R${p.wp.ref || 1}, ${lvText(p.wp.from, p.wp.up)}`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      });
     const on = L.setsOn(piecesOf(p));
     const sets = tip.set.map(([ids, v, note]) => {
       const all = ids.map(setById);
@@ -1462,7 +1463,7 @@
     });
     const box = (h, html, side) =>
       `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
-    return `<div class="tips"><div class="side">${box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(wps, 5), tip.team)}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
+    return `<div class="tips"><div class="side">${box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(arms(tip.wp), 5), tip.team)}${tip.wp2 ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team) : ""}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
   }
 
   function partSum(p) {

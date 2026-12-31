@@ -1034,7 +1034,7 @@ test("dicas: personagens, armas, sets e status existem e o guia tem link", () =>
     assert.equal(t.main.length, 3, k);
     for (const [s, a, b] of t.goal)
       assert.ok(typeof s === "string" && a > 0 && (!b || b > a), k + " " + s);
-    for (const [w] of t.wp) {
+    for (const [w] of [...t.wp, ...(t.wp2 ? t.wp2.wp : [])]) {
       const x = DB.weapons.find((y) => y.k === w);
       assert.ok(x && x.w === c.w, k + ": " + w);
     }
@@ -1051,11 +1051,14 @@ test("dicas: personagens, armas, sets e status existem e o guia tem link", () =>
       t.set.map((x) => mid(x[1])),
     ])
       assert.ok(rows.every(Boolean) || !rows.some(Boolean), k + ": mistura");
-    const w = t.wp.map((x) => mid(x[2]));
-    assert.deepEqual(
-      w,
-      [...w].sort((a, b) => b - a),
-      k + ": ordem",
-    );
+    for (const all of [t.wp, ...(t.wp2 ? [t.wp2.wp] : [])]) {
+      const w = all.map((x) => mid(x[2]));
+      assert.ok(w.every(Boolean) || !w.some(Boolean), k + ": mistura");
+      assert.deepEqual(
+        w,
+        [...w].sort((a, b) => b - a),
+        k + ": ordem",
+      );
+    }
   }
 });
