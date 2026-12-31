@@ -1272,34 +1272,54 @@
   }
 
   function dayPlan(DB, acc, each, now) {
-    const date = gameDate(acc.opt && acc.opt.server, now);
-    const week = weekOf(date);
-    const done = (acc.week && acc.week.key === week && acc.week.done) || {};
-    const weekday = dayOf(date);
-    const tasks = [];
-    const left = spend(
-      DB,
-      acc,
-      {
-        weekday,
-        budget: DAY,
-        slots: 3 - Object.values(done).filter((d) => d !== date).length,
-        killed: (bid) => done[bid] && done[bid] !== date,
-      },
-      (i) => each[i].jobs,
-      (i, j, n) => {
-        const id = acc.plans[i].id;
-        let t = tasks.find((x) => x.key === j.key);
-        if (!t)
-          tasks.push(
-            (t = Object.assign({}, j, { runs: 0, resin: 0, who: [] })),
-          );
-        t.runs += n;
-        t.resin += n * j.each;
-        if (!t.who.includes(id)) t.who.push(id);
-      },
-    );
-    return { date, week, weekday, tasks, left };
+    return weekPlan(DB, acc, each, now, 1)[0];
+  }
+  /** O plano de `n` dias a partir de hoje, contando que o de cada dia seja feito. */
+  function weekPlan(DB, acc, each, now, n = 7) {
+    const start = gameDate(acc.opt && acc.opt.server, now);
+    const todo = each.map((r) => r.jobs.map((j) => Object.assign({}, j)));
+    const done = {};
+    let week = weekOf(start);
+    if (acc.week && acc.week.key === week) Object.assign(done, acc.week.done);
+    let carry = 0;
+    const days = [];
+    for (let d = 0; d < n; d++) {
+      const date = addDays(start, d);
+      if (weekOf(date) !== week) {
+        week = weekOf(date);
+        for (const b in done) delete done[b];
+      }
+      const weekday = dayOf(date);
+      const tasks = [];
+      const left = spend(
+        DB,
+        acc,
+        {
+          weekday,
+          budget: DAY + carry,
+          slots: 3 - Object.values(done).filter((x) => x !== date).length,
+          killed: (bid) => done[bid] && done[bid] !== date,
+        },
+        (i) => todo[i].filter((j) => j.runs > 0),
+        (i, j, n) => {
+          const id = acc.plans[i].id;
+          let t = tasks.find((x) => x.key === j.key);
+          if (!t)
+            tasks.push(
+              (t = Object.assign({}, j, { runs: 0, resin: 0, who: [] })),
+            );
+          t.runs += n;
+          t.resin += n * j.each;
+          if (!t.who.includes(id)) t.who.push(id);
+          if (j.t === "art") return;
+          j.runs -= n;
+          if (j.t === "week") done[j.bid] = date;
+        },
+      );
+      carry = left < 40 ? left : 0;
+      days.push({ date, week, weekday, tasks, left });
+    }
+    return days;
   }
 
   /**
@@ -1514,6 +1534,7 @@
     phase,
     isOpen,
     dayPlan,
+    weekPlan,
     gameDate,
     weekOf,
     gameDay,

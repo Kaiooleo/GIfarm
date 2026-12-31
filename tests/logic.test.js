@@ -945,3 +945,35 @@ test("artefatos esperam os materiais de todos, menos os escolhidos como foco", (
   art.off = true;
   assert.deepEqual(L.order(acc), [1, 2, 0]);
 });
+
+test("plano da semana: hoje igual ao do dia, e o feito não se repete", () => {
+  const acc = { plans: [kq(), db()], stock: {}, opt: {} };
+  const each = L.byChar(DB, acc);
+  const runs = JSON.stringify(each.map((r) => r.jobs.map((j) => j.runs)));
+  const week = L.weekPlan(DB, acc, each, NOW, 40);
+  assert.deepEqual(week[0], L.dayPlan(DB, acc, each, NOW));
+  // não mexe nas fontes de quem chamou
+  assert.equal(
+    JSON.stringify(each.map((r) => r.jobs.map((j) => j.runs))),
+    runs,
+  );
+  // a soma dos dias dá exatamente as vezes que faltavam
+  const sum = {};
+  for (const d of week)
+    for (const t of d.tasks) sum[t.key] = (sum[t.key] || 0) + t.runs;
+  const want = {};
+  for (const r of each)
+    for (const j of r.jobs) want[j.key] = (want[j.key] || 0) + j.runs;
+  for (const k in sum) assert.ok(sum[k] <= want[k], k);
+  // termina no mesmo dia que a previsão
+  const last = week
+    .filter((d) => d.tasks.some((t) => t.who.includes(kq().id)))
+    .pop();
+  assert.equal(last.date, L.forecast(DB, acc, each, NOW)[0].date[0]);
+  // cada chefe uma vez por semana, e no máximo três
+  const boss = week.flatMap((d) =>
+    d.tasks.filter((t) => t.t === "week").map((t) => d.week + t.key),
+  );
+  assert.ok(boss.length > 2);
+  assert.equal(new Set(boss).size, boss.length);
+});

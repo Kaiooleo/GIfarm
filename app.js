@@ -456,7 +456,8 @@
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}${slim ? " slim" : ""}">${back(id)}<div class="info">
       <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div>${slim ? place(i) : ""}</div>
       ${r.open ? meter(r.progress) : ""}
-      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set)}</b></span>` : ""}</div>
+      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin && slim ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}${slim || !r.open ? `<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set)}</b></span>` : ""}` : ""}</div>
+      ${slim || !lacks(r, 12) ? "" : `<div class="ics lacks">${lacks(r, 12)}</div>`}
       <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei tudo</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
@@ -467,29 +468,75 @@
     const tag = focusId() === id ? "Foco" : n >= 0 ? n + 1 + "º" : "";
     return `<a class="char ${elOf(id)}" href="#p-${id}">${back(id)}${face(id)}${tag ? `<span class="tag">${tag}</span>` : ""}<h3>${esc(CH[id].n)}</h3>${r.open ? meter(r.progress) : ""}<p>${esc(status(p, r))}</p></a>`;
   };
+  /** Quem está upando: um cartão por linha, com a ordem e o que falta. */
+  function upCard(id) {
+    const i = idx(id);
+    const r = each[i];
+    const w = when[i];
+    const ids = queue();
+    const n = ids.indexOf(id);
+    // com filtro ou outra ordenação, a posição na tela não é a da ordem
+    const free = sort === "ordem" && !element && ids.length > 1;
+    const arrow = (d, sign, label, off) =>
+      `<button type="button" data-do="move" data-v="${id}:${d}" aria-label="${label}: ${esc(CH[id].n)}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
+    return `<article class="upc ${elOf(id)}">${free ? `<div class="mv">${arrow(-1, "↑", "Subir na ordem", !n)}${arrow(1, "↓", "Descer na ordem", n === ids.length - 1)}</div>` : ""}<a href="#p-${id}">${face(id)}<div class="who"><p>${focusId() === id ? "Foco" : n + 1 + "º"}</p><h3>${esc(CH[id].n)}</h3></div><div class="how">${meter(r.progress)}<p>${esc(status(acc().plans[i], r))}${w ? ` · ${dates(w.date)}` : ""}</p></div><div class="ics">${lacks(r, 7)}</div></a></article>`;
+  }
   const doneToday = () => {
     const d = acc().day;
     return d && d.key === L.gameDate(acc().opt.server) ? d.done : [];
   };
+  /** Imagem de uma tarefa: o que mais falta da fonte ou, nos artefatos, quem usa. */
+  const taskPic = (t) =>
+    t.t === "art"
+      ? setPic(setById(t.set))
+      : icon(
+          t.t === "cexp"
+            ? 104003
+            : t.mats.filter((id) => sum.miss[id]).pop() ||
+                t.mats[t.mats.length - 1],
+        );
+  /** Hoje, com o que marcar, e os próximos dias em linhas curtas. */
   function dayBox() {
-    const d = L.dayPlan(DB, acc(), each);
+    const [d, ...rest] = L.weekPlan(DB, acc(), each);
     const done = doneToday();
     const rows = d.tasks
       .map((t) => {
         const [title, sub] = jobTitle(t);
-        const pic =
-          t.t === "art"
-            ? face(t.who[0])
-            : icon(
-                t.t === "cexp"
-                  ? 104003
-                  : t.mats.filter((id) => sum.miss[id]).pop() ||
-                      t.mats[t.mats.length - 1],
-              );
-        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${pic}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${t.t === "art" && t.who.length < 2 ? "" : faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
+        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${taskPic(t)}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
       })
       .join("");
-    return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}</div>`;
+    // dias seguidos com as mesmas tarefas viram uma linha só
+    const next = [];
+    for (const x of rest) {
+      const key = x.tasks.map((t) => t.key).join();
+      const last = next[next.length - 1];
+      if (last && last.key === key) last.to = x.weekday;
+      else next.push({ key, from: x.weekday, to: x.weekday, tasks: x.tasks });
+    }
+    while (next.length && !next[next.length - 1].tasks.length) next.pop();
+    const short3 = (n) => DAYS[n].slice(0, 3);
+    const lines = next
+      .slice(0, 5)
+      .map(
+        (x) =>
+          `<li><b>${short3(x.from)}${x.to === x.from ? "" : " a " + short3(x.to)}</b><div>${x.tasks.map((t) => `<span>${taskPic(t)}${esc(jobTitle(t)[0])}${t.who.map(face).join("")}</span>`).join("") || '<span class="dim">Nada para farmar</span>'}</div></li>`,
+      )
+      .join("");
+    return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}${lines ? `<ul class="next">${lines}</ul>` : ""}</div>`;
+  }
+  /** O que falta juntar, em ícones; passando de `max`, "+n". */
+  function lacks(r, max) {
+    const list = Object.keys(r.miss)
+      .filter((id) => +id !== L.MORA)
+      .map((id) => icon(id, short(r.miss[id])));
+    if (r.cexp) list.push(icon(104003, short(Math.ceil(r.cexp / 20000))));
+    if (r.wexp) list.push(icon(104013, short(Math.ceil(r.wexp / 10000))));
+    if (r.miss[L.MORA]) list.push(icon(L.MORA, short(r.miss[L.MORA])));
+    const over = list.length - max;
+    return (
+      (over > 0 ? list.slice(0, max - 1) : list).join("") +
+      (over > 0 ? `<span class="more">+${over + 1}</span>` : "")
+    );
   }
   let sort = "ordem";
   let seek = "";
@@ -551,9 +598,12 @@
       plans.sort((x, y) =>
         CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
       );
-    plans.forEach((i) =>
-      out[phaseOf(i)].push(ids ? a.plans[i].id : charCard(a.plans[i].id)),
-    );
+    plans.forEach((i) => {
+      const { id } = a.plans[i];
+      const k = phaseOf(i);
+      const card = k === "up" && !seek.trim() ? upCard : charCard;
+      out[k].push(ids ? id : card(id));
+    });
     DB.chars
       .filter((c) => idx(c.id) < 0 && shown(c))
       .sort(byRarity)
@@ -585,12 +635,11 @@
           .map(([k, n]) => section(n, grid(g[k])))
           .join("") || '<p class="dim">Nenhum personagem com esse nome.</p>'
       );
-    return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${cur === "up" && queue().length > 1 ? '<div class="row sortup"><button type="button" class="btn" data-do="sortup">Mudar a ordem</button></div>' : ""}${g[cur].length ? grid(g[cur]) : '<p class="dim">Ninguém aqui.</p>'}`;
+    return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${cur === "up" && queue().length > 3 ? '<div class="row sortup"><button type="button" class="btn" data-do="sortup">Mudar a ordem</button></div>' : ""}${g[cur].length ? (cur === "up" ? `<div class="ups">${g.up.join("")}</div>` : grid(g[cur])) : '<p class="dim">Ninguém aqui.</p>'}`;
   }
   function viewHome() {
     const a = acc();
     const main = focusId();
-    const next = queue().filter((id) => id !== main);
     const top = main
       ? hero(
           main,
@@ -600,15 +649,6 @@
       : a.plans.length
         ? `<div class="hero split"><div class="info"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick">Escolher personagem</button></div></div>${dayBox()}</div>`
         : `<div class="hero"><h1>Marque quem você tem</h1><div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button></div></div>`;
-    const nextUp = next.length
-      ? `<div class="queue">${next
-          .slice(0, 2)
-          .map(
-            (id) =>
-              `<a class="btn aslink row ${elOf(id)}" href="#p-${id}">${face(id)}<span>${queue().indexOf(id) + 1}º ${esc(CH[id].n)}</span></a>`,
-          )
-          .join("")}</div>`
-      : "";
     const options = (list, v) =>
       list
         .map(
@@ -617,7 +657,7 @@
         )
         .join("");
     return (
-      `<div class="home">${top}${nextUp}</div>` +
+      `<div class="home">${top}</div>` +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
         <select id="sort" aria-label="Ordenar">${options(

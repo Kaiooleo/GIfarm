@@ -51,6 +51,7 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 ## Ordem e plano do dia
 
 - Quem está em Upando tem uma ordem só, a de `plans`. O 1º é o foco: usa o estoque e a resina antes dos outros. "Tornar foco" leva ao 1º lugar.
+- `weekPlan` faz o plano de hoje e dos dias seguintes, contando que o de cada dia seja feito; o Início mostra hoje e até cinco linhas.
 - O plano reparte 200 de resina (`DAY`, no `logic.js`): chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
 - Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
 - Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
