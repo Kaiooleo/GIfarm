@@ -1723,6 +1723,43 @@ a.aslink {
   color: var(--ink);
 }
 
+.picks {
+  display: grid;
+  gap: 8px;
+  max-height: 60dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.pickrow {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  cursor: pointer;
+}
+.pickrow .av {
+  width: 48px;
+}
+.pickrow small {
+  display: block;
+  font-size: 14px;
+  color: var(--dim);
+}
+.pickrow small.ok {
+  color: var(--ok);
+}
+.pickrow small.hot {
+  color: var(--hot);
+}
+dialog ol {
+  margin: 0;
+  padding-left: 22px;
+  line-height: 1.9;
+}
+
 .legal {
   color: var(--dim);
   font-size: 13px;

@@ -76,6 +76,10 @@ npm test
 
 `sheet`, no `logic.js`, refaz a tela de atributos do jogo: personagem, arma no nível atual (com o bônus fixo do refinamento), artefatos de 5 estrelas e efeitos de 2 peças. O que depende de condição fica de fora, como no jogo; bônus fixos de passivas (Xingqiu, Mona, Raiden, Homa...) estão em `tools/build-stats.js`, que também confere os status base com a genshin-db. Os subatributos são guardados como aparecem na tela, e `realSub` acha o valor sem arredondamento. Um teste compara com uma ficha real. As regras da peça (atributos por posição, sem repetir, valores possíveis em cada nível) ficam em `SLOTS` e `pieceError`. `rollsOf` calcula quantos aumentos (rolls) cada subatributo levou, pela conta mais provável, e a qualidade de cada um: o RV da peça é a soma, em que 100% é um aumento máximo. `stats.js` sai de `npm run build:stats -- ../genshin-optimizer`.
 
+## Busca pelo UID
+
+`readEnka` lê a vitrine de personagens do jogo pelo [Enka.Network](https://github.com/EnkaNetwork/API-docs): nível, elevação, talentos, constelações, arma e artefatos, com os rolls exatos. O site tenta buscar direto; se o navegador não deixar, abre os dados para copiar e colar. Importar soma aos personagens que já existem e não mexe nas metas. A resposta traz os status do jogo, e `panelDiff` compara com os calculados aqui. O UID fica só no navegador. `enka.js` sai de `npm run build:enka -- ../enka`.
+
 ## Versões do jogo
 
 A versão de cada set e arma vem da genshin-db; a data de cada versão fica em `tools/versions.json` ([GGSeason](https://ggseason.com/blog/genshin-impact-all-versions-dates/) e [Senseos](https://senseos.gg/guides/genshin-impact/genshin-version-history/), iguais entre si). A cada versão nova, acrescentar a data antes de `npm run build:data`.

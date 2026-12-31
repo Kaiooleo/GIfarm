@@ -4,6 +4,7 @@
   const IC = window.ICONS;
   const L = window.Farm;
   const ST = window.STATS;
+  const EK = window.ENKA;
   const KEY = "genshin-farm:data";
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -1185,6 +1186,7 @@
   function readPiece(strict) {
     const f = $("piece").elements;
     const x = draft.x;
+    delete x.real; // editada à mão: os rolls passam a ser calculados
     x.main = f.main.value;
     x.lv = +f.lv.value;
     x.subs = [];
@@ -1458,6 +1460,7 @@
         )}</select></label></fieldset>
       <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
       <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div>
+      <div class="row"><button type="button" class="btn" data-do="uid">Buscar pelo UID</button></div>
       <p class="legal">Site de fã, não oficial. Imagens e nomes do jogo: © HoYoverse.</p></div>`);
   }
 
@@ -1482,6 +1485,8 @@
         draw();
       });
     }
+    const enka = L.readEnka(DB, EK, json);
+    if (enka) return openShowcase(enka);
     const good = L.readGood(DB, json);
     if (!good || (!good.count && !good.chars.length))
       return toast(
@@ -1542,6 +1547,154 @@
         .filter(Boolean)
         .join(" e ")
         .replace(/^p/, "P") + " em dia.",
+    );
+  }
+  // ---------- Busca pelo UID (Enka.Network) ----------
+  const enkaUrl = (uid) => `https://enka.network/api/uid/${uid}/`;
+  const cache = {}; // { uid: [json, até quando vale] } — o Enka pede para esperar o ttl
+  function openUid(msg) {
+    open(`<form id="uid" class="stack" novalidate><div class="row"><h2>Buscar pelo UID</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <label>UID<input name="uid" inputmode="numeric" autocomplete="off" maxlength="10" value="${esc(acc().opt.uid || "")}" /></label>
+      <p class="hot" id="err" role="alert" ${msg ? "" : "hidden"}>${esc(msg || "")}</p>
+      <div class="row"><button class="btn main">Buscar</button></div></form>`);
+  }
+  async function fetchUid(uid) {
+    if (!/^\d{9,10}$/.test(uid)) return openUid("O UID tem 9 ou 10 números.");
+    acc().opt.uid = uid;
+    save();
+    const old = cache[uid];
+    if (old && old[1] > Date.now()) return showEnka(old[0]);
+    const b = document.querySelector("#uid .main");
+    b.disabled = true;
+    b.textContent = "Buscando…";
+    let r;
+    try {
+      r = await fetch(enkaUrl(uid));
+    } catch {
+      return $("uid") && openManual(uid); // o navegador não deixou ler
+    }
+    const why = {
+      400: "O Enka não reconheceu esse UID.",
+      404: "Não achei essa conta. Confira o UID.",
+      424: "O jogo está em manutenção. Tente mais tarde.",
+      429: "Muitas buscas seguidas. Espere um pouco.",
+    };
+    if (!$("uid")) return; // fechou antes de chegar
+    if (!r.ok)
+      return openUid(
+        why[r.status] || "O Enka não respondeu. Tente de novo mais tarde.",
+      );
+    try {
+      const json = await r.json();
+      cache[uid] = [json, Date.now() + (json.ttl || 60) * 1000];
+      if ($("uid")) showEnka(json);
+    } catch {
+      openUid("O Enka mandou uma resposta que não entendi.");
+    }
+  }
+  /** Sem acesso direto: abre os dados em outra aba para copiar e colar. */
+  function openManual(uid) {
+    open(`<div class="stack"><div class="row"><h2>Buscar pelo UID</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <p>O navegador não deixou ler o Enka direto.</p>
+      <ol><li><a href="${enkaUrl(uid)}" target="_blank" rel="noreferrer">Abra os seus dados</a></li><li>Selecione tudo e copie</li><li>Cole aqui</li></ol>
+      <textarea id="paste" rows="6" aria-label="Cole os dados do Enka aqui"></textarea>
+      <div class="row"><button type="button" class="btn main" data-do="load">Continuar</button></div></div>`);
+  }
+  const showEnka = (json) => {
+    const e = L.readEnka(DB, EK, json);
+    if (e) openShowcase(e);
+    else openUid("O Enka mandou uma resposta que não entendi.");
+  };
+  let show = null;
+  function openShowcase(e) {
+    if (!e.chars.length)
+      return openUid(
+        "A vitrine está vazia ou fechada. No jogo, ponha os personagens nela e ligue Mostrar detalhes dos personagens.",
+      );
+    show = e;
+    const rows = e.chars
+      .map((c, i) => {
+        const w = c.wp && DB.weapons.find((x) => x.id === c.wp.id);
+        const n = Object.keys(c.pieces).length;
+        const diff = L.panelDiff(DB, ST, c);
+        return `<label class="pickrow"><input type="checkbox" data-pick="${i}" checked />${face(c.id)}<span><strong>${esc(CH[c.id].n)}</strong><small>${lvText(c.lv, c.up)} · C${c.cons} · ${c.tal.join("/")}</small><small>${w ? `${esc(w.n)} R${c.wp.ref} · ` : ""}${n} de 5 artefatos${c.odd ? ` (${c.odd} fora: não ${c.odd > 1 ? "são" : "é"} 5 estrelas)` : ""}</small>${
+          diff.length
+            ? `<small class="hot">Diferente do jogo: ${diff.map(([k, a, b]) => `${STAT[k]} ${statText(k, a)} (jogo ${statText(k, b)})`).join(", ")}</small>`
+            : c.panel
+              ? '<small class="ok">Status iguais aos do jogo</small>'
+              : ""
+        }</span></label>`;
+      })
+      .join("");
+    open(`<div class="stack"><div class="row"><h2>${plural(e.chars.length, "personagem", "personagens")}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <div class="picks">${rows}</div>
+      <div class="row"><button type="button" class="btn main" data-do="takeshow">Importar</button></div></div>`);
+  }
+  function takeShowcase() {
+    const list = show.chars.filter(
+      (c, i) => dlg.querySelector(`[data-pick="${i}"]`).checked,
+    );
+    dlg.close();
+    if (!list.length) return;
+    change(
+      (a) => {
+        if (show.wl === 8 || show.wl === 9) a.opt.wl = show.wl;
+        for (const c of list) {
+          const h = (a.have[c.id] = a.have[c.id] || {});
+          Object.assign(h, { lv: c.lv, up: c.up, ask: false, cons: c.cons });
+          h.tal = c.tal;
+          if (c.el) h.el = c.el;
+          if (c.twin) a.opt.twin = c.twin;
+          let p = a.plans.find((x) => x.id === c.id);
+          if (!p) {
+            // sem metas ainda: entra com a meta igual ao que já tem
+            p = {
+              id: c.id,
+              off: true,
+              lv: levels({ n: c.lv, up: c.up }, { n: c.lv, up: c.up }),
+              tal: c.tal.map((t) => t && [t, t]),
+            };
+            a.plans.push(p);
+          } else {
+            if (p.lv)
+              p.lv = levels(
+                { n: c.lv, up: c.up },
+                { n: p.lv.to, up: p.lv.toUp },
+              );
+            // talentos de outro elemento do Viajante não se misturam
+            if (p.tal)
+              p.tal = p.tal.map((t, k) =>
+                t && c.tal[k] ? [c.tal[k], Math.max(t[1], c.tal[k])] : t,
+              );
+          }
+          if (c.el) p.el = c.el;
+          delete p.paid;
+          if (c.wp) {
+            const goal =
+              p.wp && p.wp.id === c.wp.id
+                ? { n: p.wp.to, up: p.wp.toUp }
+                : { n: 90 };
+            p.wp = Object.assign(
+              { id: c.wp.id, ref: c.wp.ref },
+              levels(
+                { n: c.wp.n, up: c.wp.up },
+                p.off &&
+                  !(p.wp && p.wp.id === c.wp.id) &&
+                  p.lv &&
+                  p.lv.from === p.lv.to
+                  ? { n: c.wp.n, up: c.wp.up }
+                  : goal,
+              ),
+            );
+          }
+          if (Object.keys(c.pieces).length) {
+            p.art = Object.assign({ s: "farm" }, p.art, { p: clone(c.pieces) });
+            if (p.art.s === "no") p.art.s = "farm";
+            if (!p.art.pin) useDetected(p);
+          }
+        }
+      },
+      plural(list.length, "personagem importado.", "personagens importados."),
     );
   }
   const dump = () => JSON.stringify(Object.assign({ app: "genshin-farm" }, S));
@@ -1932,6 +2085,8 @@
     replace: () => applyImport(true),
     mergein: () => applyImport(false),
     backup,
+    uid: () => openUid(),
+    takeshow: takeShowcase,
     copy: copyData,
     paste: openPaste,
     load: () => importText($("paste").value),
@@ -1951,6 +2106,8 @@
   });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (e.target.id === "uid")
+      return void fetchUid(e.target.elements.uid.value.trim());
     if (e.target.id === "piece") {
       try {
         readPiece(true);

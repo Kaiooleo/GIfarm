@@ -755,3 +755,60 @@ test("sugere os valores possíveis mais próximos", () => {
   assert.deepEqual(L.nearSubs(ST, "critRate_", 9.0, 20), [8.9, 9.3]);
   assert.deepEqual(L.nearSubs(ST, "critRate_", 3, 0), [2.7, 3.1]);
 });
+
+const EK = require("../enka.js");
+const sample = require("./enka.sample.js");
+test("lê a vitrine do Enka", () => {
+  const { chars, wl } = L.readEnka(DB, EK, sample);
+  const [n, t] = chars;
+  assert.equal(wl, 9);
+  assert.deepEqual(
+    [n.id, n.lv, n.up, n.cons, n.tal],
+    [10000091, 90, false, 0, [10, 10, 9]],
+  );
+  assert.deepEqual(n.wp, { id: 12512, n: 90, up: false, ref: 1 });
+  assert.equal(n.pieces.flower.lv, 20);
+  assert.deepEqual(L.detectSets(n.pieces), [
+    set("Nighttime Whispers in the Echoing Woods"),
+  ]);
+  assert.deepEqual(
+    L.rollsOf(ST, n.pieces.sands).map((r) => r.n),
+    [3, 4, 1, 1],
+  );
+  assert.deepEqual(L.panelDiff(DB, ST, n), []);
+  for (const s in n.pieces) assert.equal(L.pieceError(ST, n.pieces[s]), null);
+  // Viajante: elemento e gêmeo; 80 ainda não elevado; arma sem dados é ignorada
+  assert.deepEqual(
+    [t.el, t.twin, t.up, t.cons, t.tal, t.wp],
+    ["CRYO", "F", false, 3, [1, 6, 8], undefined],
+  );
+});
+
+test("aponta status diferentes do jogo, e aceita vitrine fechada", () => {
+  const [n] = L.readEnka(DB, EK, sample).chars;
+  n.panel.atk = 2500;
+  assert.equal(L.panelDiff(DB, ST, n)[0][0], "atk");
+  assert.deepEqual(L.readEnka(DB, EK, { playerInfo: {} }).chars, []);
+  assert.equal(L.readEnka(DB, EK, { format: "GOOD" }), null);
+});
+
+test("rolls sem arredondar: dão a tabela do jogo e o total exato", () => {
+  for (const id in EK.rolls) {
+    const [k, v, q] = EK.rolls[id];
+    if (L.TOP[k]) assert.ok(Math.abs(L.TOP[k] * q - v) < 6e-5, k + q);
+  }
+  const [n] = L.readEnka(DB, EK, sample).chars;
+  const { total: x } = L.sheet(ST, {
+    id: n.id,
+    el: "GEO",
+    lv: 90,
+    pieces: n.pieces,
+    wp: { id: n.wp.id, from: 90, ref: 1 },
+  });
+  assert.equal((x.critDMG_ * 100).toFixed(1), "191.0");
+  assert.equal((x.critRate_ * 100).toFixed(1), "97.8");
+  assert.equal((x.enerRech_ * 100).toFixed(1), "135.0");
+  assert.equal(Math.round(x.hp), 18609);
+  assert.equal(Math.round(x.atk), 2205);
+  assert.equal(Math.round(x.def), 930);
+});

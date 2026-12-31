@@ -803,6 +803,7 @@
    * Devolve [{ n, rv }] na ordem de x.subs, ou null se a peça está incompleta.
    */
   function rollsOf(ST, x) {
+    if (x.real) return x.real; // veio do Enka: rolls exatos
     if (x.subs.length < 4 && x.lv >= 4) return null;
     if (x.subs.length < 3) return null;
     const ups = Math.floor(x.lv / 4);
@@ -956,8 +957,13 @@
       const x = pieces && pieces[s];
       if (!x) continue;
       plus(x.main, mainValue(ST, x));
-      for (const [k, v] of x.subs)
-        plus(k, realSub(ST, k, v) ?? (isPct(k) ? v / 100 : v));
+      for (const [i, [k, v]] of x.subs.entries())
+        plus(
+          k,
+          x.real
+            ? x.real[i].v
+            : (realSub(ST, k, v) ?? (isPct(k) ? v / 100 : v)),
+        );
     }
     for (const [set] of setsOn(pieces)) if (ST.sets[set]) plus(...ST.sets[set]);
     // um atributo que vira outro: a Recarga antes, o que vem do ATQ por último
@@ -986,6 +992,179 @@
         if (/_dmg_$/.test(k) && k !== "physical_dmg_") t[k] += all;
     }
     return { total: t, base };
+  }
+
+  // ---------- Enka.Network ----------
+  // Lê a vitrine de personagens do jogo (https://enka.network/api/uid/UID/).
+  // "EK" é o conteúdo de enka.js.
+  const FIGHT = {
+    HP: "hp",
+    HP_PERCENT: "hp_",
+    ATTACK: "atk",
+    ATTACK_PERCENT: "atk_",
+    DEFENSE: "def",
+    DEFENSE_PERCENT: "def_",
+    ELEMENT_MASTERY: "eleMas",
+    CHARGE_EFFICIENCY: "enerRech_",
+    CRITICAL: "critRate_",
+    CRITICAL_HURT: "critDMG_",
+    HEAL_ADD: "heal_",
+    PHYSICAL_ADD_HURT: "physical_dmg_",
+    FIRE_ADD_HURT: "pyro_dmg_",
+    WATER_ADD_HURT: "hydro_dmg_",
+    WIND_ADD_HURT: "anemo_dmg_",
+    ELEC_ADD_HURT: "electro_dmg_",
+    GRASS_ADD_HURT: "dendro_dmg_",
+    ICE_ADD_HURT: "cryo_dmg_",
+    ROCK_ADD_HURT: "geo_dmg_",
+  };
+  const PANEL = {
+    hp: 2000,
+    atk: 2001,
+    def: 2002,
+    eleMas: 28,
+    critRate_: 20,
+    critDMG_: 22,
+    enerRech_: 23,
+    heal_: 26,
+    physical_dmg_: 30,
+    pyro_dmg_: 40,
+    electro_dmg_: 41,
+    hydro_dmg_: 42,
+    dendro_dmg_: 43,
+    anemo_dmg_: 44,
+    geo_dmg_: 45,
+    cryo_dmg_: 46,
+  };
+  // A tabela de rolls arredonda na 4ª casa, e o erro soma. Estes são os máximos
+  // que, vezes 70, 80, 90 e 100%, dão a tabela toda e os totais do jogo.
+  const TOP = {
+    critRate_: 0.03885,
+    critDMG_: 0.0777,
+    enerRech_: 0.06475,
+    hp_: 0.058273,
+    atk_: 0.058273,
+    def_: 0.072875,
+  };
+  const SLOT_NO = {
+    4: "flower",
+    2: "plume",
+    5: "sands",
+    1: "goblet",
+    3: "circlet",
+  };
+  const statOf = (p) => FIGHT[String(p).replace("FIGHT_PROP_", "")];
+
+  function readPiece(DB, EK, e) {
+    const f = e.flat || {};
+    const m = String(f.icon || "").match(/RelicIcon_(\d+)_(\d)/);
+    const slot = m && SLOT_NO[m[2]];
+    const set = m && +m[1];
+    const main = f.reliquaryMainstat && statOf(f.reliquaryMainstat.mainPropId);
+    if (!slot || f.rankLevel !== 5 || !DB.sets.some((s) => s.id === set))
+      return null;
+    if (!SLOTS[slot].includes(main)) return null;
+    const subs = (f.reliquarySubstats || []).map((s) => [
+      statOf(s.appendPropId ?? s.appendPropID),
+      s.statValue ?? s.propValue,
+    ]);
+    if (subs.some((s) => !SUBS.includes(s[0]) || !(s[1] > 0))) return null;
+    const x = { set, lv: Math.min(20, e.reliquary.level - 1), main, subs };
+    // cada código é um roll; só vale se todos forem conhecidos
+    const ids = (e.reliquary.appendPropIdList || []).map((id) => EK.rolls[id]);
+    if (ids.length && ids.every(Boolean)) {
+      const real = subs.map(([k]) => {
+        const mine = ids.filter((r) => r[0] === k);
+        const sum = (i) => mine.reduce((t, r) => t + r[i], 0);
+        const rv = sum(2);
+        return { n: mine.length, v: TOP[k] ? TOP[k] * rv : sum(1), rv };
+      });
+      if (real.every((r) => r.n)) x.real = real;
+    }
+    return [slot, x];
+  }
+  /**
+   * { chars, wl, ttl } ou null se não for uma resposta do Enka. `chars` vem
+   * vazio com a vitrine fechada. `odd`: peças que ficaram de fora (4 estrelas).
+   */
+  function readEnka(DB, EK, json) {
+    if (
+      !json ||
+      typeof json !== "object" ||
+      !(json.playerInfo || json.avatarInfoList)
+    )
+      return null;
+    const chars = [];
+    // a documentação deles escreve alguns campos de duas formas; vale qualquer uma
+    for (const a of json.avatarInfoList || []) {
+      const aid = a.avatarId ?? a.avatarID;
+      const ch = DB.chars.find((c) => c.id === aid || c.twin === aid);
+      const val = (id) => +(((a.propMap || {})[id] || {}).val || 0);
+      const lv = val(4001);
+      if (!ch || !(lv >= 1)) continue;
+      const depot = ch.vars && EK.depots[a.skillDepotId];
+      if (ch.vars && (!depot || !ch.vars[depot[0]])) continue; // sem elemento
+      const order = depot ? depot.slice(1) : EK.skills[ch.id];
+      const c = {
+        id: ch.id,
+        lv: Math.min(90, lv),
+        up: CAPS.includes(lv) && ascensions(lv, true) <= val(1002),
+        tal: order.map((s) => Math.min(10, (a.skillLevelMap || {})[s] || 0)),
+        cons: Math.min(6, (a.talentIdList || []).length),
+        pieces: {},
+        odd: 0,
+      };
+      if (depot) {
+        c.el = depot[0];
+        c.twin = aid === ch.twin ? "F" : "M";
+      }
+      for (const e of a.equipList || []) {
+        if (e.weapon) {
+          if (!DB.weapons.some((w) => w.id === e.itemId)) continue;
+          const l = Math.min(90, e.weapon.level);
+          c.wp = {
+            id: e.itemId,
+            n: l,
+            up:
+              CAPS.includes(l) &&
+              ascensions(l, true) <= (e.weapon.promoteLevel || 0),
+            ref: 1 + (Object.values(e.weapon.affixMap || {})[0] || 0),
+          };
+        } else if (e.reliquary) {
+          const x = readPiece(DB, EK, e);
+          if (x) c.pieces[x[0]] = x[1];
+          else c.odd++;
+        }
+      }
+      if (a.fightPropMap) {
+        c.panel = {};
+        for (const k in PANEL)
+          if (a.fightPropMap[PANEL[k]] !== undefined)
+            c.panel[k] = a.fightPropMap[PANEL[k]];
+      }
+      chars.push(c);
+    }
+    return {
+      chars,
+      wl: (json.playerInfo && json.playerInfo.worldLevel) || 0,
+      ttl: json.ttl || 0,
+    };
+  }
+  /** Status em que a nossa conta difere da tela do jogo: [[k, nosso, jogo]]. */
+  function panelDiff(DB, ST, c) {
+    if (!c.panel) return [];
+    const { total } = sheet(ST, {
+      id: c.id,
+      el: c.el || DB.chars.find((x) => x.id === c.id).el,
+      lv: c.lv,
+      up: c.up,
+      wp: c.wp && { id: c.wp.id, from: c.wp.n, up: c.wp.up, ref: c.wp.ref },
+      pieces: c.pieces,
+      cons: c.cons,
+    });
+    return Object.keys(c.panel)
+      .map((k) => [k, total[k] || 0, c.panel[k]])
+      .filter(([k, a, b]) => Math.abs(a - b) > (isPct(k) ? 0.0015 : 2));
   }
 
   // ---------- Plano do dia ----------
@@ -1237,6 +1416,9 @@
     isPct,
     realSub,
     pieceError,
+    readEnka,
+    TOP,
+    panelDiff,
     nearSubs,
     rollsOf,
     subRange,

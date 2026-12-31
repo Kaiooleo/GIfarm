@@ -8,7 +8,8 @@
     "format:check": "prettier --check .",
     "build:data": "node tools/build-data.js",
     "build:icons": "node tools/build-icons.js",
-    "build:stats": "node tools/build-stats.js"
+    "build:stats": "node tools/build-stats.js",
+    "build:enka": "node tools/build-enka.js"
   },
   "devDependencies": {
     "genshin-db": "5.2.18",
