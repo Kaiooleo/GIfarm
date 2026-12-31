@@ -1553,6 +1553,7 @@
     CROWN,
     SOLVENT_ID,
     CEXP,
+    expIn,
     WEXP,
     CAPS,
     DAY,

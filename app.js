@@ -422,15 +422,20 @@
     const list = queue();
     const n = list.indexOf(id);
     const foc = focusId() === id;
-    const name = GROUPS.find((g) => g[0] === k)[1];
+    // Artefatos e Completos dependem de as metas estarem cumpridas
+    const can = each[i].open ? ["up", "later"] : ["art", "done", "later"];
+    const cat = `<select data-cat="${id}" aria-label="Categoria">${GROUPS.filter(
+      (g) => can.includes(g[0]),
+    )
+      .map((g) => option(g[0], g[1], k))
+      .join("")}</select>`;
     const bits = [
       foc && "<b>Foco</b>",
-      !(foc && n >= 0) && `<b>${name}</b>`,
       n >= 0 && `<span>${n + 1}º de ${list.length}</span>`,
     ];
     const arrow = (d, sign, label, off) =>
       `<button type="button" data-do="move" data-v="${id}:${d}" aria-label="${label}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
-    return `<div class="place ${k}"><p>${bits.filter(Boolean).join(" · ")}</p>${
+    return `<div class="place ${k}">${cat}<p>${bits.filter(Boolean).join(" · ")}</p>${
       n >= 0 && list.length > 1
         ? arrow(-1, "↑", "Subir na ordem", !n) +
           arrow(1, "↓", "Descer na ordem", n === list.length - 1)
@@ -480,7 +485,7 @@
     const free = sort === "ordem" && !element && ids.length > 1;
     const arrow = (d, sign, label, off) =>
       `<button type="button" data-do="move" data-v="${id}:${d}" aria-label="${label}: ${esc(CH[id].n)}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
-    return `<article class="upc ${elOf(id)}">${free ? `<div class="mv">${arrow(-1, "↑", "Subir na ordem", !n)}${arrow(1, "↓", "Descer na ordem", n === ids.length - 1)}</div>` : ""}<a href="#p-${id}">${face(id)}<div class="who"><p>${focusId() === id ? "Foco" : n + 1 + "º"}</p><h3>${esc(CH[id].n)}</h3></div><div class="how">${meter(r.progress)}<p>${esc(status(acc().plans[i], r))}${w ? ` · ${dates(w.date)}` : ""}</p></div><div class="ics">${lacks(r, 7)}</div></a></article>`;
+    return `<article class="upc ${elOf(id)}">${free ? `<div class="mv">${arrow(-1, "↑", "Subir na ordem", !n)}${arrow(1, "↓", "Descer na ordem", n === ids.length - 1)}</div>` : ""}<a href="#p-${id}">${face(id)}<div class="who"><p>${focusId() === id ? "Foco" : n + 1 + "º"}</p><h3>${esc(CH[id].n)}</h3></div><div class="how">${meter(r.progress)}<p>${esc(status(acc().plans[i], r))}${w ? ` · ${dates(w.date)}` : ""}</p></div><div class="ics">${lacks(r, 7)}</div></a><button type="button" class="btn park" data-do="later" data-v="${id}" aria-label="Deixar ${esc(CH[id].n)} para algum dia">Algum dia</button></article>`;
   }
   const doneToday = () => {
     const d = acc().day;
@@ -781,17 +786,24 @@
   const goalName = (k) =>
     k === "lv" ? "Nível" : k === "wp" ? "Arma" : TAL[+k[1]];
   /**
-   * "12/83": o que já tem para esta meta e o que ela pede. Completo mostra só o
-   * total; se não couber (Mora), mostra quanto falta.
+   * "12/83": o que já tem para esta meta e o que ela pede. Completo, mostra tudo
+   * o que há no estoque ("5/2"); o que fecha por conversão conta como completo.
    */
   const tally = (id, need, miss) => {
-    const both = short(need - miss) + "/" + short(need);
-    const text = !miss
-      ? short(need)
-      : both.length > 7
-        ? "-" + short(miss)
-        : both;
-    return `<div class="tally${miss ? "" : " full"}">${icon(id, text)}</div>`;
+    // os livros e minérios de EXP valem uns pelos outros: conta tudo no maior
+    const exp = { 104003: L.CEXP, 104013: L.WEXP }[id];
+    const own = exp
+      ? Math.floor(L.expIn(acc().stock, exp) / exp[0][1])
+      : acc().stock[id] || 0;
+    const have = miss ? need - miss : Math.max(own, need);
+    const round = (n) =>
+      n >= 1e7
+        ? Math.floor(n / 1e6) + "M"
+        : n >= 1e3 && n < 1e4
+          ? (Math.floor(n / 100) / 10).toString().replace(".", ",") + "k"
+          : short(n);
+    const text = round(have) + "/" + round(need);
+    return `<div class="tally${miss ? "" : " full"}${text.length > 7 ? " long" : ""}">${icon(id, text)}</div>`;
   };
   const resinText = (g) =>
     g.resin
@@ -927,7 +939,7 @@
       `<button type="button" class="btn" data-do="${act}" data-v="${v}" ${off ? "disabled" : ""}>${name}</button>`;
     open(`<div class="stack menu"><div class="row"><h2>${esc(CH[id].n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
       ${b("allmax", id, "Metas no máximo")}
-      ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}${b("drop", id, "Não tenho")}</div>`);
+      ${b("remove", id, "Apagar metas")}${b("drop", id, "Não tenho")}</div>`);
   }
   function viewChar(id) {
     const i = idx(id);
@@ -2050,6 +2062,21 @@
       delete p[k].toUp;
     }
   }
+  /** Muda a categoria do personagem, a qualquer distância das metas. */
+  function setCategory(id, k) {
+    change(
+      (a) => {
+        const p = a.plans[idx(id)];
+        delete p.off;
+        if (k === "later") p.off = true;
+        // entra no fim da ordem
+        if (k === "up") a.plans = [...a.plans.filter((x) => x !== p), p];
+        if (k === "art" || k === "done")
+          p.art = Object.assign({}, p.art, { s: k === "art" ? "farm" : "ok" });
+      },
+      `${CH[id].n} em ${GROUPS.find((g) => g[0] === k)[1]}.`,
+    );
+  }
   const ACTIONS = {
     day: (v) => ((day = +v), draw()),
     config: openConfig,
@@ -2307,16 +2334,10 @@
       group = v;
       $("roster").innerHTML = roster();
     },
-    // entra no fim da ordem
-    start: (v) =>
-      change((a) => {
-        const p = a.plans[idx(+v)];
-        delete p.off;
-        a.plans = [...a.plans.filter((x) => x !== p), p];
-      }),
+    start: (v) => setCategory(+v, "up"),
     later: (v) => {
       if (dlg.open) dlg.close();
-      change((a) => (a.plans[idx(+v)].off = true));
+      setCategory(+v, "later");
     },
     move: (v) => {
       const [id, d] = v.split(":").map(Number);
@@ -2457,6 +2478,7 @@
       );
       return openChanges(a, Math.max(b, a + 1));
     }
+    if (t.dataset.cat) return setCategory(+t.dataset.cat, t.value);
     if (t.dataset.set) return setLevel(t.dataset.set, t.value);
     if (t.dataset.el)
       return change((a) => {
