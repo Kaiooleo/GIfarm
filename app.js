@@ -559,7 +559,7 @@
     const b = (act, d, sign, label, off, on) =>
       `<button type="button" ${on ? 'class="on"' : ""} data-do="${act}" data-v="${v}:${d}" aria-label="${label}: ${name}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
     return `<h3>${name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
-      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
+      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b><small>Atual</small>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b><small>Meta</small>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
       ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
   /** Materiais de uma ou mais metas, somados; primeiro o que falta. */

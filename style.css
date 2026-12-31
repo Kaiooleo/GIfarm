@@ -586,6 +586,15 @@ button.char {
   align-items: center;
   text-align: center;
 }
+.aim .to b {
+  line-height: 1.15;
+}
+.aim .to small {
+  display: block;
+  color: var(--dim);
+  font-size: 13px;
+  font-weight: 400;
+}
 .aim .to i {
   color: var(--dim);
   font-style: normal;
