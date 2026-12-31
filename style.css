@@ -684,10 +684,11 @@ button.char {
   color: var(--ink);
 }
 /* o número diz se falta (vermelho) ou se já dá (verde); o ícone apaga quando dá */
-.tally .ic b {
+.tally .ic em {
+  font-style: normal;
   color: #ff6b6b;
 }
-.tally.full .ic b {
+.tally.full .ic em {
   color: var(--ok);
 }
 .tally.full .ic::after {

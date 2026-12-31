@@ -803,7 +803,7 @@
           ? (Math.floor(n / 100) / 10).toString().replace(".", ",") + "k"
           : short(n);
     const text = round(have) + "/" + round(need);
-    return `<div class="tally${miss ? "" : " full"}${text.length > 7 ? " long" : ""}">${icon(id, text)}</div>`;
+    return `<div class="tally${miss ? "" : " full"}${text.length > 7 ? " long" : ""}">${icon(id, text).replace("<b>" + round(have), "<b><em>" + round(have) + "</em>")}</div>`;
   };
   const resinText = (g) =>
     g.resin
