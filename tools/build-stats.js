@@ -58,6 +58,7 @@ for (const w of DB.weapons) {
 // Habilidade, resistências, escudo...) não mudam a ficha.
 const TWO = [
   [/^ATK \+(\d+)%/, "atk_"],
+  [/^CRIT Rate \+(\d+)%/, "critRate_"],
   [/^HP \+(\d+)%/, "hp_"],
   [/^DEF \+(\d+)%/, "def_"],
   [/^Energy Recharge \+(\d+)%/, "enerRech_"],
@@ -67,6 +68,7 @@ const TWO = [
 ];
 for (const s of DB.sets) {
   const text = g.artifacts(s.en).effect2Pc;
+  if (!text) continue; // set de uma peça só
   const el =
     text.match(/^(\w+) DMG Bonus \+(\d+)%/) ||
     text.match(/^Gain a (?<n>\d+)% (?<e>\w+) DMG Bonus/);
@@ -202,6 +204,8 @@ for (const w of DB.weapons) {
 console.log(checks, "status conferidos com a genshin-db");
 out.main = src.art.main["5"];
 out.sub = src.art.sub["5"];
+out.main4 = src.art.main["4"];
+out.sub4 = src.art.sub["4"];
 
 fs.writeFileSync(
   path.join(__dirname, "../stats.js"),

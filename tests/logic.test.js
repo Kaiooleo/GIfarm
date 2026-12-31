@@ -878,9 +878,53 @@ test("com arma ou artefato fora do site, não compara com o jogo", () => {
   const wp = read((a) => (a.equipList[5].itemId = 12101)); // espadão inicial
   assert.deepEqual([wp.noWp, wp.wp, wp.panel], [true, undefined, undefined]);
   assert.equal(Object.keys(wp.pieces).length, 5);
-  const four = read((a) => (a.equipList[0].flat.rankLevel = 4));
-  assert.deepEqual([four.odd, four.panel], [1, undefined]);
+  const three = read((a) => (a.equipList[0].flat.rankLevel = 3));
+  assert.deepEqual([three.odd, three.panel], [1, undefined]);
   const lv95 = read((a) => (a.propMap[4001].val = "95"));
   assert.deepEqual([lv95.lv, lv95.panel], [90, undefined]);
   assert.deepEqual(L.panelDiff(DB, ST, wp), []);
+});
+
+test("peças de 4 estrelas: tabelas, limites e leitura do Enka", () => {
+  const instructor = set("Instructor");
+  const x = (lv, main, ...subs) => ({ set: instructor, r: 4, lv, main, subs });
+  assert.equal(L.mainValue(ST, x(16, "hp")), 3571);
+  assert.equal(L.mainValue(ST, x(0, "atk_")), 0.063);
+  assert.equal(L.topLevel(4), 16);
+  const err = (p) => (L.pieceError(ST, p) || {}).t || null;
+  // nasce com 2 ou 3 subatributos; 4 só a partir do +4
+  assert.equal(err(x(0, "hp", ["critRate_", 2.8], ["enerRech_", 5.2])), null);
+  const four = [
+    ["critRate_", 3.1],
+    ["critDMG_", 6.2],
+    ["atk_", 4.7],
+    ["def", 19],
+  ];
+  assert.equal(err(x(0, "hp", ...four)), "total");
+  assert.equal(err(x(4, "hp", ...four)), null);
+  // no +16, o máximo num só é 4 aumentos: 4 × 3,11
+  assert.equal(L.subRange(ST, "critRate_", 16, 4)[1], 12.4);
+  assert.equal(err(x(16, "hp", ["critRate_", 15.6])), "high");
+  // RV: um aumento máximo de 4 estrelas vale 80%
+  const r = L.rollsOf(ST, x(4, "hp", ...four));
+  assert.deepEqual(
+    r.map((y) => y.n),
+    [1, 1, 1, 1],
+  );
+  assert.ok(Math.abs(r[0].rv - 0.8) < 1e-9);
+
+  const j = structuredClone(sample);
+  const f = j.avatarInfoList[0].equipList[0];
+  Object.assign(f.flat, {
+    rankLevel: 4,
+    icon: `UI_RelicIcon_${instructor}_4`,
+    reliquarySubstats: [
+      { appendPropId: "FIGHT_PROP_CRITICAL", statValue: 2.8 },
+      { appendPropId: "FIGHT_PROP_CHARGE_EFFICIENCY", statValue: 5.2 },
+    ],
+  });
+  Object.assign(f.reliquary, { level: 1, appendPropIdList: [401203, 401234] });
+  const p = L.readEnka(DB, EK, j).chars[0].pieces.flower;
+  assert.deepEqual([p.set, p.r, p.lv, p.real[0].v], [instructor, 4, 0, 0.028]);
+  assert.deepEqual(ST.sets[instructor], ["eleMas", 80]);
 });

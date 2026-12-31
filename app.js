@@ -557,10 +557,18 @@
   const since = (x) =>
     `<p class="dim">Versão ${x.v} · ${dayMonth(DB.versions[x.v])} de ${DB.versions[x.v].slice(0, 4)}</p>`;
   const PIECES = [4, 2, 5, 1, 3]; // flor, pluma, areia, cálice, tiara
-  const setPic = (s, n = 4) =>
-    `<div class="ic r5">${sprite("sets", `${s.id}${n}`, s.n)}</div>`;
+  const piecesIn = (s) => (s.p1 ? [3] : PIECES); // há sets só de tiara
+  const setPic = (s, n = piecesIn(s)[0], r = s.r || 5) =>
+    `<div class="ic r${r}">${sprite("sets", `${s.id}${n}`, s.n)}</div>`;
   const setText = (s) =>
-    `<div class="fx"><p><b>2 peças</b>${esc(s.p2)}</p><p><b>4 peças</b>${esc(s.p4)}</p></div>`;
+    `<div class="fx">${[
+      ["1 peça", s.p1],
+      ["2 peças", s.p2],
+      ["4 peças", s.p4],
+    ]
+      .filter((x) => x[1])
+      .map(([n, t]) => `<p><b>${n}</b>${esc(t)}</p>`)
+      .join("")}</div>`;
   const setPlace = (s) =>
     s.dom ? `<p class="dim">${esc(s.dom + " · " + s.place)}</p>` : "";
   /** A arma no Farm: qual é e o refinamento; o nível fica na linha da meta. */
@@ -616,7 +624,9 @@
     if (mix)
       return `<article class="gear">${mode}${half(s, "sets")}${half(two, "sets2")}${tip}</article>`;
     return `<article class="gear">${mode}<div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
-      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div>${tip}</article>`;
+      <div class="ics five">${piecesIn(s)
+        .map((n) => setPic(s, n))
+        .join("")}</div>${tip}</article>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
@@ -1190,13 +1200,14 @@
         const x = pieces[slot];
         const v = `${p.id}:${slot}`;
         const [name, n] = SLOT[slot];
+        const want = setById(L.farmSet(p));
         if (!x)
-          return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${L.farmSet(p) ? setPic(setById(L.farmSet(p)), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
+          return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${want && piecesIn(want).includes(n) ? setPic(want, n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
         for (const [k, q] of x.subs) sum[k] = (sum[k] || 0) + q;
         const s = setById(x.set);
         const r = L.rollsOf(ST, x);
         const rv = r && Math.round(r.reduce((q, y) => q + y.rv, 0) * 100);
-        return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main].replace("Bônus de ", "")}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
+        return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n, x.r)}<span><small>${STAT[x.main].replace("Bônus de ", "")}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
           <span class="subs">${x.subs.map(([k, q], i) => `<span><small>${STAT[k]}${r ? `<i class="dots" title="${plural(r[i].n, "roll", "rolls")}" aria-label="${plural(r[i].n, "roll", "rolls")}">${"•".repeat(r[i].n)}</i>` : ""}</small><b>${subText(k, q)}</b></span>`).join("")}</span><small class="of">${esc(s.n)}${r ? `<span>RV ${rv}%</span>` : ""}</small></button>`;
       })
       .join("");
@@ -1206,6 +1217,12 @@
     return `<div class="pieces">${cards}</div>${total ? `<h3 class="sub">Soma dos subatributos</h3><div class="chips">${total}</div>` : ""}`;
   }
   let draft = null; // { id, slot, x } — peça em edição
+  /** Muda a raridade da peça; a de 4 estrelas vai só até +16. */
+  function setRarity(x, r) {
+    delete x.r;
+    if (r === 4) x.r = 4;
+    x.lv = Math.min(x.lv, L.topLevel(x.r));
+  }
   function openPiece() {
     const { id, slot, x } = draft;
     const p = acc().plans[idx(id)];
@@ -1217,13 +1234,15 @@
     const flat = (k) =>
       STAT[k] + (["hp_", "atk_", "def_"].includes(k) ? " %" : "");
     open(`<form id="piece" class="${elOf(id)}" novalidate><div class="row"><h2>${name}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <button type="button" class="pickset" data-do="pieceset">${s ? setPic(s, n) : ""}<span>${s ? esc(s.n) : "Escolher set"}</span><small>${s ? "Trocar" : ""}</small></button>
+      <button type="button" class="pickset" data-do="pieceset">${s ? setPic(s, n, x.r) : ""}<span>${s ? esc(s.n) : "Escolher set"}</span><small>${s ? "Trocar" : ""}</small></button>
       <fieldset><label>Atributo principal<select name="main" ${mains.length < 2 ? "disabled" : ""}>${mains.map((k) => opt(k, x.main, flat(k))).join("")}</select></label><label>Nível<select name="lv">${Array.from(
-        { length: 21 },
-        (_, i) => 20 - i,
+        { length: L.topLevel(x.r) + 1 },
+        (_, i) => L.topLevel(x.r) - i,
       )
         .map((i) => opt(i, x.lv, "+" + i))
-        .join("")}</select></label></fieldset>
+        .join(
+          "",
+        )}</select></label><label>Raridade<select name="r" ${s && s.r === 4 ? "disabled" : ""}>${[5, 4].map((r) => opt(r, x.r || 5, r + " estrelas")).join("")}</select></label></fieldset>
       <fieldset class="subs4"><legend>Subatributos</legend>${[0, 1, 2, 3]
         .map((i) => {
           const [k, q] = x.subs[i] || [];
@@ -1266,6 +1285,7 @@
           e.k,
           v,
           x.lv,
+          x.r,
         )
           .map((n) => subText(e.k, n))
           .join(" ou ")}.`,
@@ -1294,7 +1314,7 @@
       v.disabled = !k.value;
       if (!k.value) v.value = "";
       v.placeholder = k.value
-        ? L.subRange(ST, k.value, +f.lv.value)
+        ? L.subRange(ST, k.value, +f.lv.value, draft.x.r)
             .map((n) => String(n).replace(".", ","))
             .join(" a ")
         : "";
@@ -1315,7 +1335,7 @@
     choice = { kind, id, now, at: now };
     const c = CH[id];
     const tile = (x, pic, words) =>
-      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind !== "weapon" ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
+      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind !== "weapon" && x.r !== 4 ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
     const group = (name, html) =>
       `<div class="group">${name ? `<h3>${name}</h3>` : ""}<div class="tiles">${html}</div></div>`;
     let list;
@@ -1323,14 +1343,21 @@
     if (kind !== "weapon") {
       const byYear = {};
       for (const s of [...DB.sets].sort(newest)) {
-        const y = DB.versions[s.v].slice(0, 4);
+        if (kind === "piece" && !piecesIn(s).includes(SLOT[draft.slot][1]))
+          continue;
+        // os de 4 estrelas ficam juntos, no fim
+        const y = s.r === 4 ? "0" : DB.versions[s.v].slice(0, 4);
         byYear[y] =
           (byYear[y] || "") +
-          tile(s, setPic(s), [s.n, s.en, s.p2, s.p4].join(" "));
+          tile(
+            s,
+            setPic(s),
+            [s.n, s.en, s.p1, s.p2, s.p4].filter(Boolean).join(" "),
+          );
       }
       list = Object.keys(byYear)
         .sort((x, y) => y - x)
-        .map((y) => group(y, byYear[y]))
+        .map((y) => group(+y ? y : stars(4), byYear[y]))
         .join("");
     } else {
       const mine = DB.weapons.filter((w) => w.w === c.w).sort(newest);
@@ -1376,7 +1403,11 @@
     const ref = (at === now && acc().plans[idx(id)].wp?.ref) || 1;
     const body =
       kind !== "weapon"
-        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${PIECES.map((n) => setPic(x, n)).join("")}</div>${setText(x)}`
+        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${piecesIn(
+            x,
+          )
+            .map((n) => setPic(x, n))
+            .join("")}</div>${setText(x)}`
         : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
     $("look").innerHTML =
       `<div class="body">${body}</div>` +
@@ -1576,7 +1607,7 @@
         const w = c.wp && DB.weapons.find((x) => x.id === c.wp.id);
         const n = Object.keys(c.pieces).length;
         const diff = L.panelDiff(DB, ST, c);
-        return `<label class="pickrow"><input type="checkbox" data-pick="${i}" checked />${face(c.id)}<span><strong>${esc(CH[c.id].n)}</strong><small>${lvText(c.lv, c.up)} · C${c.cons} · ${c.tal.join("/")}</small><small>${w ? `${esc(w.n)} R${c.wp.ref} · ` : c.noWp ? "Arma fora do site · " : ""}${n} de 5 artefatos${c.odd ? ` (${c.odd} fora: não ${c.odd > 1 ? "são" : "é"} 5 estrelas)` : ""}</small>${
+        return `<label class="pickrow"><input type="checkbox" data-pick="${i}" checked />${face(c.id)}<span><strong>${esc(CH[c.id].n)}</strong><small>${lvText(c.lv, c.up)} · C${c.cons} · ${c.tal.join("/")}</small><small>${w ? `${esc(w.n)} R${c.wp.ref} · ` : c.noWp ? "Arma fora do site · " : ""}${n} de 5 artefatos${c.odd ? ` (${c.odd} fora: menos de 4 estrelas)` : ""}</small>${
           diff.length
             ? `<small class="hot">Diferente do jogo: ${diff.map(([k, a, b]) => `${STAT[k]} ${statText(k, a)} (jogo ${statText(k, b)})`).join(", ")}</small>`
             : c.panel
@@ -1899,6 +1930,7 @@
               subs: [],
             },
       };
+      if (!old && draft.x.set) setRarity(draft.x, setById(draft.x.set).r);
       openPiece();
     },
     pieceset: () => {
@@ -1941,7 +1973,12 @@
       const { kind, id } = choice;
       const x = +v;
       if (kind === "piece") {
-        if (x) draft.x.set = x;
+        if (x) {
+          // set de 4 estrelas manda na raridade; saindo dele, volta a 5
+          const was = draft.x.set && setById(draft.x.set).r ? 5 : draft.x.r;
+          draft.x.set = x;
+          setRarity(draft.x, setById(x).r || was);
+        }
         return openPiece();
       }
       dlg.close();
@@ -2138,7 +2175,12 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.form && t.form.id === "piece") return fitSubs();
+    if (t.form && t.form.id === "piece") {
+      if (t.name !== "r") return fitSubs();
+      readPiece();
+      setRarity(draft.x, +t.value);
+      return openPiece();
+    }
     if (t.dataset.set) return setLevel(t.dataset.set, t.value);
     if (t.dataset.el)
       return change((a) => {

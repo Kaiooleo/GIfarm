@@ -790,11 +790,22 @@
    * mostrado: { value: média real, min, max, by: { n: { ways, rv } } }, com as
    * maneiras de chegar nele em n aumentos e a qualidade (1 = um aumento máximo).
    */
+  // peça de 4 estrelas (`x.r = 4`): vai até +16, nasce com 2 ou 3 subatributos e
+  // tem tabelas próprias; sem `r`, é de 5
+  const subTable = (ST, r) => (r === 4 ? ST.sub4 : ST.sub);
+  const topLevel = (r) => (r === 4 ? 16 : 20);
+  const startsOf = (r) => (r === 4 ? [2, 3] : [3, 4]);
+  /** O máximo de aumentos num só subatributo; o de 4 gasta um abrindo o 4º. */
+  const mostRolls = (r, lv) => {
+    const ups = Math.floor(lv / 4);
+    return 1 + (r === 4 ? Math.max(0, ups - 1) : ups);
+  };
   const FACT = [1, 1, 2, 6, 24, 120, 720];
-  function rolls(ST, k, shown) {
+  function rolls(ST, k, shown, r) {
     const scale = isPct(k) ? 1000 : 1;
     const want = Math.round(isPct(k) ? shown * 10 : shown);
-    const [a, b, c, d] = ST.sub[k];
+    const [a, b, c, d] = subTable(ST, r)[k];
+    const q = r === 4 ? 0.8 : 1; // 100% é um aumento máximo de 5 estrelas
     const by = {};
     let sum = 0;
     let n = 0;
@@ -809,7 +820,7 @@
             n++;
             const ways = FACT[t] / (FACT[i] * FACT[j] * FACT[l] * FACT[m]);
             const o = (by[t] = by[t] || { ways: 0, rv: 0 });
-            const rv = 0.7 * i + 0.8 * j + 0.9 * l + m;
+            const rv = q * (0.7 * i + 0.8 * j + 0.9 * l + m);
             o.rv = (o.rv * o.ways + rv * ways) / (o.ways + ways);
             o.ways += ways;
           }
@@ -824,10 +835,12 @@
    */
   function rollsOf(ST, x) {
     if (x.real) return x.real; // veio do Enka: rolls exatos
-    if (x.subs.length < 4 && x.lv >= 4) return null;
-    if (x.subs.length < 3) return null;
     const ups = Math.floor(x.lv / 4);
-    const list = x.subs.map(([k, v]) => rolls(ST, k, v));
+    const starts = startsOf(x.r).filter(
+      (n) => Math.min(4, n + ups) === x.subs.length,
+    );
+    if (!starts.length) return null;
+    const list = x.subs.map(([k, v]) => rolls(ST, k, v, x.r));
     if (list.some((r) => !r)) return null;
     let best = null;
     const go = (i, left, odds, picked) => {
@@ -837,7 +850,7 @@
       }
       for (const t in list[i].by) {
         const n = +t;
-        if (n > left || n > 1 + ups) continue;
+        if (n > left || n > mostRolls(x.r, x.lv)) continue;
         const o = list[i].by[t];
         go(i + 1, left - n, (odds * o.ways) / 4 ** n, [
           ...picked,
@@ -845,16 +858,16 @@
         ]);
       }
     };
-    for (const start of x.subs.length < 4 ? [3] : [3, 4])
-      go(0, start + ups, 1, []);
+    for (const start of starts) go(0, start + ups, 1, []);
     return best && best.picked;
   }
-  const realSub = (ST, k, shown) =>
-    (rolls(ST, k, shown) || { value: null }).value;
+  const realSub = (ST, k, shown, r) =>
+    (rolls(ST, k, shown, r) || { value: null }).value;
   /**
    * Regras da peça de 5 estrelas: nasce com 3 ou 4 subatributos, todos
    * diferentes entre si e do principal, e ganha um aumento a cada 4 níveis (o
    * primeiro completa os 4, se nasceu com 3). Devolve o erro ou null:
+   * A de 4 nasce com 2 ou 3.
    *   { t: "main" | "twice" | "value" | "high" | "total" | "few", k, max }
    */
   function pieceError(ST, x) {
@@ -866,38 +879,41 @@
       if (k === x.main) return { t: "main", k };
       if (seen.has(k)) return { t: "twice", k };
       seen.add(k);
-      const top = subRange(ST, k, x.lv)[1];
+      const top = subRange(ST, k, x.lv, x.r)[1];
       if (v > top + 1e-9) return { t: "high", k, max: top };
-      const r = rolls(ST, k, v);
+      const r = rolls(ST, k, v, x.r);
       if (!r) return { t: "value", k };
-      if (r.min > 1 + ups) return { t: "high", k, max: top };
+      if (r.min > mostRolls(x.r, x.lv)) return { t: "high", k, max: top };
       min += r.min;
       max += r.max;
     }
-    if (min > 4 + ups) return { t: "total" };
-    if (x.subs.length === 4 && max < 3 + ups) return { t: "few" };
+    const [few, many] = startsOf(x.r);
+    if (min > many + ups) return { t: "total" };
+    if (x.subs.length === 4 && max < few + ups) return { t: "few" };
     return null;
   }
   /** Os valores possíveis logo abaixo e logo acima de `v` neste nível. */
-  function nearSubs(ST, k, v, lv) {
+  function nearSubs(ST, k, v, lv, q) {
     const one = isPct(k) ? 0.1 : 1;
-    const [lo, hi] = subRange(ST, k, lv);
+    const [lo, hi] = subRange(ST, k, lv, q);
     const look = (d) => {
       for (let i = 1; i < 60; i++) {
         const x = Math.round((v + d * i * one) * 10) / 10;
-        const r = x >= lo && x <= hi && rolls(ST, k, x);
-        if (r && r.min <= 1 + Math.floor(lv / 4)) return x;
+        const r = x >= lo && x <= hi && rolls(ST, k, x, q);
+        if (r && r.min <= mostRolls(q, lv)) return x;
       }
       return null;
     };
     return [look(-1), look(1)].filter((x) => x !== null);
   }
   /** Menor e maior valor que um subatributo pode mostrar neste nível. */
-  function subRange(ST, k, lv) {
+  function subRange(ST, k, lv, r) {
     const show = (v) => (isPct(k) ? Math.round(v * 1000) / 10 : Math.round(v));
-    return [show(ST.sub[k][0]), show(ST.sub[k][3] * (1 + Math.floor(lv / 4)))];
+    const t = subTable(ST, r)[k];
+    return [show(t[0]), show(t[3] * mostRolls(r, lv))];
   }
-  const mainValue = (ST, piece) => ST.main[piece.main][piece.lv];
+  const mainValue = (ST, piece) =>
+    (piece.r === 4 ? ST.main4 : ST.main)[piece.main][piece.lv];
   function grow(ST, x, lv, up) {
     const o = {};
     for (const [k, base, curve] of x.l)
@@ -983,7 +999,7 @@
           k,
           x.real
             ? x.real[i].v
-            : (realSub(ST, k, v) ?? (isPct(k) ? v / 100 : v)),
+            : (realSub(ST, k, v, x.r) ?? (isPct(k) ? v / 100 : v)),
         );
     }
     for (const [set] of setsOn(pieces)) if (ST.sets[set]) plus(...ST.sets[set]);
@@ -1072,7 +1088,11 @@
     const slot = m && SLOT_NO[m[2]];
     const set = m && +m[1];
     const main = f.reliquaryMainstat && statOf(f.reliquaryMainstat.mainPropId);
-    if (!slot || f.rankLevel !== 5 || !DB.sets.some((s) => s.id === set))
+    if (
+      !slot ||
+      ![4, 5].includes(f.rankLevel) ||
+      !DB.sets.some((s) => s.id === set)
+    )
       return null;
     if (!SLOTS[slot].includes(main)) return null;
     const subs = (f.reliquarySubstats || []).map((s) => [
@@ -1080,7 +1100,9 @@
       s.statValue ?? s.propValue,
     ]);
     if (subs.some((s) => !SUBS.includes(s[0]) || !(s[1] > 0))) return null;
-    const x = { set, lv: Math.min(20, e.reliquary.level - 1), main, subs };
+    const x = { set, lv: e.reliquary.level - 1, main, subs };
+    if (f.rankLevel === 4) x.r = 4;
+    x.lv = Math.min(topLevel(x.r), x.lv);
     // cada código é um roll; só vale se todos forem conhecidos
     const ids = (e.reliquary.appendPropIdList || []).map((id) => EK.rolls[id]);
     if (ids.length && ids.every(Boolean)) {
@@ -1437,6 +1459,7 @@
     realSub,
     pieceError,
     readEnka,
+    topLevel,
     panelDiff,
     nearSubs,
     rollsOf,

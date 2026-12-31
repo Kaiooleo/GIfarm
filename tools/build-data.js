@@ -322,12 +322,15 @@ for (const name of all(g.weapons)) {
   weapons.push(Object.assign(w, weaponInfo(pt), { v: versionOf(en) }));
 }
 
-// Sets de artefatos 5 estrelas e o domínio em que caem (os de chefe não têm).
+// Sets de artefatos de 4 e 5 estrelas (`r: 4` nos que param em 4) e o domínio em que caem (os de chefe não têm).
 const relics = domains.filter((d) => d.domainType === "UI_ABYSSUS_RELIC");
 const sets = [];
 for (const name of all(g.artifacts)) {
   const a = g.artifacts(name, PT);
-  if (!a || !a.rarityList.includes(5) || !a.effect4Pc) continue;
+  const top = a ? Math.max(...a.rarityList) : 0;
+  if (top < 4 || !(a.effect4Pc || a.effect1Pc)) continue;
+  // as tiaras "Orações" e "Xamã": set de uma peça só
+  const one = !a.effect4Pc;
   const d = relics
     .filter((x) => x.rewardPreview.some((r) => r.name === a.name))
     .pop();
@@ -336,8 +339,8 @@ for (const name of all(g.artifacts)) {
     n: a.name,
     en: name,
     v: versionOf(a),
-    p2: a.effect2Pc,
-    p4: a.effect4Pc,
+    ...(top < 5 && { r: top }),
+    ...(one ? { p1: a.effect1Pc } : { p2: a.effect2Pc, p4: a.effect4Pc }),
     dom: d && d.name.replace(/\s+[IVX]+$/, "").replace(/^[^:]+:\s*/, ""),
     place: d && d.entranceName + ", " + d.regionName,
   });

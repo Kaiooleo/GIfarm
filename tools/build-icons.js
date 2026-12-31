@@ -128,7 +128,7 @@ async function sheet(files, cols, size, out) {
   }
   const sets = await sheet(
     DB.sets.flatMap((s) =>
-      [4, 2, 5, 1, 3].map((n) => [
+      (s.p1 ? [3] : [4, 2, 5, 1, 3]).map((n) => [
         `${s.id}${n}`,
         s.en + n,
         pieces[`${s.id}${n}`],

@@ -46,13 +46,18 @@ const PROP = {
   23: "enerRech_",
   28: "eleMas",
 };
-// rolls de 5 estrelas: [atributo, valor, qualidade de 0,7 a 1]
+// rolls de 4 e 5 estrelas: [atributo, valor, qualidade]. A qualidade é a fração
+// de um roll máximo de 5 estrelas; o máximo de 4 vale 80% dele.
 const rolls = {};
 const affixes = read("affixes.json");
 for (const id in affixes)
-  if (/^501/.test(id) && PROP[affixes[id].PropType]) {
+  if (/^[45]01/.test(id) && PROP[affixes[id].PropType]) {
     const a = affixes[id];
-    rolls[id] = [PROP[a.PropType], a.Value, Math.round(a.Efficiency * 10) / 10];
+    rolls[id] = [
+      PROP[a.PropType],
+      a.Value,
+      Math.round(a.Efficiency * 10 * (id[0] === "4" ? 0.8 : 1) * 10) / 100,
+    ];
   }
 fs.writeFileSync(
   path.join(__dirname, "../enka.js"),
