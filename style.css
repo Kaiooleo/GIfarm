@@ -683,6 +683,20 @@ button.char {
 .hero .place option {
   color: var(--ink);
 }
+/* o número diz se falta (vermelho) ou se já dá (verde); o ícone apaga quando dá */
+.tally .ic b {
+  color: #ff6b6b;
+}
+.tally.full .ic b {
+  color: var(--ok);
+}
+.tally.full .ic::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 20px;
+  background: #1a1d26;
+  opacity: 0.55;
+}
 .tally.long .ic b {
   font-size: 11px;
   letter-spacing: -0.02em;
@@ -904,9 +918,6 @@ button:disabled {
 .tally .ic b {
   font-size: 12px;
   white-space: nowrap;
-}
-.tally.full {
-  opacity: 0.5;
 }
 .menu {
   gap: 10px;
