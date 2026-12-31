@@ -829,12 +829,22 @@
         chars.push(x);
       }
     }
-    return { stock, chars, ignored, count: Object.keys(stock).length };
+    // o GI Helper não lê talentos: manda 1/1/1 para todos
+    const talents = chars.some((c) => c.tal.some((t) => t > 1));
+    if (!talents) chars.forEach((c) => delete c.tal);
+    return {
+      stock,
+      chars,
+      talents,
+      ignored,
+      count: Object.keys(stock).length,
+    };
   }
 
   return {
     MORA,
     CROWN,
+    SOLVENT_ID,
     CEXP,
     WEXP,
     CAPS,

@@ -549,6 +549,60 @@ button.char {
   margin-top: 10px;
 }
 
+.weapon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 12px;
+}
+.chosen {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  border: 0;
+  border-radius: 14px;
+  background: var(--soft);
+  padding: 12px 14px;
+}
+.chosen .ic {
+  width: 72px;
+}
+.chosen strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.2;
+}
+.chosen small {
+  color: var(--dim);
+  font-size: 14px;
+}
+.weapons {
+  display: grid;
+  gap: 14px;
+  max-height: 58dvh;
+  overflow: auto;
+}
+.weapons .pick {
+  max-height: none;
+  margin-top: 8px;
+}
+.pick .ic {
+  width: 60px;
+}
+.pick [aria-current] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+textarea {
+  width: 100%;
+  font: 14px/1.4 monospace;
+  color: inherit;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+}
+
 /* inventário */
 .fams {
   display: grid;
@@ -925,6 +979,9 @@ fieldset .full {
   }
   .seg.tabs button {
     flex: none;
+  }
+  .weapon {
+    grid-template-columns: minmax(0, 1fr);
   }
   .src {
     grid-template-columns: minmax(0, 1fr) auto;

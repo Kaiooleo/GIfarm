@@ -462,6 +462,21 @@
     a === b && !!up === !!bup
       ? `${a}${up ? "✦" : ""}`
       : `${a}${up ? "✦" : ""} → ${b}${bup ? "✦" : ""}`;
+  const weaponPic = (w) =>
+    `<div class="ic r${w.r}">${sprite("weapons", w.id, w.n)}</div>`;
+  /** A arma do personagem: qual é, nível atual e meta. */
+  function weaponBox(p, w) {
+    if (!w)
+      return `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`;
+    const field = (k, label) =>
+      `<label>${label}<input id="w${k}" data-wp="${k}" data-id="${p.id}" type="number" min="1" max="90" inputmode="numeric" value="${p.wp[k]}" /></label>`;
+    const check = (k, label, at) =>
+      L.CAPS.includes(p.wp[at])
+        ? `<label class="chk"><input id="w${k}" data-wp="${k}" data-id="${p.id}" type="checkbox" ${p.wp[k] ? "checked" : ""} /> ${label}</label>`
+        : "<span></span>";
+    return `<div class="weapon"><button type="button" class="chosen" data-do="weapons" data-v="${p.id}">${w.id ? weaponPic(w) : ""}<span><strong>${esc(w.n || "Arma a definir")}</strong><small>${w.r} estrelas · Trocar</small></span></button>
+      <fieldset>${field("from", "Nível atual")}${field("to", "Meta")}${check("up", "Já elevei neste nível", "from")}${check("toUp", "Elevar ao chegar", "to")}</fieldset></div>`;
+  }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
     const i = idx(id);
@@ -482,11 +497,6 @@
     (p.tal || []).forEach(
       (t, k) => t && goals.push([TAL[k], step(t[0], 0, t[1], 0)]),
     );
-    if (w)
-      goals.push([
-        w.n || "Arma a definir",
-        step(p.wp.from, p.wp.up, p.wp.to, p.wp.toUp),
-      ]);
     const f = a.focus.indexOf(id);
     const art = p.art || { s: "no" };
     const free = r
@@ -519,6 +529,7 @@
           ? `<div class="goals">${goals.map(([n, v]) => `<div><span>${esc(n)}</span><b>${v}</b></div>`).join("")}</div>`
           : '<p class="dim">Sem meta</p>',
       ) +
+      section("Arma", weaponBox(p, w)) +
       section(
         "Artefatos",
         `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div><select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
@@ -792,12 +803,33 @@
       ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}
       ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
   }
+  /** Escolha da arma: só as do tipo que o personagem usa. */
+  function openWeapons(id) {
+    const c = CH[id];
+    const p = acc().plans[idx(id)];
+    const now = p.wp && p.wp.id;
+    const list = [5, 4, 3]
+      .map((r) => {
+        const html = DB.weapons
+          .filter((w) => w.w === c.w && w.r === r)
+          .map(
+            (w) =>
+              `<button type="button" data-do="setweapon" data-v="${id}:${w.id}" data-n="${esc(plain(w.n) + " " + w.k)}" ${w.id === now ? 'aria-current="true"' : ""}>${weaponPic(w)}${esc(w.n)}</button>`,
+          )
+          .join("");
+        return `<div class="group"><h3>${r} estrelas</h3><div class="pick">${html}</div></div>`;
+      })
+      .join("");
+    open(`<div class="stack"><div class="row"><h2>${WEAPON[c.w]} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <input id="findw" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar arma" />
+      <div class="weapons">${list}</div>
+      ${p.wp ? `<div class="row"><button type="button" class="btn" data-do="setweapon" data-v="${id}:0">Tirar a arma</button></div>` : ""}</div>`);
+  }
   let editing = null; // { i, p } — i = -1 para um novo
   function openEdit(i, p) {
     editing = { i, p };
     const c = CH[p.id];
     const lv = p.lv || {};
-    const wp = p.wp || {};
     const opts = (from, to, v) =>
       `<option value="">–</option>` +
       Array.from({ length: to - from + 1 }, (_, k) => from + k)
@@ -829,20 +861,6 @@
         const t = (p.tal && p.tal[k]) || [];
         return `<fieldset><legend>${n}</legend><label>Atual<select name="t${k}a">${opts(1, 10, t[0])}</select></label><label>Meta<select name="t${k}b">${opts(1, 10, t[1])}</select></label></fieldset>`;
       }).join("")}
-      <fieldset><legend>Arma</legend><label class="full">Qual<select name="wid"><option value="">Sem meta de arma</option>${wp.gen ? '<option value="gen" selected>A definir</option>' : ""}${[
-        5, 4, 3,
-      ]
-        .map(
-          (r) =>
-            `<optgroup label="${r} estrelas">${DB.weapons
-              .filter((w) => w.w === c.w && w.r === r)
-              .map(
-                (w) =>
-                  `<option value="${w.id}" ${w.id === wp.id ? "selected" : ""}>${esc(w.n)}</option>`,
-              )
-              .join("")}</optgroup>`,
-        )
-        .join("")}</select></label>${level("w", wp)}</fieldset>
       <p class="hot" id="err" role="alert" hidden></p>
       <div class="row">${i < 0 ? '<button class="btn main">Upar agora</button><button class="btn" value="off">Guardar para algum dia</button>' : '<button class="btn main">Salvar</button>'}<button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
     </form>`);
@@ -866,6 +884,7 @@
     };
     const p = { id: editing.p.id };
     if (editing.p.art) p.art = editing.p.art;
+    if (editing.p.wp) p.wp = editing.p.wp;
     if (f.get("el")) p.el = f.get("el");
     if (editing.p.off) p.off = true;
     const lv = range("l", "Nível");
@@ -879,14 +898,6 @@
       return [a, b];
     });
     if (tal.some(Boolean)) p.tal = tal;
-    const wid = f.get("wid");
-    if (wid) {
-      const w = range("w", "Arma");
-      if (!w) throw "Arma: preencha atual e meta.";
-      if (wid === "gen") w.gen = editing.p.wp.gen;
-      else w.id = +wid;
-      p.wp = w;
-    }
     return p;
   }
   function openConfig() {
@@ -916,17 +927,18 @@
           ],
           o.wl,
         )}</select></label></fieldset>
-      <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div></div>`);
+      <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
+      <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div></div>`);
   }
 
   // ---------- Importar e backup ----------
   let incoming = null;
-  async function importFile(file) {
+  function importText(text) {
     let json;
     try {
-      json = JSON.parse(await file.text());
+      json = JSON.parse(text);
     } catch {
-      return toast("Esse arquivo não é um JSON válido.");
+      return toast("Não consegui ler: o conteúdo não é um JSON válido.");
     }
     if (json && json.app === "genshin-farm" && valid(json)) {
       const before = clone(S);
@@ -943,11 +955,11 @@
     const good = L.readGood(DB, json);
     if (!good || (!good.count && !good.chars.length))
       return toast(
-        "Não reconheci esse arquivo. Use o do GI Helper ou um backup daqui.",
+        "Não reconheci esses dados. Use o arquivo do GI Helper ou um backup daqui.",
       );
     incoming = good;
     const chars = good.chars.length
-      ? `<p>${plural(good.chars.length, "personagem lido", "personagens lidos")}, com nível e talentos.</p>`
+      ? `<p>${plural(good.chars.length, "personagem lido", "personagens lidos")}, ${good.talents ? "com nível e talentos." : "com nível. Os talentos não vieram no arquivo e ficam como estão."}</p>`
       : "";
     const mats = good.count
       ? `<p>${plural(good.count, "material lido", "materiais lidos")}${good.ignored ? `, ${num(good.ignored)} sem uso no site` : ""}.${good.stock[L.MORA] === undefined ? " A Mora não veio no arquivo e fica como está." : ""}</p>`
@@ -965,12 +977,21 @@
     change(
       (a) => {
         if (g.count) {
-          const mora = a.stock[L.MORA];
-          a.stock = Object.assign(all ? {} : a.stock, g.stock);
-          if (g.stock[L.MORA] === undefined && mora) a.stock[L.MORA] = mora;
+          // o que o arquivo não traz fica como está
+          const keep = [L.MORA, L.SOLVENT_ID].filter(
+            (id) => g.stock[id] === undefined && a.stock[id],
+          );
+          const old = a.stock;
+          a.stock = Object.assign(all ? {} : clone(old), g.stock);
+          keep.forEach((id) => (a.stock[id] = old[id]));
         }
         for (const c of g.chars) {
-          a.have[c.id] = { lv: c.lv, up: c.up, tal: c.tal };
+          const h = (a.have[c.id] = a.have[c.id] || {});
+          // sem talentos lidos, a elevação também é só um palpite do leitor
+          const up = !c.tal && h.lv === c.lv ? !!h.up : c.up;
+          h.lv = c.lv;
+          h.up = up;
+          if (c.tal) h.tal = c.tal;
           if (c.el) a.have[c.id].el = c.el;
           const p = a.plans.find((x) => x.id === c.id);
           if (!p || (c.el && c.el !== p.el)) continue;
@@ -978,21 +999,41 @@
             p.lv.from = c.lv;
             p.lv.to = Math.max(p.lv.to, c.lv);
             delete p.lv.up;
-            if (c.up && L.CAPS.includes(c.lv)) p.lv.up = true;
+            if (up && L.CAPS.includes(c.lv)) p.lv.up = true;
           }
           (p.tal || []).forEach((t, k) => {
-            if (t) p.tal[k] = [c.tal[k], Math.max(t[1], c.tal[k])];
+            if (t && c.tal) p.tal[k] = [c.tal[k], Math.max(t[1], c.tal[k])];
           });
         }
       },
-      g.count ? "Estoque atualizado." : "Personagens atualizados.",
+      [g.count && "Estoque", g.chars.length && "personagens"]
+        .filter(Boolean)
+        .join(" e ")
+        .replace(/^p/, "P") + " em dia.",
     );
   }
+  const dump = () => JSON.stringify(Object.assign({ app: "genshin-farm" }, S));
+  function copyData() {
+    const fail = () => {
+      // sem permissão para copiar: mostra o texto já selecionado
+      open(
+        `<div class="stack"><div class="row"><h2>Copiar dados</h2><button type="button" class="btn push" data-do="close">Fechar</button></div><textarea id="dump" readonly rows="8" aria-label="Seus dados">${esc(dump())}</textarea></div>`,
+      );
+      $("dump").select();
+    };
+    if (!navigator.clipboard) return fail();
+    navigator.clipboard.writeText(dump()).then(() => {
+      dlg.close();
+      toast("Dados copiados.");
+    }, fail);
+  }
+  function openPaste() {
+    open(`<div class="stack"><h2>Colar dados</h2><textarea id="paste" rows="8" aria-label="Cole seus dados aqui"></textarea>
+      <div class="row"><button type="button" class="btn main" data-do="load">Carregar</button><button type="button" class="btn" data-do="close">Cancelar</button></div></div>`);
+    $("paste").focus();
+  }
   function backup() {
-    const blob = new Blob(
-      [JSON.stringify(Object.assign({ app: "genshin-farm" }, S))],
-      { type: "application/json" },
-    );
+    const blob = new Blob([dump()], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     const d = new Date();
@@ -1064,6 +1105,16 @@
     },
     edit: (v) => openEdit(+v, clone(acc().plans[+v])),
     pick: (v) => openPick(+v),
+    weapons: (v) => openWeapons(+v),
+    setweapon: (v) => {
+      const [id, wid] = v.split(":").map(Number);
+      dlg.close();
+      change((a) => {
+        const p = a.plans[idx(id)];
+        if (!wid) delete p.wp;
+        else if (!p.wp || p.wp.id !== wid) p.wp = { id: wid, from: 1, to: 90 };
+      });
+    },
     setfocus: (v) => {
       const [slot, id] = v.split(":").map(Number);
       dlg.close();
@@ -1163,6 +1214,9 @@
     replace: () => applyImport(true),
     mergein: () => applyImport(false),
     backup,
+    copy: copyData,
+    paste: openPaste,
+    load: () => importText($("paste").value),
     undo: () => {
       $("toast").hidden = true;
       if (undo) undo();
@@ -1202,6 +1256,18 @@
         .forEach((b) =>
           b.setAttribute("aria-pressed", b.dataset.v === tab && !find.trim()),
         );
+    } else if (t.id === "findw") {
+      const q = plain(t.value.trim());
+      const k = q.replace(/[^a-z0-9]/g, "");
+      dlg.querySelectorAll(".group").forEach((g) => {
+        let any = false;
+        g.querySelectorAll("button").forEach((b) => {
+          const n = b.dataset.n;
+          b.hidden = !(n.includes(q) || (k && n.includes(k)));
+          any = any || !b.hidden;
+        });
+        g.hidden = !any;
+      });
     } else if (t.id === "seek") {
       seek = t.value;
       $("roster").innerHTML = roster();
@@ -1228,6 +1294,22 @@
         else delete acc().week.done[t.dataset.boss];
       }
       save();
+    } else if (t.dataset.wp) {
+      const key = t.dataset.wp;
+      change((a) => {
+        const w = a.plans[idx(+t.dataset.id)].wp;
+        if (t.type === "checkbox") {
+          if (t.checked) w[key] = true;
+          else delete w[key];
+        } else {
+          w[key] = Math.min(90, Math.max(1, Math.floor(+t.value || 1)));
+          // a meta nunca fica abaixo do nível atual
+          w.to = Math.max(w.to, w.from);
+        }
+        if (!L.CAPS.includes(w.from)) delete w.up;
+        if (!L.CAPS.includes(w.to)) delete w.toUp;
+        if (w.up && w.from === w.to) w.toUp = true;
+      });
     } else if (t.id === "sort") {
       sort = t.value;
       $("roster").innerHTML = roster();
@@ -1250,7 +1332,7 @@
       showAll = t.checked;
       draw();
     } else if (t.id === "file") {
-      if (t.files[0]) importFile(t.files[0]);
+      if (t.files[0]) t.files[0].text().then(importText);
       t.value = "";
     } else if (t.id === "cname")
       change((a) => (a.name = t.value.trim() || "Minha conta"));
@@ -1281,6 +1363,9 @@
   addEventListener("scroll", () => scrollMem.set(entry, scrollY), {
     passive: true,
   });
+  // app instalável; dentro de outra página (prévia) não registra
+  if ("serviceWorker" in navigator && self === top)
+    navigator.serviceWorker.register("sw.js").catch(() => {});
   addEventListener("hashchange", () => {
     if (dlg.open) dlg.close();
     const known = !!(history.state && history.state.i);

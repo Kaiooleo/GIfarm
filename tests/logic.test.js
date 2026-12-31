@@ -414,3 +414,30 @@ test("Nível de Mundo 9: chefe normal e Lobo do Norte rendem mais", () => {
   assert.ok(b.week.runs < a.week.runs);
   assert.equal(a.book.runs, b.book.runs);
 });
+
+test("GOOD sem talentos (todos 1/1/1) não traz talentos", () => {
+  const talent = { auto: 1, skill: 1, burst: 1 };
+  const c = (key, level) => ({ key, level, ascension: 6, talent });
+  const r = L.readGood(DB, {
+    format: "GOOD",
+    characters: [c("Skirk", 90), c("Jean", 90)],
+  });
+  assert.equal(r.talents, false);
+  assert.ok(
+    r.chars.length === 2 && r.chars.every((x) => !x.tal && x.lv === 90),
+  );
+});
+
+test("a arma soma seus materiais só quando falta nível", () => {
+  const w = DB.weapons.find((x) => x.k === "mistsplitterreforged");
+  const need = (from) =>
+    L.planCost(
+      DB,
+      plan("keqing", { wp: { id: w.id, from, up: from > 1, to: 90 } }),
+    );
+  const all = need(1);
+  assert.equal(all.wexp, 9064450);
+  assert.equal(all.need[DB.fams[w.wmat].ids[3]], 6);
+  assert.equal(all.need[DB.fams[w.elite].ids[2]], 41);
+  assert.deepEqual(need(90), { need: {}, cexp: 0, wexp: 0 });
+});

@@ -4,19 +4,22 @@ Planejador de farm de Genshin Impact: metas de personagens, talentos e armas, es
 
 Cada pessoa salva os dados **no próprio navegador**. Em **Ajustes** dá para baixar um backup e carregar em outro aparelho.
 
-O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper](https://gi-helper.vercel.app/).
+Também dá para **copiar e colar** os dados por ali.
+
+O estoque e os personagens podem ser importados de um arquivo GOOD (`.json`), como o do [GI Helper](https://gi-helper.vercel.app/). Ele não lê talentos (manda 1/1/1 para todos); nesse caso, os do site ficam como estão.
 
 ## Arquivos
 
-| Arquivo                   | O que tem                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------ |
-| `index.html`, `style.css` | Página e visual                                                                |
-| `app.js`                  | Telas e interação                                                              |
-| `logic.js`                | Cálculos: custos, conversão 3 para 1, resina, dia do servidor, leitura do GOOD |
-| `data.js`                 | Personagens, armas, materiais, domínios e chefes (gerado)                      |
-| `icons.js`, `img/`        | Ícones dos materiais, retratos e cartões de visita (gerado)                    |
-| `tools/`                  | Geradores de `data.js` e dos ícones                                            |
-| `tests/`                  | Testes dos cálculos                                                            |
+| Arquivo                                   | O que tem                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------ |
+| `index.html`, `style.css`                 | Página e visual                                                                |
+| `app.js`                                  | Telas e interação                                                              |
+| `logic.js`                                | Cálculos: custos, conversão 3 para 1, resina, dia do servidor, leitura do GOOD |
+| `data.js`                                 | Personagens, armas, materiais, domínios e chefes (gerado)                      |
+| `icons.js`, `img/`                        | Ícones dos materiais e armas, retratos e cartões de visita (gerado)            |
+| `icons/`, `manifest.webmanifest`, `sw.js` | App instalável, uso sem internet e prévia do link                              |
+| `tools/`                                  | Geradores de `data.js` e dos ícones                                            |
+| `tests/`                                  | Testes dos cálculos                                                            |
 
 ## Como resina e tempo são estimados
 

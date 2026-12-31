@@ -1,8 +1,10 @@
 /*
  * Prepara as imagens do site e grava as posições em icons.js:
  *   img/mats.webp   ícones dos materiais (paimon.moe)
+ *   img/weapons.webp  armas (paimon.moe)
  *   img/chars.webp  retratos dos personagens (Genshin Optimizer)
  *   img/card/ID.webp  cartão de visita, usado de fundo
+ *   tools/icones/  imagens avulsas dos materiais que o paimon.moe não tem
  *
  *   git clone --depth 1 https://github.com/MadeBaruna/paimon-moe ../paimon-moe
  *   git clone --depth 1 https://github.com/frzyc/genshin-optimizer ../genshin-optimizer
@@ -70,6 +72,13 @@ async function sheet(files, cols, size, out) {
   const itemFiles = {};
   for (const f of fs.readdirSync(items))
     itemFiles[norm(f.replace(/\.png$/, ""))] = path.join(items, f);
+  const extra = path.join(__dirname, "icones");
+  for (const f of fs.readdirSync(extra))
+    itemFiles[f.replace(/\.png$/, "")] = path.join(extra, f);
+  const wdir = path.join(items, "../weapons");
+  const weaponFiles = {};
+  for (const f of fs.readdirSync(wdir))
+    weaponFiles[norm(f.replace(/\.png$/, ""))] = path.join(wdir, f);
   const dirs = {};
   for (const d of fs.readdirSync(chars)) dirs[norm(d)] = path.join(chars, d);
   const find = (k, re) => {
@@ -95,6 +104,12 @@ async function sheet(files, cols, size, out) {
     192,
     "chars.webp",
   );
+  const weapons = await sheet(
+    DB.weapons.map((w) => [w.id, w.k, weaponFiles[w.k]]),
+    20,
+    96,
+    "weapons.webp",
+  );
   const card = [];
   for (const c of DB.chars) {
     const f = find(c.k, /^UI_NameCardPic_.*_P\.png$/);
@@ -109,7 +124,7 @@ async function sheet(files, cols, size, out) {
   fs.writeFileSync(
     path.join(__dirname, "../icons.js"),
     "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
-      JSON.stringify({ mats, chars: faces, card }) +
+      JSON.stringify({ mats, weapons, chars: faces, card }) +
       ";\n",
   );
 })();
