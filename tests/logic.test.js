@@ -512,3 +512,82 @@ test("nível anterior passa pelos limites e para no 1", () => {
   assert.deepEqual(o(20, false), { n: 1, up: false });
   assert.equal(o(1, false), null);
 });
+
+const ST = require("../stats.js");
+const set = (en) => DB.sets.find((s) => s.en === en).id;
+test("a ficha da Navia dá os mesmos números do jogo", () => {
+  const n = set("Nighttime Whispers in the Echoing Woods");
+  const piece = (main, subs) => ({ set: n, lv: 20, main, subs });
+  const { total: t } = L.sheet(ST, {
+    id: char("navia").id,
+    lv: 90,
+    wp: { id: DB.weapons.find((w) => w.k === "verdict").id, from: 90 },
+    pieces: {
+      flower: piece("hp", [
+        ["critRate_", 11.3],
+        ["critDMG_", 21],
+        ["eleMas", 19],
+        ["def", 19],
+      ]),
+      plume: piece("atk", [
+        ["hp_", 4.7],
+        ["enerRech_", 10.4],
+        ["critRate_", 8.9],
+        ["critDMG_", 13.2],
+      ]),
+      sands: piece("atk_", [
+        ["critRate_", 10.5],
+        ["critDMG_", 28],
+        ["def", 16],
+        ["hp_", 4.7],
+      ]),
+      goblet: piece("geo_dmg_", [
+        ["def", 44],
+        ["critDMG_", 19.4],
+        ["enerRech_", 6.5],
+        ["critRate_", 8.9],
+      ]),
+      circlet: piece("critRate_", [
+        ["def_", 7.3],
+        ["enerRech_", 18.1],
+        ["eleMas", 42],
+        ["critDMG_", 21],
+      ]),
+    },
+  });
+  const near = (k, v, d) =>
+    assert.ok(Math.abs(t[k] - v) <= d, `${k}: ${t[k]} em vez de ${v}`);
+  near("hp", 18609, 1);
+  near("atk", 2205, 1);
+  near("def", 930, 1);
+  near("eleMas", 61, 1);
+  near("critRate_", 0.978, 0.0011);
+  near("critDMG_", 1.91, 0.0011);
+  near("enerRech_", 1.35, 0.0011);
+  near("geo_dmg_", 0.466, 0.0001);
+});
+
+test("valor de subatributo: real quando existe, null quando não", () => {
+  assert.ok(Math.abs(L.realSub(ST, "hp_", 4.7) - 0.0466) < 1e-4);
+  assert.equal(L.realSub(ST, "critRate_", 1.2), null);
+});
+
+test("2 + 2 peças soma os dois efeitos; 1 peça não conta", () => {
+  const p = (s) => ({ set: s, lv: 20, main: "hp", subs: [] });
+  const [a, b, c] = [
+    "Golden Troupe",
+    "Gladiator's Finale",
+    "Archaic Petra",
+  ].map(set);
+  const on = L.setsOn({
+    flower: p(a),
+    plume: p(a),
+    sands: p(b),
+    goblet: p(b),
+    circlet: p(c),
+  });
+  assert.deepEqual(on, [
+    [a, 2],
+    [b, 2],
+  ]);
+});

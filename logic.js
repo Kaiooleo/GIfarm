@@ -720,6 +720,123 @@
   const isReady = (r) =>
     !!r && !r.cexp && !r.wexp && !Object.keys(r.miss).length;
 
+  // ---------- Status ----------
+  // "ST" é o conteúdo de stats.js. Porcentagens vão de 0 a 1; nos subatributos
+  // guardados no plano, são como aparecem no jogo (11.3 = 11,3%).
+  const SLOTS = {
+    flower: ["hp"],
+    plume: ["atk"],
+    sands: ["atk_", "hp_", "def_", "eleMas", "enerRech_"],
+    goblet: [
+      "pyro_dmg_",
+      "hydro_dmg_",
+      "anemo_dmg_",
+      "electro_dmg_",
+      "dendro_dmg_",
+      "cryo_dmg_",
+      "geo_dmg_",
+      "physical_dmg_",
+      "atk_",
+      "hp_",
+      "def_",
+      "eleMas",
+    ],
+    circlet: [
+      "critRate_",
+      "critDMG_",
+      "atk_",
+      "hp_",
+      "def_",
+      "eleMas",
+      "heal_",
+    ],
+  };
+  const SUBS = [
+    "critRate_",
+    "critDMG_",
+    "atk_",
+    "enerRech_",
+    "eleMas",
+    "hp_",
+    "def_",
+    "atk",
+    "hp",
+    "def",
+  ];
+  const isPct = (k) => k.endsWith("_");
+  /**
+   * O jogo arredonda o que mostra. Devolve o valor real de um subatributo de 5
+   * estrelas: a média das somas de 1 a 6 aumentos que dão o número mostrado, ou
+   * null se nenhuma der.
+   */
+  function realSub(ST, k, shown) {
+    const scale = isPct(k) ? 1000 : 1;
+    const want = Math.round(isPct(k) ? shown * 10 : shown);
+    const [a, b, c, d] = ST.sub[k];
+    let sum = 0;
+    let n = 0;
+    for (let i = 0; i <= 6; i++)
+      for (let j = 0; i + j <= 6; j++)
+        for (let l = 0; i + j + l <= 6; l++)
+          for (let m = 0; i + j + l + m <= 6; m++) {
+            const v = a * i + b * j + c * l + d * m;
+            if (i + j + l + m && Math.round(v * scale + 1e-6) === want) {
+              sum += v;
+              n++;
+            }
+          }
+    return n ? sum / n : null;
+  }
+  const mainValue = (ST, piece) => ST.main[piece.main][piece.lv];
+  function grow(ST, x, lv, up) {
+    const o = {};
+    for (const [k, base, curve] of x.l)
+      o[k] = (o[k] || 0) + base * ST.curves[curve][lv];
+    const n = ascensions(lv, up);
+    for (const k in x.a) o[k] = (o[k] || 0) + (x.a[k][n] || 0);
+    return o;
+  }
+  const weaponAt = (ST, wp) => grow(ST, ST.weapons[wp.id], wp.from, wp.up);
+  /** Quantas peças de cada set estão equipadas: [[id, peças], ...] */
+  function setsOn(pieces) {
+    const n = new Map();
+    for (const s in SLOTS)
+      if (pieces && pieces[s])
+        n.set(pieces[s].set, (n.get(pieces[s].set) || 0) + 1);
+    return [...n].filter((x) => x[1] > 1).sort((x, y) => y[1] - x[1]);
+  }
+  /**
+   * A tela de atributos do jogo: personagem, arma (com o bônus fixo dela),
+   * artefatos e efeitos de 2 peças. Efeitos com condição ficam de fora.
+   */
+  function sheet(ST, { id, lv, up, wp, pieces }) {
+    const c = ST.chars[id];
+    const me = grow(ST, c, lv, up);
+    const base = { hp: me.hp, atk: me.atk, def: me.def };
+    const t = { critRate_: 0.05, critDMG_: 0.5, enerRech_: 1, eleMas: 0 };
+    const plus = (k, v) => (t[k] = (t[k] || 0) + v);
+    for (const k in me) if (!(k in base)) plus(k, me[k]);
+    for (const k in c.b) plus(k, c.b[k]);
+    if (wp && ST.weapons[wp.id]) {
+      const w = weaponAt(ST, wp);
+      base.atk += w.atk;
+      for (const k in w) if (k !== "atk") plus(k, w[k]);
+      const r = ST.weapons[wp.id].r;
+      for (const k in r) plus(k, r[k][wp.ref || 1]);
+    }
+    for (const s in SLOTS) {
+      const x = pieces && pieces[s];
+      if (!x) continue;
+      plus(x.main, mainValue(ST, x));
+      for (const [k, v] of x.subs)
+        plus(k, realSub(ST, k, v) ?? (isPct(k) ? v / 100 : v));
+    }
+    for (const [set] of setsOn(pieces)) if (ST.sets[set]) plus(...ST.sets[set]);
+    for (const k in base)
+      t[k] = base[k] * (1 + (t[k + "_"] || 0)) + (t[k] || 0);
+    return { total: t, base };
+  }
+
   // ---------- Plano do dia ----------
   const RANK = { week: 0, book: 1, wmat: 2, boss: 3, gem: 4, cexp: 5, mora: 6 };
   const opensOn = (DB, j, weekday) => {
@@ -963,6 +1080,14 @@
   }
 
   return {
+    SLOTS,
+    SUBS,
+    isPct,
+    realSub,
+    mainValue,
+    weaponAt,
+    setsOn,
+    sheet,
     nextLevel,
     prevLevel,
     moveGoal,

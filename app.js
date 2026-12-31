@@ -3,6 +3,7 @@
   const DB = window.GENSHIN;
   const IC = window.ICONS;
   const L = window.Farm;
+  const ST = window.STATS;
   const KEY = "genshin-farm:data";
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -557,11 +558,12 @@
     return same[same.indexOf(i) + d] ?? -1;
   }
   const PARTS = [
+    ["sum", "Resumo"],
     ["farm", "Farm"],
     ["build", "Build"],
     ["art", "Artefatos"],
   ];
-  let part = "farm";
+  let part = "sum";
   const goalName = (k) =>
     k === "lv" ? "Nível" : k === "wp" ? "Arma" : TAL[+k[1]];
   /**
@@ -671,6 +673,7 @@
     const now = p.art ? p.art.s : "no";
     const set = setOf(p);
     return (
+      section("Peças", pieceCards(p)) +
       section(
         "Como estão",
         `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${p.id}:${k}" aria-pressed="${k === now}">${n}</button>`).join("")}</div>`,
@@ -711,11 +714,13 @@
         true,
       ) +
       `<div class="parts">${PARTS.map(([k, n]) => `<button type="button" data-do="part" data-v="${k}" aria-pressed="${k === part}">${n}</button>`).join("")}</div>` +
-      (part === "build"
-        ? partBuild(p)
-        : part === "art"
-          ? partArt(p)
-          : partFarm(p, each[i], i)) +
+      (part === "sum"
+        ? partSum(p)
+        : part === "build"
+          ? partBuild(p)
+          : part === "art"
+            ? partArt(p)
+            : partFarm(p, each[i], i)) +
       "</div>"
     );
   }
@@ -978,21 +983,197 @@
       ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}
       ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
   }
+  // ---------- Status ----------
+  const STAT = {
+    hp: "Vida",
+    atk: "ATQ",
+    def: "DEF",
+    hp_: "Vida",
+    atk_: "ATQ",
+    def_: "DEF",
+    eleMas: "Proficiência Elemental",
+    critRate_: "Taxa Crítica",
+    critDMG_: "Dano Crítico",
+    enerRech_: "Recarga de Energia",
+    heal_: "Bônus de Cura",
+    physical_dmg_: "Bônus de Dano Físico",
+  };
+  for (const e in EL)
+    STAT[e.toLowerCase() + "_dmg_"] = "Bônus de Dano " + EL[e];
+  const SLOT = {
+    flower: ["Flor da Vida", 4],
+    plume: ["Pluma da Morte", 2],
+    sands: ["Areia do Tempo", 5],
+    goblet: ["Cálice de Eonothem", 1],
+    circlet: ["Tiara de Logos", 3],
+  };
+  const pct = (v) => (v * 100).toFixed(1).replace(".", ",") + "%";
+  const statText = (k, v) => (L.isPct(k) ? pct(v) : num(v));
+  /** Subatributo como foi digitado (11.3 → "11,3%"). */
+  const subText = (k, v) =>
+    L.isPct(k) ? v.toFixed(1).replace(".", ",") + "%" : num(v);
+  const setById = (id) => DB.sets.find((s) => s.id === id);
+  const piecesOf = (p) => (p.art && p.art.p) || {};
+  /** Nível para os status: o do plano, o último conhecido ou, sem saber, 90. */
+  function levelOf(p) {
+    if (p.lv) return { n: p.lv.from, up: p.lv.up, ask: p.lv.ask };
+    const h = acc().have[p.id] || {};
+    return h.lv ? { n: h.lv, up: h.up, ask: h.ask } : { n: 90 };
+  }
+  function partSum(p) {
+    const lv = levelOf(p);
+    const pieces = piecesOf(p);
+    const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
+    const { total: t, base } = L.sheet(ST, {
+      id: p.id,
+      lv: lv.n,
+      up: lv.up,
+      wp: w && p.wp,
+      pieces,
+    });
+    const mine = elOf(p.id).toLowerCase() + "_dmg_";
+    const keys = [
+      "hp",
+      "atk",
+      "def",
+      "eleMas",
+      "critRate_",
+      "critDMG_",
+      "enerRech_",
+      mine,
+    ];
+    for (const k in STAT)
+      if (!keys.includes(k) && /_dmg_$|^heal_$/.test(k) && t[k]) keys.push(k);
+    const rows = keys
+      .map((k) => {
+        const v = t[k] || 0;
+        const split =
+          k in base
+            ? `<small>${num(base[k])} + ${num(v - base[k])}</small>`
+            : "";
+        return `<div><span>${STAT[k]}</span>${split}<b>${statText(k, v)}</b></div>`;
+      })
+      .join("");
+    const n = Object.keys(pieces).length;
+    const at = w && L.weaponAt(ST, p.wp);
+    const sub = at && Object.keys(at).find((k) => k !== "atk");
+    const tal = TAL.map((name, k) => {
+      const h = acc().have[p.id] || {};
+      const v = (p.tal && p.tal[k] && p.tal[k][0]) || (h.tal && h.tal[k]);
+      return `<div${v === 10 ? ' class="top10"' : ""}><b>${v || "–"}</b><span>${name}</span></div>`;
+    }).join("");
+    const on = L.setsOn(pieces)
+      .map(([id, c]) => {
+        const s = setById(id);
+        return `<div class="on">${setPic(s)}<div><h3>${esc(s.n)}</h3><p class="dim">${c >= 4 ? "4 peças" : "2 peças"}</p></div></div>`;
+      })
+      .join("");
+    return `<div class="sum"><div class="side">
+      <article class="gear">${
+        w
+          ? `<div class="top">${weaponPic(w)}<div><h3>${esc(w.n)}</h3>${stars(w.r)}<p class="dim">R${p.wp.ref || 1} · ${lvText(p.wp.from, p.wp.up)}</p></div></div>
+        <div class="attrs"><div><span>ATQ</span><b>${num(at.atk)}</b></div>${sub ? `<div><span>${STAT[sub]}</span><b>${statText(sub, at[sub])}</b></div>` : ""}</div>`
+          : `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
+      }</article>
+      <div class="tals3">${tal}</div>
+      ${on ? `<article class="gear">${on}</article>` : ""}</div>
+      <article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article></div>`;
+  }
+
+  // ---------- Peças de artefato ----------
+  function pieceCards(p) {
+    const pieces = piecesOf(p);
+    const sum = {};
+    const cards = Object.keys(SLOT)
+      .map((slot) => {
+        const x = pieces[slot];
+        const v = `${p.id}:${slot}`;
+        const [name, n] = SLOT[slot];
+        if (!x)
+          return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${setOf(p) ? setPic(setOf(p), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
+        for (const [k, q] of x.subs) sum[k] = (sum[k] || 0) + q;
+        const s = setById(x.set);
+        return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main]}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
+          <span class="subs">${x.subs.map(([k, q]) => `<span><small>${STAT[k]}</small><b>${subText(k, q)}</b></span>`).join("")}</span><small class="of">${esc(s.n)}</small></button>`;
+      })
+      .join("");
+    const total = L.SUBS.filter((k) => sum[k])
+      .map((k) => `<span>${STAT[k]} <b>${subText(k, sum[k])}</b></span>`)
+      .join("");
+    return `<div class="pieces">${cards}</div>${total ? `<h3 class="sub">Soma dos subatributos</h3><div class="chips">${total}</div>` : ""}`;
+  }
+  let draft = null; // { id, slot, x } — peça em edição
+  function openPiece() {
+    const { id, slot, x } = draft;
+    const p = acc().plans[idx(id)];
+    const [name, n] = SLOT[slot];
+    const s = x.set && setById(x.set);
+    const mains = L.SLOTS[slot];
+    const opt = (k, now, label) =>
+      `<option value="${k}" ${k === now ? "selected" : ""}>${label || STAT[k]}</option>`;
+    const flat = (k) =>
+      STAT[k] + (["hp_", "atk_", "def_"].includes(k) ? " %" : "");
+    open(`<form id="piece" class="${elOf(id)}" novalidate><div class="row"><h2>${name}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <button type="button" class="pickset" data-do="pieceset">${s ? setPic(s, n) : ""}<span>${s ? esc(s.n) : "Escolher set"}</span><small>${s ? "Trocar" : ""}</small></button>
+      <fieldset><label>Atributo principal<select name="main" ${mains.length < 2 ? "disabled" : ""}>${mains.map((k) => opt(k, x.main, flat(k))).join("")}</select></label><label>Nível<select name="lv">${Array.from(
+        { length: 21 },
+        (_, i) => 20 - i,
+      )
+        .map((i) => opt(i, x.lv, "+" + i))
+        .join("")}</select></label></fieldset>
+      <fieldset class="subs4"><legend>Subatributos</legend>${[0, 1, 2, 3]
+        .map((i) => {
+          const [k, q] = x.subs[i] || [];
+          return `<select name="k${i}" aria-label="Subatributo ${i + 1}"><option value="">–</option>${L.SUBS.map((o) => opt(o, k, flat(o))).join("")}</select><input name="v${i}" inputmode="decimal" autocomplete="off" placeholder="Valor" aria-label="Valor do subatributo ${i + 1}" value="${q ? String(q).replace(".", ",") : ""}" />`;
+        })
+        .join("")}</fieldset>
+      <p class="hot" id="err" role="alert" hidden></p>
+      <div class="row"><button class="btn main">Salvar</button>${piecesOf(p)[slot] ? `<button type="button" class="btn push" data-do="droppiece">Tirar a peça</button>` : ""}</div></form>`);
+  }
+  /** Passa o que está na tela para o rascunho; `strict` confere os valores. */
+  function readPiece(strict) {
+    const f = $("piece").elements;
+    const x = draft.x;
+    x.main = f.main.value;
+    x.lv = +f.lv.value;
+    x.subs = [];
+    for (let i = 0; i < 4; i++) {
+      const k = f["k" + i].value;
+      const q = parseFloat(f["v" + i].value.replace("%", "").replace(",", "."));
+      if (!k && !(q > 0)) continue;
+      if (strict) {
+        if (!k) throw `Escolha o atributo do valor ${f["v" + i].value}.`;
+        if (!(q > 0)) throw `${STAT[k]}: falta o valor.`;
+        if (k === x.main) throw `${STAT[k]} já é o atributo principal.`;
+        if (x.subs.some((s) => s[0] === k)) throw `${STAT[k]} está repetido.`;
+        if (L.realSub(ST, k, q) === null)
+          throw `${STAT[k]} ${subText(k, q)}: esse valor não existe em peça de 5 estrelas.`;
+      }
+      if (k) x.subs.push([k, q > 0 ? q : 0]);
+    }
+    if (strict && !x.set) throw "Escolha o set da peça.";
+  }
+
   // ---------- Escolha de arma e set ----------
   // Lista de ícones de um lado e, do outro, os detalhes de quem está marcado.
   let choice = null; // { kind, id, now, at }
   function openChoice(kind, id) {
     const p = acc().plans[idx(id)];
-    const now = kind === "set" ? p.art && p.art.set : p.wp && p.wp.id;
+    const now =
+      kind === "piece"
+        ? draft.x.set
+        : kind === "set"
+          ? p.art && p.art.set
+          : p.wp && p.wp.id;
     choice = { kind, id, now, at: now };
     const c = CH[id];
     const tile = (x, pic, words) =>
-      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind === "set" ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
+      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind !== "weapon" ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
     const group = (name, html) =>
       `<div class="group">${name ? `<h3>${name}</h3>` : ""}<div class="tiles">${html}</div></div>`;
     let list;
     let filter = "";
-    if (kind === "set") {
+    if (kind !== "weapon") {
       const byYear = {};
       for (const s of [...DB.sets].sort(newest)) {
         const y = DB.versions[s.v].slice(0, 4);
@@ -1022,8 +1203,8 @@
       );
       filter = `<select id="fst" aria-label="Atributo secundário"><option value="">Atributo</option>${stats.map((t) => `<option>${esc(t)}</option>`).join("")}</select>`;
     }
-    open(`<div class="choice ${elOf(id)}"><div class="row"><h2>${kind === "set" ? "Set" : WEAPON[c.w]} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <div class="find"><input id="findw" type="search" placeholder="${kind === "set" ? "Buscar por nome ou efeito" : "Buscar em português ou inglês"}" aria-label="Buscar" />${filter}</div>
+    open(`<div class="choice ${elOf(id)}"><div class="row"><h2>${kind === "weapon" ? WEAPON[c.w] : "Set"} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="${kind === "piece" ? "backpiece" : "close"}">${kind === "piece" ? "Voltar" : "Fechar"}</button></div>
+      <div class="find"><input id="findw" type="search" placeholder="${kind === "weapon" ? "Buscar em português ou inglês" : "Buscar por nome ou efeito"}" aria-label="Buscar" />${filter}</div>
       <div class="list">${list}<p class="dim" id="nofind" hidden>Nada com esse filtro.</p></div>
       <div class="look" id="look"></div></div>`);
     dlg.classList.add("wide");
@@ -1037,7 +1218,9 @@
   /** Detalhes do item marcado, com o botão de usar. */
   function look() {
     const { kind, id, now, at } = choice;
-    const x = (kind === "set" ? DB.sets : DB.weapons).find((y) => y.id === at);
+    const x = (kind === "weapon" ? DB.weapons : DB.sets).find(
+      (y) => y.id === at,
+    );
     dlg
       .querySelectorAll(".tiles button")
       .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === at));
@@ -1045,14 +1228,16 @@
     if (!x) return;
     const ref = (at === now && acc().plans[idx(id)].wp?.ref) || 1;
     const body =
-      kind === "set"
+      kind !== "weapon"
         ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${PIECES.map((n) => setPic(x, n)).join("")}</div>${setText(x)}`
         : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
     $("look").innerHTML =
       `<div class="body">${body}</div>` +
-      (at === now
-        ? `<button type="button" class="btn" data-do="use" data-v="0">${kind === "set" ? "Tirar o set" : "Tirar a arma"}</button>`
-        : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "set" ? "Usar este set" : "Usar esta arma"}</button>`);
+      (kind === "piece" && at === now
+        ? `<button type="button" class="btn" data-do="backpiece">Manter este set</button>`
+        : at === now
+          ? `<button type="button" class="btn" data-do="use" data-v="0">${kind === "weapon" ? "Tirar a arma" : "Tirar o set"}</button>`
+          : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "weapon" ? "Usar esta arma" : "Usar este set"}</button>`);
     $("look").firstChild.scrollTop = 0;
   }
   function filterChoice() {
@@ -1450,6 +1635,37 @@
         note(a, p);
       });
     },
+    piece: (v) => {
+      const [id, slot] = v.split(":");
+      const p = acc().plans[idx(+id)];
+      const old = piecesOf(p)[slot];
+      const el = elOf(p.id).toLowerCase() + "_dmg_";
+      draft = {
+        id: +id,
+        slot,
+        x: old
+          ? clone(old)
+          : {
+              set: p.art && p.art.set,
+              lv: 20,
+              main: slot === "goblet" ? el : L.SLOTS[slot][0],
+              subs: [],
+            },
+      };
+      openPiece();
+    },
+    pieceset: () => {
+      readPiece();
+      openChoice("piece", draft.id);
+    },
+    backpiece: () => openPiece(),
+    droppiece: () => {
+      dlg.close();
+      change(
+        (a) => delete a.plans[idx(draft.id)].art.p[draft.slot],
+        `${SLOT[draft.slot][0]} saiu.`,
+      );
+    },
     weapons: (v) => openChoice("weapon", +v),
     sets: (v) => openChoice("set", +v),
     look: (v) => {
@@ -1459,6 +1675,10 @@
     use: (v) => {
       const { kind, id } = choice;
       const x = +v;
+      if (kind === "piece") {
+        if (x) draft.x.set = x;
+        return openPiece();
+      }
       dlg.close();
       change((a) => {
         const p = a.plans[idx(id)];
@@ -1593,6 +1813,22 @@
   });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (e.target.id === "piece") {
+      try {
+        readPiece(true);
+      } catch (msg) {
+        $("err").textContent = msg;
+        $("err").hidden = false;
+        return;
+      }
+      dlg.close();
+      return change((a) => {
+        const p = a.plans[idx(draft.id)];
+        p.art = Object.assign({ s: "farm" }, p.art);
+        if (p.art.s === "no") p.art.s = "farm";
+        p.art.p = Object.assign({}, p.art.p, { [draft.slot]: draft.x });
+      });
+    }
     if (e.target.id !== "edit") return;
     let p;
     try {
@@ -1722,7 +1958,7 @@
     entry = history.state.i;
     prevHash = location.hash;
     const y = known ? scrollMem.get(entry) || 0 : 0;
-    if (!known) part = "farm";
+    if (!known) part = "sum";
     draw();
     scrollTo(0, y);
   });
