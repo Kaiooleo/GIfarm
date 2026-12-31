@@ -42,7 +42,7 @@ Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp
 
 ## Ficha do personagem
 
-Três abas: Resumo (status totais, talentos, constelações, passiva da arma e efeitos do set), Farm (metas, arma com refinamento, materiais e onde farmar) e Artefatos (set de 4 peças ou 2 + 2 e as cinco peças; o set é identificado por elas, a não ser que tenha sido escolhido à mão, `pin`). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
+Três abas: Resumo (status totais, talentos, constelações, passiva da arma e efeitos do set), Farm (metas, arma com refinamento, materiais e onde farmar) e Artefatos (set de 4 peças ou 2 + 2 e as cinco peças; o set é identificado por elas, a não ser que tenha sido escolhido à mão, `pin`). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. O » sobe até a meta, com um recibo por nível, ou leva a meta ao máximo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
 
 ## Fases
 

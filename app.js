@@ -812,7 +812,7 @@
     const pick = (side, label) =>
       `<label><small>${label}</small><select data-set="${v}:${side}" aria-label="${label}: ${name}">${(o ? levelOptions : talentOptions)(o || t, side === "to")}</select></label>`;
     return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${g.k === "wp" ? "Nível da arma" : name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
-      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}${pick("from", "Atual")}${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}${pick("to", "Meta")}${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
+      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}${pick("from", "Atual")}${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}${b("level", "max", "»", "Upei até a meta", !g.step || ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}${pick("to", "Meta")}${b("goal", 1, "+", "Aumentar a meta", top)}${b("goal", "max", "»", "Meta no máximo", top)}</span></div>
       ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
   /** Materiais de uma ou mais metas, somados; primeiro o que falta. */
@@ -925,6 +925,7 @@
     const b = (act, v, name, off) =>
       `<button type="button" class="btn" data-do="${act}" data-v="${v}" ${off ? "disabled" : ""}>${name}</button>`;
     open(`<div class="stack menu"><div class="row"><h2>${esc(CH[id].n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      ${b("allmax", id, "Metas no máximo")}
       ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}${b("drop", id, "Não tenho")}</div>`);
   }
   function viewChar(id) {
@@ -1984,6 +1985,14 @@
         : "",
     );
   }
+  /** Leva uma meta ao máximo: nível 90 ou talento 10. */
+  function toMax(p, k) {
+    if (k[0] === "t") p.tal[+k[1]][1] = 10;
+    else {
+      p[k].to = 90;
+      delete p[k].toUp;
+    }
+  }
   const ACTIONS = {
     day: (v) => ((day = +v), draw()),
     config: openConfig,
@@ -2022,6 +2031,7 @@
       const [id, k, d] = v.split(":");
       change((a) => {
         const p = a.plans[idx(+id)];
+        if (d === "max") return toMax(p, k);
         if (k[0] === "t") {
           const t = p.tal[+k[1]];
           t[1] = Math.min(10, Math.max(t[0], t[1] + +d));
@@ -2032,6 +2042,15 @@
         delete p[k].toUp;
         if (n.up) p[k].toUp = true;
       });
+    },
+    allmax: (v) => {
+      dlg.close();
+      change((a) => {
+        const p = a.plans[idx(+v)];
+        ["lv", "t0", "t1", "t2", p.wp && "wp"]
+          .filter(Boolean)
+          .forEach((k) => toMax(p, k));
+      }, "Metas no máximo.");
     },
     // sobe um nível gastando do estoque, ou volta e devolve o que foi gasto
     level: (v) => {
@@ -2050,18 +2069,21 @@
       // recibos: [nível a que chegou, o que mudou no estoque], do mais antigo ao último
       const paid = ((p.paid = p.paid || {})[k] = p.paid[k] || []);
       let text;
-      if (+d > 0) {
-        const s = L.nextStep(p, k);
-        if (!s) return;
-        L.takePlan(DB, stock, s);
-        const diff = {};
-        for (const m in stock) {
-          const n = (acc().stock[m] || 0) - stock[m];
-          if (n) diff[m] = n;
+      if (d === "max" || +d > 0) {
+        // um recibo por nível, para o − poder voltar um a um
+        for (let s; (s = L.nextStep(p, k)); ) {
+          const before = Object.assign({}, stock);
+          L.takePlan(DB, stock, s);
+          const diff = {};
+          for (const m in stock) {
+            const n = (before[m] || 0) - stock[m];
+            if (n) diff[m] = n;
+          }
+          if (k[0] === "t") set(p, s.tal[+k[1]][1]);
+          else set(p, s[k].to, s[k].toUp);
+          paid.push([read(p), diff]);
+          if (d !== "max") break;
         }
-        if (k[0] === "t") set(p, s.tal[+k[1]][1]);
-        else set(p, s[k].to, s[k].toUp);
-        paid.push([read(p), diff]);
         text = "Materiais descontados do estoque.";
       } else {
         const last = paid.pop();
@@ -2086,7 +2108,7 @@
           a.plans[i] = p;
           note(a, p);
           if (
-            +d > 0 &&
+            (d === "max" || +d > 0) &&
             ["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x))
           )
             toArt(p);
