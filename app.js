@@ -17,6 +17,11 @@
           "'": "&#39;",
         })[c],
     );
+  const plain = (s) =>
+    s
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
   const num = (n) => Math.round(n).toLocaleString("pt-BR");
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const plural = (n, one, many) => num(n) + " " + (n === 1 ? one : many);
@@ -88,6 +93,7 @@
       {
         name: "Minha conta",
         plans: [],
+        have: {},
         stock: {},
         opt: { wl: 8, server: "america" },
       },
@@ -102,6 +108,16 @@
       (a) =>
         a && Array.isArray(a.plans) && a.stock && typeof a.stock === "object",
     );
+  /** Guarda em `have` os níveis atuais que o plano informa. */
+  function note(a, p) {
+    const h = (a.have[p.id] = a.have[p.id] || {});
+    if (p.lv) {
+      h.lv = p.lv.from;
+      h.up = !!p.lv.up;
+    }
+    if (p.tal)
+      h.tal = p.tal.map((t, k) => (t ? t[0] : (h.tal && h.tal[k]) || 0));
+  }
   function tidy(d) {
     for (const a of d.accounts) {
       a.plans = a.plans.filter((p) => CH[p.id]);
@@ -111,12 +127,17 @@
       a.focus = (a.focus || [])
         .filter((id) => a.plans.some((p) => p.id === id))
         .slice(0, 3);
+      // `have`: quem a pessoa tem e os níveis atuais, quando conhecidos
+      a.have = Object.fromEntries(
+        Object.entries(a.have || {}).filter(([id]) => CH[id]),
+      );
+      a.plans.forEach((p) => note(a, p));
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
     return d;
   }
-  let S = blank();
+  let S = tidy(blank());
   try {
     const d = JSON.parse(localStorage.getItem(KEY));
     if (valid(d)) S = tidy(d);
@@ -308,6 +329,63 @@
     return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}</div>`;
   }
   let sort = "ordem";
+  let seek = "";
+  let element = "";
+  const shown = (c) =>
+    (!element || c.el === element) &&
+    (!seek.trim() || plain(c.n + " " + c.en).includes(plain(seek.trim())));
+  const byRarity = (x, y) => y.r - x.r || x.n.localeCompare(y.n, "pt");
+  /** As três listas: quem está upando, quem tem e quem ainda não tem. */
+  function roster() {
+    const a = acc();
+    const list = L.order(a).filter((i) => shown(CH[a.plans[i].id]));
+    const score = (i) =>
+      each[i] ? each[i].progress + (each[i].ready ? 1 : 0) : -1;
+    if (sort === "progresso") list.sort((x, y) => score(y) - score(x));
+    if (sort === "nome")
+      list.sort((x, y) =>
+        CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
+      );
+    const rest = DB.chars
+      .filter((c) => idx(c.id) < 0 && shown(c))
+      .sort(byRarity);
+    const idle = rest.filter((c) => a.have[c.id]);
+    const none = rest.filter((c) => !a.have[c.id]);
+    const grid = (html) => html && `<div class="chars">${html}</div>`;
+    const count = (n) => `<span class="dim">${n}</span>`;
+    return (
+      section(
+        "Upando",
+        grid(list.map((i) => charCard(a.plans[i].id)).join("")),
+        count(list.length),
+      ) +
+        section(
+          "Você tem",
+          grid(
+            idle
+              .map((c) => {
+                const lv = a.have[c.id].lv;
+                return `<button type="button" class="char ${c.el}" data-do="new" data-v="${c.id}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><p>${lv ? "Nível " + lv : "Upar"}</p></button>`;
+              })
+              .join(""),
+          ),
+          count(idle.length),
+        ) +
+        section(
+          "Você não tem",
+          grid(
+            none
+              .map(
+                (c) =>
+                  `<div class="char none ${c.el}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><button type="button" class="btn" data-do="got" data-v="${c.id}" aria-label="Peguei ${esc(c.n)}">Peguei</button></div>`,
+              )
+              .join(""),
+          ),
+          count(none.length),
+        ) ||
+      '<section><p class="dim">Nenhum personagem encontrado.</p></section>'
+    );
+  }
   function viewHome() {
     const a = acc();
     const [main, ...rest] = a.focus;
@@ -316,7 +394,9 @@
           main,
           `<a class="btn aslink" href="#p-${main}">Ver ficha</a><button type="button" class="btn" data-do="pick" data-v="0">Trocar foco</button>`,
         )
-      : `<div class="hero"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>`;
+      : a.plans.length
+        ? `<div class="hero"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>`
+        : `<div class="hero"><h1>Marque quem você tem</h1><div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button></div></div>`;
     const queue = main
       ? `<div class="queue">${[0, 1]
           .map((n) =>
@@ -328,35 +408,25 @@
           )
           .join("")}</div>`
       : "";
-    const list = L.order(a);
-    if (sort === "progresso")
-      list.sort(
-        (x, y) =>
-          (each[y] ? each[y].progress + (each[y].ready ? 1 : 0) : -1) -
-          (each[x] ? each[x].progress + (each[x].ready ? 1 : 0) : -1),
-      );
-    if (sort === "nome")
-      list.sort((x, y) =>
-        CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
-      );
+    const options = (list, v) =>
+      list
+        .map(
+          ([k, n]) =>
+            `<option value="${k}" ${k === v ? "selected" : ""}>${n}</option>`,
+        )
+        .join("");
     return (
       `<div class="home"><div>${top}${queue}</div>${dayBox()}</div>` +
-      section(
-        "Personagens",
-        `<div class="chars">${list.map((i) => charCard(a.plans[i].id)).join("")}</div>`,
-        `<span class="row push pickrow"><select id="sort" aria-label="Ordenar">${[
-          ["ordem", "Por prioridade"],
-          ["progresso", "Mais perto da meta"],
-          ["nome", "Por nome"],
-        ]
-          .map(
-            ([k, n]) =>
-              `<option value="${k}" ${k === sort ? "selected" : ""}>${n}</option>`,
-          )
-          .join(
-            "",
-          )}</select><button type="button" class="btn" data-do="add">Adicionar</button></span>`,
-      )
+      `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
+        <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
+        <select id="sort" aria-label="Ordenar">${options(
+          [
+            ["ordem", "Por prioridade"],
+            ["progresso", "Mais perto da meta"],
+            ["nome", "Por nome"],
+          ],
+          sort,
+        )}</select></section><div id="roster">${roster()}</div>`
     );
   }
 
@@ -420,7 +490,7 @@
       ) +
       section("Com resina", jobs && `<div class="cards">${jobs}</div>`) +
       section("Pelo mundo", world && `<div class="ics">${world}</div>`) +
-      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${i ? "" : "disabled"}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${i < a.plans.length - 1 ? "" : "disabled"}>Descer</button><button type="button" class="btn push" data-do="pause" data-v="${id}">${p.off ? "Retomar" : "Pausar"}</button><button type="button" class="btn" data-do="remove" data-v="${id}">Remover</button></section></div>`
+      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${i ? "" : "disabled"}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${i < a.plans.length - 1 ? "" : "disabled"}>Descer</button><button type="button" class="btn push" data-do="pause" data-v="${id}">${p.off ? "Retomar" : "Pausar"}</button><button type="button" class="btn" data-do="remove" data-v="${id}">Parar de upar</button></section></div>`
     );
   }
 
@@ -519,11 +589,6 @@
   let find = "";
   let tab = "base";
   let onlyFocus = false;
-  const plain = (s) =>
-    s
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
   const matsOf = (t) =>
     Object.keys(DB.mats)
       .filter((id) => tabOf(id) === t)
@@ -620,18 +685,6 @@
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
   };
-  function openAdd() {
-    const used = new Set(acc().plans.map((p) => p.id));
-    open(`<div class="stack"><div class="row"><h2>Adicionar personagem</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <input id="findch" type="search" placeholder="Buscar" aria-label="Buscar personagem" />
-      <div class="pick">${DB.chars
-        .filter((c) => !used.has(c.id))
-        .map(
-          (c) =>
-            `<button type="button" data-do="new" data-v="${c.id}" data-n="${esc(plain(c.n + " " + c.en))}">${face(c.id)}${esc(c.n)}</button>`,
-        )
-        .join("")}</div></div>`);
-  }
   function openPick(slot) {
     const a = acc();
     const list = L.order(a).filter(
@@ -679,7 +732,7 @@
         )
         .join("")}</select></label>${level("w", wp)}</fieldset>
       <p class="hot" id="err" role="alert" hidden></p>
-      <div class="row"><button class="btn main">Salvar</button><button type="button" class="btn" data-do="close">Cancelar</button></div>
+      <div class="row"><button class="btn main">Salvar</button><button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
     </form>`);
   }
   function readEdit(form) {
@@ -780,33 +833,46 @@
         "Não reconheci esse arquivo. Use o do GI Helper ou um backup daqui.",
       );
     incoming = good;
-    open(`<div class="stack"><h2>Importar inventário</h2>
-      <p>${plural(good.count, "material lido", "materiais lidos")}${good.ignored ? `, ${num(good.ignored)} sem uso no site` : ""}.${good.stock[L.MORA] === undefined ? " A Mora não veio no arquivo e fica como está." : ""}</p>
-      <div class="row"><button type="button" class="btn main" data-do="replace">Substituir o estoque</button><button type="button" class="btn" data-do="mergein">Atualizar só os que vieram</button><button type="button" class="btn" data-do="close">Cancelar</button></div></div>`);
+    const chars = good.chars.length
+      ? `<p>${plural(good.chars.length, "personagem lido", "personagens lidos")}, com nível e talentos.</p>`
+      : "";
+    const mats = good.count
+      ? `<p>${plural(good.count, "material lido", "materiais lidos")}${good.ignored ? `, ${num(good.ignored)} sem uso no site` : ""}.${good.stock[L.MORA] === undefined ? " A Mora não veio no arquivo e fica como está." : ""}</p>`
+      : "";
+    open(`<div class="stack"><h2>Importar arquivo</h2>${chars}${mats}
+      <div class="row">${
+        good.count
+          ? '<button type="button" class="btn main" data-do="replace">Substituir o estoque</button><button type="button" class="btn" data-do="mergein">Atualizar só os que vieram</button>'
+          : '<button type="button" class="btn main" data-do="mergein">Atualizar personagens</button>'
+      }<button type="button" class="btn" data-do="close">Cancelar</button></div></div>`);
   }
   function applyImport(all) {
     const g = incoming;
     if (dlg.open) dlg.close();
-    change((a) => {
-      if (g.count) {
-        const mora = a.stock[L.MORA];
-        a.stock = Object.assign(all ? {} : a.stock, g.stock);
-        if (g.stock[L.MORA] === undefined && mora) a.stock[L.MORA] = mora;
-      }
-      for (const c of g.chars) {
-        const p = a.plans.find((x) => x.id === c.id);
-        if (!p) continue;
-        if (p.lv) {
-          p.lv.from = c.lv;
-          p.lv.to = Math.max(p.lv.to, c.lv);
-          delete p.lv.up;
-          if (c.up && L.CAPS.includes(c.lv)) p.lv.up = true;
+    change(
+      (a) => {
+        if (g.count) {
+          const mora = a.stock[L.MORA];
+          a.stock = Object.assign(all ? {} : a.stock, g.stock);
+          if (g.stock[L.MORA] === undefined && mora) a.stock[L.MORA] = mora;
         }
-        (p.tal || []).forEach((t, k) => {
-          if (t) p.tal[k] = [c.tal[k], Math.max(t[1], c.tal[k])];
-        });
-      }
-    }, "Estoque atualizado.");
+        for (const c of g.chars) {
+          a.have[c.id] = { lv: c.lv, up: c.up, tal: c.tal };
+          const p = a.plans.find((x) => x.id === c.id);
+          if (!p) continue;
+          if (p.lv) {
+            p.lv.from = c.lv;
+            p.lv.to = Math.max(p.lv.to, c.lv);
+            delete p.lv.up;
+            if (c.up && L.CAPS.includes(c.lv)) p.lv.up = true;
+          }
+          (p.tal || []).forEach((t, k) => {
+            if (t) p.tal[k] = [c.tal[k], Math.max(t[1], c.tal[k])];
+          });
+        }
+      },
+      g.count ? "Estoque atualizado." : "Personagens atualizados.",
+    );
   }
   function backup() {
     const blob = new Blob(
@@ -850,28 +916,33 @@
           : a.removeAttribute("aria-current"),
       );
     $("main").innerHTML =
-      !acc().plans.length && v !== "estoque"
-        ? `<div class="empty"><h2>Comece pelos seus personagens</h2><p>Adicione um personagem e a meta dele, ou carregue um arquivo.</p><div class="row"><button type="button" class="btn main" data-do="add">Adicionar personagem</button><button type="button" class="btn" data-do="import">Importar arquivo</button></div></div>`
+      !acc().plans.length && (v === "farm" || v === "falta")
+        ? '<div class="empty"><h2>Ninguém upando ainda</h2><a class="btn aslink" href="#inicio">Escolher personagem</a></div>'
         : html();
+    $("back").hidden = !location.hash.startsWith("#p-") || v !== "inicio";
   }
 
-  const move = (i, d) =>
-    change((a) => a.plans.splice(i + d, 0, a.plans.splice(i, 1)[0]));
   const ACTIONS = {
     day: (v) => ((day = +v), draw()),
     config: openConfig,
     close: () => dlg.close(),
-    add: openAdd,
-    new: (v) =>
-      openEdit(-1, {
-        id: +v,
-        lv: { from: 1, to: 90 },
-        tal: [
-          [1, 9],
-          [1, 9],
-          [1, 9],
-        ],
-      }),
+    new: (v) => {
+      // parte dos níveis conhecidos; o que não se sabe fica para preencher
+      const h = acc().have[+v] || {};
+      const t = (k) => {
+        const n = h.tal && h.tal[k];
+        return n || k ? [n || "", Math.max(n || 0, 9)] : null;
+      };
+      const lv = { from: h.lv || "", to: 90 };
+      if (h.up) lv.up = true;
+      openEdit(-1, { id: +v, lv, tal: [t(0), t(1), t(2)] });
+    },
+    got: (v) =>
+      change((a) => (a.have[+v] = {}), `${CH[+v].n} entrou na sua lista.`),
+    drop: (v) => {
+      dlg.close();
+      change((a) => delete a.have[+v], `${CH[+v].n} saiu da sua lista.`);
+    },
     edit: (v) => openEdit(+v, clone(acc().plans[+v])),
     pick: (v) => openPick(+v),
     setfocus: (v) => {
@@ -929,6 +1000,7 @@
           if (p.wp.toUp) p.wp.up = true;
           else delete p.wp.up;
         }
+        note(a, p);
       }, `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.`);
     },
     pause: (v) =>
@@ -942,11 +1014,11 @@
       }),
     remove: (v) => {
       const n = CH[+v].n;
-      location.hash = "#inicio";
+      goUp();
       change((a) => {
         a.plans.splice(idx(+v), 1);
         a.focus = a.focus.filter((id) => id !== +v);
-      }, `${n} saiu da lista.`);
+      }, `${n} não está mais upando.`);
     },
     import: () => $("file").click(),
     replace: () => applyImport(true),
@@ -973,7 +1045,11 @@
       return;
     }
     dlg.close();
-    change((a) => (editing.i < 0 ? a.plans.push(p) : (a.plans[editing.i] = p)));
+    change((a) => {
+      if (editing.i < 0) a.plans.push(p);
+      else a.plans[editing.i] = p;
+      note(a, p);
+    });
   });
   document.addEventListener("input", (e) => {
     const t = e.target;
@@ -985,11 +1061,9 @@
         .forEach((b) =>
           b.setAttribute("aria-pressed", b.dataset.v === tab && !find.trim()),
         );
-    } else if (t.id === "findch") {
-      const q = plain(t.value.trim());
-      dlg
-        .querySelectorAll(".pick button")
-        .forEach((b) => (b.hidden = !b.dataset.n.includes(q)));
+    } else if (t.id === "seek") {
+      seek = t.value;
+      $("roster").innerHTML = roster();
     }
   });
   document.addEventListener("change", (e) => {
@@ -1015,7 +1089,10 @@
       save();
     } else if (t.id === "sort") {
       sort = t.value;
-      draw();
+      $("roster").innerHTML = roster();
+    } else if (t.id === "element") {
+      element = t.value;
+      $("roster").innerHTML = roster();
     } else if (t.id === "set") {
       change((a) => {
         const p = a.plans[idx(+t.dataset.id)];
@@ -1038,9 +1115,38 @@
       change((a) => (a.opt.server = t.value));
     } else if (t.id === "cwl") change((a) => (a.opt.wl = +t.value));
   });
+
+  // ---------- Voltar ----------
+  // Igual ao CMcomps: o botão sobe um nível (ficha → Início). Voltar, por ele ou
+  // pelo navegador, recupera a rolagem; abrir uma tela por link começa no topo.
+  function goUp() {
+    const up = "#inicio";
+    const from = history.state && history.state.from;
+    if (from === up || from === "") history.back();
+    else location.hash = up;
+  }
+  $("back").addEventListener("click", goUp);
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  const scrollMem = new Map();
+  // cada entrada do histórico tem um número: sem número = link aberto agora
+  let navN = Date.now();
+  if (!(history.state && history.state.i))
+    history.replaceState({ i: navN }, "", location.href);
+  let entry = history.state.i;
+  let prevHash = location.hash;
+  addEventListener("scroll", () => scrollMem.set(entry, scrollY), {
+    passive: true,
+  });
   addEventListener("hashchange", () => {
+    if (dlg.open) dlg.close();
+    const known = !!(history.state && history.state.i);
+    if (!known)
+      history.replaceState({ i: ++navN, from: prevHash }, "", location.href);
+    entry = history.state.i;
+    prevHash = location.hash;
+    const y = known ? scrollMem.get(entry) || 0 : 0;
     draw();
-    scrollTo(0, 0);
+    scrollTo(0, y);
   });
   draw();
 })();

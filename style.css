@@ -148,6 +148,19 @@ input[type="checkbox"] {
   padding-block: 12px;
   flex-wrap: wrap;
 }
+.back {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--soft);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+.back:hover {
+  border-color: var(--el);
+}
 .brand {
   font-size: 18px;
   font-weight: 800;
@@ -432,6 +445,28 @@ section > .row {
   z-index: -1;
   background: linear-gradient(#12141a00, #12141af2 62%);
 }
+button.char {
+  border: 0;
+  text-align: left;
+}
+.char.none .bg,
+.char.none .av {
+  filter: grayscale(1) brightness(0.32);
+}
+.char.none h3 {
+  color: var(--dim);
+}
+.char.none:hover {
+  outline: 0;
+}
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 220px;
+  gap: 10px;
+}
+#roster {
+  margin-top: 28px;
+}
 .char:hover {
   outline: 2px solid var(--el);
 }
@@ -458,9 +493,6 @@ section > .row {
   padding: 2px 8px;
   font-size: 13px;
   font-weight: 600;
-}
-.pickrow select {
-  width: auto;
 }
 
 /* ficha */
@@ -830,6 +862,12 @@ fieldset .full {
   }
   .chars {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters input {
+    grid-column: 1 / -1;
   }
   .task {
     grid-template-columns: auto 42px minmax(0, 1fr) auto;
