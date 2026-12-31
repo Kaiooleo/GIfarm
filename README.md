@@ -44,7 +44,7 @@ Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp
 
 ## Ficha do personagem
 
-Quatro abas: Resumo (arma, talentos, sets e status totais), Farm (metas, materiais e onde farmar), Build (arma, com atributos no nível 90 e passiva por refinamento, e set de 4 peças ou 2 + 2, com os efeitos) e Artefatos (as cinco peças, com atributo principal e subatributos). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
+Três abas: Resumo (status totais, talentos, passiva da arma e efeitos do set), Farm (metas, arma com refinamento, materiais e onde farmar) e Artefatos (set de 4 peças ou 2 + 2 e as cinco peças). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
 
 ## Fases
 
@@ -74,7 +74,7 @@ npm test
 
 ## Status
 
-`sheet`, no `logic.js`, refaz a tela de atributos do jogo: personagem, arma no nível atual (com o bônus fixo do refinamento), artefatos de 5 estrelas e efeitos de 2 peças. O que depende de condição fica de fora, como no jogo. Os subatributos são guardados como aparecem na tela, e `realSub` acha o valor sem arredondamento. Um teste compara com uma ficha real. `stats.js` sai de `npm run build:stats -- ../genshin-optimizer`.
+`sheet`, no `logic.js`, refaz a tela de atributos do jogo: personagem, arma no nível atual (com o bônus fixo do refinamento), artefatos de 5 estrelas e efeitos de 2 peças. O que depende de condição fica de fora, como no jogo; bônus fixos de passivas (Xingqiu, Mona, Raiden, Homa...) estão em `tools/build-stats.js`, que também confere os status base com a genshin-db. Os subatributos são guardados como aparecem na tela, e `realSub` acha o valor sem arredondamento. Um teste compara com uma ficha real. `stats.js` sai de `npm run build:stats -- ../genshin-optimizer`.
 
 ## Versões do jogo
 

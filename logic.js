@@ -819,7 +819,7 @@
    * A tela de atributos do jogo: personagem, arma (com o bônus fixo dela),
    * artefatos e efeitos de 2 peças. Efeitos com condição ficam de fora.
    */
-  function sheet(ST, { id, lv, up, wp, pieces }) {
+  function sheet(ST, { id, el, lv, up, wp, pieces }) {
     const c = ST.chars[id];
     const me = grow(ST, c, lv, up);
     const base = { hp: me.hp, atk: me.atk, def: me.def };
@@ -827,12 +827,21 @@
     const plus = (k, v) => (t[k] = (t[k] || 0) + v);
     for (const k in me) if (!(k in base)) plus(k, me[k]);
     for (const k in c.b) plus(k, c.b[k]);
+    const own =
+      c.p && ascensions(lv, up) >= c.p.at && (!c.p.el || c.p.el === el)
+        ? c.p
+        : {};
+    for (const k in own.fix) plus(k, own.fix[k]);
+    const convs = own.conv ? [own.conv] : [];
     if (wp && ST.weapons[wp.id]) {
       const w = weaponAt(ST, wp);
       base.atk += w.atk;
       for (const k in w) if (k !== "atk") plus(k, w[k]);
       const r = ST.weapons[wp.id].r;
-      for (const k in r) plus(k, r[k][wp.ref || 1]);
+      const ref = wp.ref || 1;
+      for (const k in r) plus(k, r[k][ref]);
+      const v = ST.weapons[wp.id].v;
+      if (v) convs.push([v[0], v[1], v[2][ref], v[3], v[4] && v[4][ref]]);
     }
     for (const s in SLOTS) {
       const x = pieces && pieces[s];
@@ -842,8 +851,31 @@
         plus(k, realSub(ST, k, v) ?? (isPct(k) ? v / 100 : v));
     }
     for (const [set] of setsOn(pieces)) if (ST.sets[set]) plus(...ST.sets[set]);
+    // um atributo que vira outro: a Recarga antes, o que vem do ATQ por último
+    const turn = (from) =>
+      convs
+        .filter((x) => x[0] === from)
+        .forEach(([, to, rate, off, max]) =>
+          plus(
+            to,
+            Math.min(max ?? Infinity, Math.max(0, t[from] - off) * rate),
+          ),
+        );
+    turn("enerRech_");
     for (const k in base)
       t[k] = base[k] * (1 + (t[k + "_"] || 0)) + (t[k] || 0);
+    turn("hp");
+    turn("eleMas");
+    turn("atk");
+    // bônus de todos os elementos: soma ao do personagem e aos que já tem
+    const all = t.all_dmg_ || 0;
+    delete t.all_dmg_;
+    const mine = (el || "").toLowerCase() + "_dmg_";
+    if (all) {
+      if (el) t[mine] = t[mine] || 0;
+      for (const k in t)
+        if (/_dmg_$/.test(k) && k !== "physical_dmg_") t[k] += all;
+    }
     return { total: t, base };
   }
 
@@ -1095,6 +1127,7 @@
     isPct,
     realSub,
     mainValue,
+    grow,
     weaponAt,
     setsOn,
     setsOf,

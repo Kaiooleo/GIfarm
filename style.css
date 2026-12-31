@@ -535,7 +535,7 @@ button.char {
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   margin: 10px 0 20px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
@@ -696,6 +696,9 @@ button:disabled {
 }
 
 /* arma e set */
+.build + section {
+  margin-top: 32px;
+}
 .build {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
@@ -790,18 +793,6 @@ button:disabled {
 .five .ic {
   width: 100%;
 }
-.two {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  color: var(--dim);
-  font-size: 14px;
-}
-.two select,
-.two input {
-  color: var(--ink);
-  font-size: 16px;
-}
 .sk {
   display: block;
   flex: none;
@@ -819,17 +810,31 @@ button:disabled {
 .aim .sk {
   width: 30px;
 }
-.gear hr {
-  width: 100%;
-  margin: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
 .half .ic {
   width: 60px;
 }
 .half h3 {
   font-size: 18px;
+}
+
+.arm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.arm > div:not(.ic, .refs) {
+  flex: 1;
+}
+.arm .ic {
+  width: 60px;
+}
+.arm .refs {
+  flex: 0 1 270px;
+  flex-wrap: nowrap;
 }
 
 /* resumo */
@@ -1470,6 +1475,16 @@ fieldset .full {
   .sum {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* no celular: status, talentos e só depois os textos */
+  .side {
+    display: contents;
+  }
+  .sum .gear {
+    order: 1;
+  }
+  .sum .sheet {
+    order: -1;
+  }
   .pieces {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1523,6 +1538,10 @@ fieldset .full {
   }
 }
 @media (max-width: 640px) {
+  .arm .refs {
+    order: 1;
+    flex-basis: 100%;
+  }
   .parts button {
     padding: 0 2px;
     font-size: 16px;

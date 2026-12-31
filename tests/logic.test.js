@@ -601,3 +601,41 @@ test("no 2 + 2, farma o set que tem menos peças", () => {
   assert.equal(f({ flower: x(1), plume: x(1) }, false), 1);
   assert.equal(L.farmSet({}), undefined);
 });
+
+const weapon = (k) => DB.weapons.find((w) => w.k === k).id;
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${a} em vez de ${b}`);
+const total = (k, wk, more) =>
+  L.sheet(ST, {
+    id: char(k).id,
+    el: char(k).el,
+    lv: 90,
+    wp: { id: weapon(wk), from: 90 },
+    ...more,
+  });
+test("passivas fixas de personagem, só depois da elevação certa", () => {
+  near(total("xingqiu", "harbingerofdawn").total.hydro_dmg_, 0.2);
+  assert.equal(
+    total("xingqiu", "harbingerofdawn", { lv: 50 }).total.hydro_dmg_,
+    undefined,
+  );
+  near(
+    total("sangonomiyakokomi", "thrillingtalesofdragonslayers").total.critRate_,
+    -0.95,
+  );
+});
+
+test("atributo que vira outro: Homa, Recarga da Raiden e o limite do Flins", () => {
+  const homa = total("hutao", "staffofhoma");
+  near(homa.total.hp, homa.base.hp * 1.2);
+  near(homa.total.atk, homa.base.atk + homa.total.hp * 0.008);
+  const r = total("raidenshogun", "engulfinglightning");
+  const er = r.total.enerRech_ - 1;
+  near(r.total.electro_dmg_, er * 0.4);
+  near(r.total.atk, r.base.atk * (1 + er * 0.28));
+  const f = total("flins", "engulfinglightning");
+  near(f.total.eleMas, Math.min(160, f.total.atk * 0.08));
+});
+
+test("bônus de todos os elementos entra no do personagem", () => {
+  near(total("kamisatoayaka", "mistsplitterreforged").total.cryo_dmg_, 0.12);
+});

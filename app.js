@@ -539,19 +539,15 @@
     `<div class="fx"><p><b>2 peças</b>${esc(s.p2)}</p><p><b>4 peças</b>${esc(s.p4)}</p></div>`;
   const setPlace = (s) =>
     s.dom ? `<p class="dim">${esc(s.dom + " · " + s.place)}</p>` : "";
-  /** A arma do personagem: qual é, atributos, passiva, nível atual e meta. */
-  function weaponBox(p, w) {
-    if (!w)
-      return `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`;
+  /** A arma no Farm: qual é e o refinamento; o nível fica na linha da meta. */
+  function weaponHead(p) {
+    const w = L.weaponOf(DB, p.wp);
     const ref = p.wp.ref || 1;
-    return `<article class="gear">
-      <div class="top">${w.id ? weaponPic(w) : ""}<div><h3>${esc(w.n || "Arma a definir")}</h3>${stars(w.r)}</div><button type="button" class="btn" data-do="weapons" data-v="${p.id}">Trocar</button></div>
-      ${
-        w.id
-          ? `${weaponStats(w)}<div class="seg refs" role="group" aria-label="Refinamento">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-do="refine" data-v="${p.id}:${n}" aria-pressed="${n === ref}">R${n}</button>`).join("")}</div><div class="fx"><p><b>${esc(w.pn)}</b>${passive(w, ref)}</p></div>`
-          : ""
-      }
-      <div class="two">${levelField("wfrom", "Nível atual", { n: p.wp.from, up: p.wp.up }, `data-wp="${p.id}"`)}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp }, `data-wp="${p.id}"`)}</div></article>`;
+    return `<div class="arm">${w.id ? weaponPic(w) : ""}<div><h3>${esc(w.n || "Arma a definir")}</h3>${stars(w.r)}</div>${
+      w.id
+        ? `<div class="seg refs" role="group" aria-label="Refinamento">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-do="refine" data-v="${p.id}:${n}" aria-pressed="${n === ref}">R${n}</button>`).join("")}</div>`
+        : ""
+    }<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Trocar</button></div>`;
   }
   /** O set da build: um de 4 peças ou dois de 2. */
   function setBox(p) {
@@ -571,12 +567,12 @@
       .join("")}</div>`;
     const half = (x, act) =>
       x
-        ? `<div class="top half">${setPic(x)}<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><button type="button" class="btn" data-do="${act}" data-v="${p.id}">Trocar</button></div><div class="fx"><p><b>2 peças</b>${esc(x.p2)}</p></div>`
+        ? `<div class="top half">${setPic(x)}<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><button type="button" class="btn" data-do="${act}" data-v="${p.id}">Trocar</button></div>`
         : `<button type="button" class="btn" data-do="${act}" data-v="${p.id}">Escolher o segundo set</button>`;
     if (mix)
-      return `<article class="gear">${mode}${half(s, "sets")}<hr />${half(two, "sets2")}</article>`;
+      return `<article class="gear">${mode}${half(s, "sets")}${half(two, "sets2")}</article>`;
     return `<article class="gear">${mode}<div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
-      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div>${setText(s)}</article>`;
+      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div></article>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
@@ -589,7 +585,6 @@
   const PARTS = [
     ["sum", "Resumo"],
     ["farm", "Farm"],
-    ["build", "Build"],
     ["art", "Artefatos"],
   ];
   let part = "sum";
@@ -628,7 +623,7 @@
     const low = o ? !L.prevLevel(o) : t[0] === 1;
     const b = (act, d, sign, label, off, on) =>
       `<button type="button" ${on ? 'class="on"' : ""} data-do="${act}" data-v="${v}:${d}" aria-label="${label}: ${name}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
-    return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
+    return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${g.k === "wp" ? "Nível da arma" : name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
       <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b><small>Atual</small>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b><small>Meta</small>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
       ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
@@ -652,7 +647,7 @@
       : "";
   }
   const goalRow = (p, g) =>
-    `<article class="goal"><div class="aim">${goalBits(p, g)}</div>${goalMats([g])}</article>`;
+    `<article class="goal">${g.k === "wp" ? weaponHead(p) : ""}<div class="aim">${goalBits(p, g)}</div>${goalMats([g])}</article>`;
   /** Os três talentos num cartão só. */
   function talentBox(p, goals, edit) {
     const rows = TAL.map((n, k) => {
@@ -696,23 +691,13 @@
       section("Sem resina", world && `<div class="ics">${world}</div>`)
     );
   }
-  const partBuild = (p) =>
-    `<div class="build">${section("Arma", weaponBox(p, p.wp && L.weaponOf(DB, p.wp)))}${section("Set de artefatos", setBox(p))}</div>`;
   function partArt(p) {
     const now = p.art ? p.art.s : "no";
-    const sets = L.setsOf(p).map(setById);
     return (
-      section("Peças", pieceCards(p)) +
-      section(
+      `<div class="build">${section("Set", setBox(p))}${section(
         "Como estão",
         `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${p.id}:${k}" aria-pressed="${k === now}">${n}</button>`).join("")}</div>`,
-      ) +
-      section(
-        "Onde farmar",
-        sets.length
-          ? `<div class="cards">${sets.map((s) => `<article class="card"><h3>${esc(s.dom || s.n)}</h3><p class="dim">${esc([s.place, s.n].filter(Boolean).join(" · "))}</p></article>`).join("")}</div>`
-          : `<button type="button" class="btn" data-do="sets" data-v="${p.id}">Escolher set</button>`,
-      )
+      )}</div>` + section("Peças", pieceCards(p))
     );
   }
   /** O que não é do dia a dia: fila, prioridade, editar e apagar. */
@@ -745,11 +730,9 @@
       `<div class="parts">${PARTS.map(([k, n]) => `<button type="button" data-do="part" data-v="${k}" aria-pressed="${k === part}">${n}</button>`).join("")}</div>` +
       (part === "sum"
         ? partSum(p)
-        : part === "build"
-          ? partBuild(p)
-          : part === "art"
-            ? partArt(p)
-            : partFarm(p, each[i], i)) +
+        : part === "art"
+          ? partArt(p)
+          : partFarm(p, each[i], i)) +
       "</div>"
     );
   }
@@ -1055,6 +1038,7 @@
     const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
     const { total: t, base } = L.sheet(ST, {
       id: p.id,
+      el: elOf(p.id),
       lv: lv.n,
       up: lv.up,
       wp: w && p.wp,
@@ -1091,22 +1075,25 @@
       const v = (p.tal && p.tal[k] && p.tal[k][0]) || (h.tal && h.tal[k]);
       return `<div${v === 10 ? ' class="top10"' : ""}>${skillPic(p.id, k)}<b>${v || "–"}</b><span>${name}</span></div>`;
     }).join("");
-    const on = L.setsOn(pieces)
+    // efeitos dos sets equipados; sem nenhum, os do set escolhido para farmar
+    const on = L.setsOn(pieces);
+    const plan = L.setsOf(p);
+    const list = on.length ? on : plan.map((id) => [id, p.art.mix ? 2 : 4]);
+    const sets = list
       .map(([id, c]) => {
         const s = setById(id);
-        return `<div class="active">${setPic(s)}<div><h3>${esc(s.n)}</h3><p class="dim">${c >= 4 ? "4 peças" : "2 peças"}</p></div></div>`;
+        return `<div class="active">${setPic(s)}<div><h3>${esc(s.n)}</h3><p class="dim">${c >= 4 ? "4 peças" : "2 peças"}${on.length ? "" : " · ainda não equipado"}</p></div></div><div class="fx"><p><b>2 peças</b>${esc(s.p2)}</p>${c >= 4 ? `<p><b>4 peças</b>${esc(s.p4)}</p>` : ""}</div>`;
       })
       .join("");
     return `<div class="sum"><div class="side">
       <article class="gear">${
         w
           ? `<div class="top">${weaponPic(w)}<div><h3>${esc(w.n)}</h3>${stars(w.r)}<p class="dim">R${p.wp.ref || 1} · ${lvText(p.wp.from, p.wp.up)}</p></div></div>
-        <div class="attrs"><div><span>ATQ</span><b>${num(at.atk)}</b></div>${sub ? `<div><span>${STAT[sub]}</span><b>${statText(sub, at[sub])}</b></div>` : ""}</div>`
+        <div class="attrs"><div><span>ATQ</span><b>${num(at.atk)}</b></div>${sub ? `<div><span>${STAT[sub]}</span><b>${statText(sub, at[sub])}</b></div>` : ""}</div><div class="fx"><p><b>${esc(w.pn)}</b>${passive(w, p.wp.ref || 1)}</p></div>`
           : `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
       }</article>
-      <div class="tals3">${tal}</div>
-      ${on ? `<article class="gear">${on}</article>` : ""}</div>
-      <article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article></div>`;
+      <div class="tals3">${tal}</div></div>
+      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article>${sets ? `<article class="gear">${sets}</article>` : ""}</div></div>`;
   }
 
   // ---------- Peças de artefato ----------
@@ -1328,6 +1315,7 @@
         const t = (p.tal && p.tal[k]) || [];
         return `<fieldset><legend>${n}</legend><label>Atual<select name="t${k}a">${opts(1, 10, t[0])}</select></label><label>Meta<select name="t${k}b">${opts(1, 10, t[1])}</select></label></fieldset>`;
       }).join("")}
+      ${p.wp ? `<fieldset><legend>Arma</legend>${levelField("wfrom", "Atual", { n: p.wp.from, up: p.wp.up })}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp })}</fieldset>` : ""}
       <p class="hot" id="err" role="alert" hidden></p>
       <div class="row">${i < 0 ? '<button class="btn main">Upar agora</button><button class="btn" value="off">Guardar para algum dia</button>' : '<button class="btn main">Salvar</button>'}<button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
     </form>`);
@@ -1336,7 +1324,14 @@
     const f = new FormData(form);
     const p = { id: editing.p.id };
     if (editing.p.art) p.art = editing.p.art;
-    if (editing.p.wp) p.wp = editing.p.wp;
+    if (editing.p.wp) {
+      const a = readLevel("wfrom");
+      const b = readLevel("wto");
+      if (!a || !b) throw "Arma: escolha o atual e a meta, entre 1 e 90.";
+      if (b.n < a.n) throw "Arma: a meta está abaixo do nível atual.";
+      const { id, gen, ref } = editing.p.wp;
+      p.wp = Object.assign(id ? { id } : { gen }, ref && { ref }, levels(a, b));
+    }
     if (f.get("el")) p.el = f.get("el");
     if (editing.p.off) p.off = true;
     const from = readLevel("lfrom");
@@ -1937,17 +1932,6 @@
         else delete acc().week.done[t.dataset.boss];
       }
       save();
-    } else if (t.dataset.wp) {
-      const from = readLevel("wfrom");
-      const to = readLevel("wto");
-      if (from && to)
-        change((a) => {
-          const p = a.plans[idx(+t.dataset.wp)];
-          const w = p.wp;
-          if (p.paid) delete p.paid.wp;
-          ["from", "to", "up", "toUp"].forEach((k) => delete w[k]);
-          Object.assign(w, levels(from, to));
-        });
     } else if (t.id === "sort") {
       sort = t.value;
       $("roster").innerHTML = roster();
