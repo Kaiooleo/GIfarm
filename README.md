@@ -43,7 +43,7 @@ Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp
 
 ## Ficha do personagem
 
-Três abas: Farm (metas, materiais e onde farmar), Build (arma e set) e Artefatos (como estão). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
+Três abas: Farm (metas, materiais e onde farmar), Build (arma, com atributos no nível 90 e passiva por refinamento, e set, com os efeitos) e Artefatos (como estão). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
 
 ## Fases
 

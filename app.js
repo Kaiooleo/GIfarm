@@ -502,12 +502,45 @@
   // ---------- Ficha ----------
   const weaponPic = (w) =>
     `<div class="ic r${w.r}">${sprite("weapons", w.id, w.n)}</div>`;
-  /** A arma do personagem: qual é, nível atual e meta. */
+  const stars = (n) =>
+    `<span class="stars r${n}" role="img" aria-label="${n} estrelas">${"★".repeat(n)}</span>`;
+  /** Texto da passiva no refinamento `ref` (1 a 5), com os valores em destaque. */
+  const passive = (w, ref) =>
+    Array.isArray(w.pt)
+      ? esc(w.pt[ref - 1])
+      : esc(w.pt).replace(
+          /\{(\d+)\}/g,
+          (_, k) => `<b>${esc(w.pv[k][ref - 1])}</b>`,
+        );
+  const weaponStats = (w) =>
+    `<div class="attrs"><div><span>ATQ no nível 90</span><b>${w.atk}</b></div><div><span>${esc(w.st)}</span><b>${esc(w.sv)}</b></div></div>`;
+  const PIECES = [4, 2, 5, 1, 3]; // flor, pluma, areia, cálice, tiara
+  const setPic = (s, n = 4) =>
+    `<div class="ic r5">${sprite("sets", `${s.id}${n}`, s.n)}</div>`;
+  const setText = (s) =>
+    `<div class="fx"><p><b>2 peças</b>${esc(s.p2)}</p><p><b>4 peças</b>${esc(s.p4)}</p></div>`;
+  const setPlace = (s) =>
+    s.dom ? `<p class="dim">${esc(s.dom + " · " + s.place)}</p>` : "";
+  /** A arma do personagem: qual é, atributos, passiva, nível atual e meta. */
   function weaponBox(p, w) {
     if (!w)
       return `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`;
-    return `<div class="weapon"><button type="button" class="chosen" data-do="weapons" data-v="${p.id}">${w.id ? weaponPic(w) : ""}<span><strong>${esc(w.n || "Arma a definir")}</strong><small>${w.r} estrelas · Trocar</small></span></button>
-      <fieldset>${levelField("wfrom", "Nível atual", { n: p.wp.from, up: p.wp.up }, `data-wp="${p.id}"`)}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp }, `data-wp="${p.id}"`)}</fieldset></div>`;
+    const ref = p.wp.ref || 1;
+    return `<article class="gear">
+      <div class="top">${w.id ? weaponPic(w) : ""}<div><h3>${esc(w.n || "Arma a definir")}</h3>${stars(w.r)}</div><button type="button" class="btn" data-do="weapons" data-v="${p.id}">Trocar</button></div>
+      ${
+        w.id
+          ? `${weaponStats(w)}<div class="seg refs" role="group" aria-label="Refinamento">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-do="refine" data-v="${p.id}:${n}" aria-pressed="${n === ref}">R${n}</button>`).join("")}</div><div class="fx"><p><b>${esc(w.pn)}</b>${passive(w, ref)}</p></div>`
+          : ""
+      }
+      <div class="two">${levelField("wfrom", "Nível atual", { n: p.wp.from, up: p.wp.up }, `data-wp="${p.id}"`)}${levelField("wto", "Meta", { n: p.wp.to, up: p.wp.toUp }, `data-wp="${p.id}"`)}</div></article>`;
+  }
+  function setBox(p) {
+    const s = setOf(p);
+    if (!s)
+      return `<button type="button" class="btn" data-do="sets" data-v="${p.id}">Escolher set</button>`;
+    return `<article class="gear"><div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
+      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div>${setText(s)}</article>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
@@ -626,16 +659,8 @@
       section("Sem resina", world && `<div class="ics">${world}</div>`)
     );
   }
-  function partBuild(p) {
-    const set = p.art && p.art.set;
-    return (
-      section("Arma", weaponBox(p, p.wp && L.weaponOf(DB, p.wp))) +
-      section(
-        "Set de artefatos",
-        `<select id="set" data-id="${p.id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
-      )
-    );
-  }
+  const partBuild = (p) =>
+    `<div class="build">${section("Arma", weaponBox(p, p.wp && L.weaponOf(DB, p.wp)))}${section("Set de artefatos", setBox(p))}</div>`;
   function partArt(p) {
     const now = p.art ? p.art.s : "no";
     const set = setOf(p);
@@ -648,7 +673,7 @@
         "Onde farmar",
         set
           ? `<div class="cards"><article class="card"><h3>${esc(set.dom || set.n)}</h3><p class="dim">${esc([set.place, set.n].filter(Boolean).join(" · "))}</p></article></div>`
-          : `<button type="button" class="btn" data-do="part" data-v="build">Escolher o set</button>`,
+          : `<button type="button" class="btn" data-do="sets" data-v="${p.id}">Escolher set</button>`,
       )
     );
   }
@@ -926,6 +951,7 @@
   const dlg = $("dlg");
   const open = (html) => {
     dlg.innerHTML = html;
+    dlg.className = "";
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
   };
@@ -946,27 +972,94 @@
       ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}
       ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
   }
-  /** Escolha da arma: só as do tipo que o personagem usa. */
-  function openWeapons(id) {
-    const c = CH[id];
+  // ---------- Escolha de arma e set ----------
+  // Lista de ícones de um lado e, do outro, os detalhes de quem está marcado.
+  let choice = null; // { kind, id, now, at }
+  function openChoice(kind, id) {
     const p = acc().plans[idx(id)];
-    const now = p.wp && p.wp.id;
-    const list = [5, 4, 3]
-      .map((r) => {
-        const html = DB.weapons
-          .filter((w) => w.w === c.w && w.r === r)
-          .map(
-            (w) =>
-              `<button type="button" data-do="setweapon" data-v="${id}:${w.id}" data-n="${esc(plain(w.n) + " " + w.k)}" ${w.id === now ? 'aria-current="true"' : ""}>${weaponPic(w)}${esc(w.n)}</button>`,
-          )
-          .join("");
-        return `<div class="group"><h3>${r} estrelas</h3><div class="pick">${html}</div></div>`;
-      })
-      .join("");
-    open(`<div class="stack"><div class="row"><h2>${WEAPON[c.w]} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <input id="findw" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar arma" />
-      <div class="weapons">${list}</div>
-      ${p.wp ? `<div class="row"><button type="button" class="btn" data-do="setweapon" data-v="${id}:0">Tirar a arma</button></div>` : ""}</div>`);
+    const now = kind === "set" ? p.art && p.art.set : p.wp && p.wp.id;
+    choice = { kind, id, now, at: now };
+    const c = CH[id];
+    const tile = (x, pic, words) =>
+      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}</span></button>`;
+    const group = (name, html) =>
+      `<div class="group">${name ? `<h3>${name}</h3>` : ""}<div class="tiles">${html}</div></div>`;
+    let list;
+    let filter = "";
+    if (kind === "set")
+      list = group(
+        "",
+        DB.sets
+          .map((s) => tile(s, setPic(s), [s.n, s.en, s.p2, s.p4].join(" ")))
+          .join(""),
+      );
+    else {
+      const mine = DB.weapons.filter((w) => w.w === c.w);
+      list = [5, 4, 3]
+        .map((r) =>
+          group(
+            stars(r),
+            mine
+              .filter((w) => w.r === r)
+              .map((w) => tile(w, weaponPic(w), w.n + " " + w.k))
+              .join(""),
+          ),
+        )
+        .join("");
+      const stats = [...new Set(mine.map((w) => w.st))].sort((x, y) =>
+        x.localeCompare(y, "pt"),
+      );
+      filter = `<select id="fst" aria-label="Atributo secundário"><option value="">Atributo</option>${stats.map((t) => `<option>${esc(t)}</option>`).join("")}</select>`;
+    }
+    open(`<div class="choice ${elOf(id)}"><div class="row"><h2>${kind === "set" ? "Set" : WEAPON[c.w]} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <div class="find"><input id="findw" type="search" placeholder="${kind === "set" ? "Buscar por nome ou efeito" : "Buscar em português ou inglês"}" aria-label="Buscar" />${filter}</div>
+      <div class="list">${list}<p class="dim" id="nofind" hidden>Nada com esse filtro.</p></div>
+      <div class="look" id="look"></div></div>`);
+    dlg.classList.add("wide");
+    look();
+    const on = dlg.querySelector('.tiles [aria-pressed="true"]');
+    if (on) on.scrollIntoView({ block: "center" });
+  }
+  /** Detalhes do item marcado, com o botão de usar. */
+  function look() {
+    const { kind, id, now, at } = choice;
+    const x = (kind === "set" ? DB.sets : DB.weapons).find((y) => y.id === at);
+    dlg
+      .querySelectorAll(".tiles button")
+      .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === at));
+    $("look").hidden = !x;
+    if (!x) return;
+    const ref = (at === now && acc().plans[idx(id)].wp?.ref) || 1;
+    const body =
+      kind === "set"
+        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><div class="ics five">${PIECES.map((n) => setPic(x, n)).join("")}</div>${setText(x)}`
+        : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
+    $("look").innerHTML =
+      `<div class="body">${body}</div>` +
+      (at === now
+        ? `<button type="button" class="btn" data-do="use" data-v="0">${kind === "set" ? "Tirar o set" : "Tirar a arma"}</button>`
+        : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "set" ? "Usar este set" : "Usar esta arma"}</button>`);
+    $("look").firstChild.scrollTop = 0;
+  }
+  function filterChoice() {
+    const q = plain($("findw").value.trim());
+    const k = q.replace(/[^a-z0-9]/g, "");
+    const st = $("fst") ? $("fst").value : "";
+    let total = 0;
+    dlg.querySelectorAll(".group").forEach((g) => {
+      let n = 0;
+      g.querySelectorAll("button").forEach((b) => {
+        const t = b.dataset.n;
+        b.hidden = !(
+          (t.includes(q) || (k && t.includes(k))) &&
+          (!st || b.dataset.st === st)
+        );
+        n += !b.hidden;
+      });
+      g.hidden = !n;
+      total += n;
+    });
+    $("nofind").hidden = !!total;
   }
   let editing = null; // { i, p } — i = -1 para um novo
   function openEdit(i, p) {
@@ -1335,16 +1428,33 @@
         note(a, p);
       });
     },
-    weapons: (v) => openWeapons(+v),
-    setweapon: (v) => {
-      const [id, wid] = v.split(":").map(Number);
+    weapons: (v) => openChoice("weapon", +v),
+    sets: (v) => openChoice("set", +v),
+    look: (v) => {
+      choice.at = +v;
+      look();
+    },
+    use: (v) => {
+      const { kind, id } = choice;
+      const x = +v;
       dlg.close();
       change((a) => {
         const p = a.plans[idx(id)];
-        if (p.paid && (!p.wp || p.wp.id !== wid)) delete p.paid.wp;
-        if (!wid) delete p.wp;
-        else if (!p.wp || p.wp.id !== wid) p.wp = { id: wid, from: 1, to: 90 };
+        if (kind === "set") {
+          p.art = Object.assign({ s: "no" }, p.art);
+          if (!x) return delete p.art.set;
+          p.art.set = x;
+          if (p.art.s === "no") p.art.s = "farm";
+          return;
+        }
+        if (p.paid) delete p.paid.wp;
+        if (x) p.wp = { id: x, from: 1, to: 90 };
+        else delete p.wp;
       });
+    },
+    refine: (v) => {
+      const [id, n] = v.split(":").map(Number);
+      change((a) => (a.plans[idx(id)].wp.ref = n));
     },
     setfocus: (v) => {
       const [slot, id] = v.split(":").map(Number);
@@ -1456,6 +1566,9 @@
     if (b.closest(".menu")) dlg.close();
     ACTIONS[b.dataset.do](b.dataset.v);
   });
+  dlg.addEventListener("mousedown", (e) => {
+    if (e.target === dlg && dlg.classList.contains("wide")) dlg.close();
+  });
   document.addEventListener("submit", (e) => {
     e.preventDefault();
     if (e.target.id !== "edit") return;
@@ -1487,17 +1600,7 @@
           b.setAttribute("aria-pressed", b.dataset.v === tab && !find.trim()),
         );
     } else if (t.id === "findw") {
-      const q = plain(t.value.trim());
-      const k = q.replace(/[^a-z0-9]/g, "");
-      dlg.querySelectorAll(".group").forEach((g) => {
-        let any = false;
-        g.querySelectorAll("button").forEach((b) => {
-          const n = b.dataset.n;
-          b.hidden = !(n.includes(q) || (k && n.includes(k)));
-          any = any || !b.hidden;
-        });
-        g.hidden = !any;
-      });
+      filterChoice();
     } else if (t.id === "seek") {
       seek = t.value;
       $("roster").innerHTML = roster();
@@ -1546,15 +1649,8 @@
     } else if (t.id === "element") {
       element = t.value;
       $("roster").innerHTML = roster();
-    } else if (t.id === "set") {
-      change((a) => {
-        const p = a.plans[idx(+t.dataset.id)];
-        p.art = Object.assign({ s: "no" }, p.art);
-        if (t.value) {
-          p.art.set = +t.value;
-          if (p.art.s === "no") p.art.s = "farm";
-        } else delete p.art.set;
-      });
+    } else if (t.id === "fst") {
+      filterChoice();
     } else if (t.id === "onlyfocus") {
       onlyFocus = t.checked;
       $("rows").innerHTML = stockRows();

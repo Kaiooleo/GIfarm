@@ -2,6 +2,7 @@
  * Prepara as imagens do site e grava as posições em icons.js:
  *   img/mats.webp   ícones dos materiais (paimon.moe)
  *   img/weapons.webp  armas (paimon.moe)
+ *   img/sets.webp  as cinco peças de cada set (Genshin Optimizer)
  *   img/chars.webp  retratos dos personagens (Genshin Optimizer)
  *   img/card/ID.webp  cartão de visita, usado de fundo
  *   tools/icones/  imagens avulsas dos materiais que o paimon.moe não tem
@@ -110,6 +111,28 @@ async function sheet(files, cols, size, out) {
     96,
     "weapons.webp",
   );
+  // peças: 4 flor, 2 pluma, 5 areia, 1 cálice, 3 tiara; posição = id do set e peça
+  const adir = path.join(chars, "../artifacts");
+  const pieces = {};
+  for (const d of fs.readdirSync(adir)) {
+    if (!fs.statSync(path.join(adir, d)).isDirectory()) continue;
+    for (const f of fs.readdirSync(path.join(adir, d))) {
+      const m = f.match(/^UI_RelicIcon_(\d+)_(\d)\.png$/);
+      if (m) pieces[m[1] + m[2]] = path.join(adir, d, f);
+    }
+  }
+  const sets = await sheet(
+    DB.sets.flatMap((s) =>
+      [4, 2, 5, 1, 3].map((n) => [
+        `${s.id}${n}`,
+        s.en + n,
+        pieces[`${s.id}${n}`],
+      ]),
+    ),
+    20,
+    96,
+    "sets.webp",
+  );
   const card = [];
   for (const c of DB.chars) {
     const f = find(c.k, /^UI_NameCardPic_.*_P\.png$/);
@@ -124,7 +147,7 @@ async function sheet(files, cols, size, out) {
   fs.writeFileSync(
     path.join(__dirname, "../icons.js"),
     "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
-      JSON.stringify({ mats, weapons, chars: faces, card }) +
+      JSON.stringify({ mats, weapons, sets, chars: faces, card }) +
       ";\n",
   );
 })();

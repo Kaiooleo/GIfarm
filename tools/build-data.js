@@ -236,6 +236,35 @@ for (const name of all(g.characters)) {
   chars.push(ch);
 }
 
+/** ATQ e atributo secundário no nível 90, e a passiva com os valores de R1 a R5. */
+function weaponInfo(pt) {
+  const s = pt.stats(90);
+  const o = { atk: Math.round(s.attack) };
+  if (pt.mainStatText) {
+    o.st = pt.mainStatText;
+    // a Proficiência é um número; os outros são porcentagem
+    o.sv =
+      pt.mainStatType === "FIGHT_PROP_ELEMENT_MASTERY"
+        ? String(Math.round(s.specialized))
+        : (s.specialized * 100).toFixed(1).replace(".", ",") + "%";
+  }
+  if (!pt.effectName) return o;
+  const refs = [1, 2, 3, 4, 5].map((i) => pt["r" + i]).filter(Boolean);
+  o.pn = pt.effectName;
+  // Texto com {0}, {1}... e os valores de cada refinamento. Em algumas armas o
+  // próprio jogo muda a redação entre eles: aí vão os cinco textos inteiros.
+  const flat = (t) => t.replace(/[ \t]+/g, " ").trim();
+  const text = flat(pt.effectTemplateRaw.replace(/<[^>]+>/g, ""));
+  const same = refs.every(
+    (r) =>
+      text.replace(/\{(\d+)\}/g, (_, k) => r.values[k]) === flat(r.description),
+  );
+  if (same) {
+    o.pt = text;
+    o.pv = (refs[0].values || []).map((_, k) => refs.map((r) => r.values[k]));
+  } else o.pt = refs.map((r) => flat(r.description));
+  return o;
+}
 const weapons = [];
 for (const name of all(g.weapons)) {
   const en = g.weapons(name);
@@ -268,7 +297,7 @@ for (const name of all(g.weapons)) {
       asPairs(L.weaponAscendCost({ fams }, w, i)),
       name + " ascensão " + i,
     );
-  weapons.push(w);
+  weapons.push(Object.assign(w, weaponInfo(pt)));
 }
 
 // Sets de artefatos 5 estrelas e o domínio em que caem (os de chefe não têm).
@@ -284,6 +313,8 @@ for (const name of all(g.artifacts)) {
     id: a.id,
     n: a.name,
     en: name,
+    p2: a.effect2Pc,
+    p4: a.effect4Pc,
     dom: d && d.name.replace(/\s+[IVX]+$/, "").replace(/^[^:]+:\s*/, ""),
     place: d && d.entranceName + ", " + d.regionName,
   });

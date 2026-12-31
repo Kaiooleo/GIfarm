@@ -18,6 +18,7 @@ const CORE = [
   "img/mats.webp",
   "img/chars.webp",
   "img/weapons.webp",
+  "img/sets.webp",
 ];
 
 self.addEventListener("install", (event) => {

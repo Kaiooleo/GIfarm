@@ -674,56 +674,195 @@ button:disabled {
 .tabs + .dim {
   margin-top: 18px;
 }
-#set {
-  max-width: 420px;
-}
 
-.weapon {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 12px;
-}
-.chosen {
-  display: flex;
-  gap: 14px;
-  align-items: center;
-  text-align: left;
-  border: 0;
-  border-radius: 14px;
-  background: var(--soft);
-  padding: 12px 14px;
-}
-.chosen .ic {
-  width: 72px;
-}
-.chosen strong {
-  display: block;
-  font-size: 18px;
-  line-height: 1.2;
-}
-.chosen small {
-  color: var(--dim);
-  font-size: 14px;
-}
 .lvl input {
   margin-top: 6px;
 }
-.weapons {
+
+/* arma e set */
+.build {
   display: grid;
-  gap: 14px;
-  max-height: 58dvh;
-  overflow: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 32px 20px;
+  align-items: start;
 }
-.weapons .pick {
-  max-height: none;
+.build section + section {
+  margin: 0;
+}
+.gear {
+  display: grid;
+  gap: 16px;
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 16px;
+}
+.top {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+.top > div:not(.ic) {
+  flex: 1;
+}
+.top h3,
+.look h3 {
+  font-size: 20px;
+}
+.top .ic {
+  width: 84px;
+  border-radius: 12px;
+}
+.top .btn {
+  flex: none;
+}
+.stars {
+  color: #ffc957;
+  letter-spacing: 1px;
+}
+.stars.r4 {
+  color: #c9a5f2;
+}
+.stars.r3 {
+  color: #8dbbf0;
+}
+.attrs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.attrs div {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 8px 12px;
+  line-height: 1.25;
+}
+.attrs span {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+}
+.attrs b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.fx {
+  display: grid;
+  gap: 12px;
+  color: #d3d7e3;
+  font-size: 15px;
+}
+.fx p {
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.fx b {
+  color: var(--el);
+}
+.fx p > b:first-child {
+  display: block;
+  color: var(--ink);
+}
+.refs button {
+  flex: 1;
+  padding: 0;
+  background: var(--bg);
+}
+.five {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 72px));
+}
+.five .ic {
+  width: 100%;
+}
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.two select,
+.two input {
+  color: var(--ink);
+  font-size: 16px;
+}
+dialog.wide {
+  width: min(1020px, calc(100vw - 24px));
+}
+.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 14px 20px;
+  height: min(720px, calc(100dvh - 64px));
+}
+.choice > .row,
+.choice .find {
+  grid-column: 1 / -1;
+}
+.choice > .row {
+  flex-wrap: nowrap;
+}
+.choice > .row .btn {
+  flex: none;
+}
+.choice .find {
+  display: flex;
+  gap: 10px;
+}
+.choice .find select {
+  flex: 0 1 240px;
+}
+.choice .list {
+  overflow: auto;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+  overscroll-behavior: contain;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+.group h3 + .tiles {
   margin-top: 8px;
 }
-.pick .ic {
-  width: 60px;
+.tiles button {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: start;
+  padding: 10px 6px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 13px;
+  line-height: 1.2;
 }
-.pick [aria-current] {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
+.tiles button:hover {
+  background: var(--lift);
+}
+.tiles button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--lift);
+}
+.tiles .ic {
+  width: 68px;
+}
+.look {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 16px;
+}
+.look .body {
+  overflow: auto;
+  display: grid;
+  gap: 16px;
+  align-content: start;
 }
 textarea {
   width: 100%;
@@ -1070,6 +1209,37 @@ fieldset .full {
     gap: 16px;
   }
 }
+@media (max-width: 760px) {
+  .choice {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    height: calc(100dvh - 56px);
+    gap: 12px;
+  }
+  .look {
+    padding: 12px;
+    gap: 10px;
+  }
+  .look .body {
+    max-height: 36dvh;
+    gap: 10px;
+  }
+  .look .top .ic {
+    width: 56px;
+  }
+  .look .five {
+    grid-template-columns: repeat(5, 48px);
+  }
+  .choice .find select {
+    flex-basis: 45%;
+  }
+  .tiles {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
+  .tiles .ic {
+    width: 60px;
+  }
+}
 @media (max-width: 640px) {
   .goal {
     padding: 12px;
@@ -1132,9 +1302,6 @@ fieldset .full {
   }
   .seg.tabs button {
     flex: none;
-  }
-  .weapon {
-    grid-template-columns: minmax(0, 1fr);
   }
   .src {
     grid-template-columns: minmax(0, 1fr) auto;
