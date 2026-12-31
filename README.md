@@ -56,9 +56,13 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 - Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
 - Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
 
+## O que mudou no inventário
+
+Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock, used }`, em que `used` é o que saiu pelo próprio site desde a anterior. `changes`, no `logic.js`, compara duas datas e separa o que a pessoa ganhou, o que gastou no site e o que caiu sem registro (leitura errada ou algo que ela upou sem marcar).
+
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "have", "artFocus", "stock", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "have", "artFocus", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
 
 ## Atualizar para uma versão nova do jogo
 

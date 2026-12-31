@@ -977,3 +977,50 @@ test("plano da semana: hoje igual ao do dia, e o feito não se repete", () => {
   assert.ok(boss.length > 2);
   assert.equal(new Set(boss).size, boss.length);
 });
+
+test("leituras: separa o que ganhou, o que gastou no site e o que sumiu", () => {
+  const [g, b, p] = books;
+  let log = L.snapshot(
+    [],
+    { [g]: 10, [b]: 5 },
+    { [g]: 12, [b]: 5 },
+    "2026-12-20",
+  );
+  assert.deepEqual(
+    log.map((x) => x.at),
+    ["", "2026-12-20"],
+  );
+  assert.deepEqual(L.changes(log, 0, 1), {
+    gain: { [g]: 2 },
+    used: {},
+    lost: {},
+  });
+  // gastou 8 verdes no site (12 → 4); a nova leitura acha 9 verdes e 1 azul
+  log = L.snapshot(
+    log,
+    { [g]: 4, [b]: 5 },
+    { [g]: 9, [b]: 1, [p]: 3, 1: 0 },
+    "2026-12-28",
+  );
+  const c = L.changes(log, 1, 2);
+  assert.deepEqual(c, {
+    gain: { [g]: 5, [p]: 3 },
+    used: { [g]: 8 },
+    lost: { [b]: 4 },
+  });
+  assert.equal(log[2].stock[1], undefined);
+  // de ponta a ponta, soma as duas partes
+  assert.equal(L.changes(log, 0, 2).gain[g], 7);
+  // outra leitura no mesmo dia troca a anterior, sem perder o gasto
+  log = L.snapshot(
+    log,
+    { [g]: 9, [b]: 1, [p]: 3 },
+    { [g]: 9, [b]: 5, [p]: 3 },
+    "2026-12-28",
+  );
+  assert.equal(log.length, 3);
+  assert.deepEqual(L.changes(log, 1, 2).lost, {});
+  assert.deepEqual(L.changes(log, 1, 2).used, { [g]: 8 });
+  // primeira de todas, sem estoque antes
+  assert.equal(L.snapshot([], {}, { [g]: 1 }, "2026-12-20").length, 1);
+});

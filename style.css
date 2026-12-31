@@ -2076,3 +2076,13 @@ dialog ol {
   cursor: grab;
   touch-action: none;
 }
+
+.changes .gain .ic b {
+  color: var(--ok);
+}
+.changes .lost .ic b {
+  color: var(--hot);
+}
+.changes h3 {
+  margin-top: 6px;
+}

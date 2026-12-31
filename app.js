@@ -228,6 +228,7 @@
       oneOrder(a);
       checkFocus(a);
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
+      a.log = (Array.isArray(a.log) ? a.log : []).filter((x) => x && x.stock);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
     return d;
@@ -1176,8 +1177,62 @@
       `<p class="dim">${q ? "Nenhum material com esse nome." : "Nada do foco nesta aba."}</p>`
     );
   }
+  /** O dia no relógio da pessoa: "2026-12-31". */
+  const today = () => {
+    const d = new Date();
+    return [d.getFullYear(), d.getMonth() + 1, d.getDate()]
+      .map((n) => String(n).padStart(2, "0"))
+      .join("-");
+  };
+  /** "Atualizado há 9 dias", pela última leitura importada. */
+  function freshness() {
+    const last = acc().log[acc().log.length - 1];
+    if (!last || !last.at) return "";
+    const n = Math.round((Date.parse(today()) - Date.parse(last.at)) / 864e5);
+    return `<p class="dim">Atualizado ${n < 1 ? "hoje" : n === 1 ? "ontem" : `há ${n} dias`}</p>`;
+  }
+  /** O que mudou entre duas leituras; `just`: acabou de importar. */
+  function openChanges(i, j, just) {
+    const { log } = acc();
+    j = j ?? log.length - 1;
+    i = i ?? j - 1;
+    const c = L.changes(log, i, j);
+    const label = (x) =>
+      !x.at
+        ? "Antes"
+        : dayMonth(x.at) +
+          (x.at.slice(0, 4) === today().slice(0, 4)
+            ? ""
+            : " de " + x.at.slice(0, 4));
+    const pick = (name, now, from, to) =>
+      `<label>${name === "de" ? "De" : "Até"}<select data-log="${name}">${log
+        .map((x, n) => (n >= from && n <= to ? option(n, label(x), now) : ""))
+        .join("")}</select></label>`;
+    const order = TABS.map((t) => t[0]);
+    const part = (title, o, sign, cls) => {
+      const ids = Object.keys(o)
+        .filter((id) => DB.mats[id])
+        .sort(
+          (x, y) =>
+            order.indexOf(tabOf(x)) - order.indexOf(tabOf(y)) ||
+            (DB.mats[x].f ?? 1e3) - (DB.mats[y].f ?? 1e3) ||
+            x - y,
+        );
+      return ids.length
+        ? `<h3>${title}</h3><div class="ics ${cls}">${ids.map((id) => icon(id, sign + short(o[id]))).join("")}</div>`
+        : "";
+    };
+    const body =
+      part("Ganhou", c.gain, "+", "gain") +
+      part("Gastou no site", c.used, "−", "") +
+      part("Caiu sem registro", c.lost, "−", "lost");
+    open(`<div class="stack changes"><div class="row"><h2>O que mudou</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <fieldset>${pick("de", i, 0, log.length - 2)}${pick("ate", j, i + 1, log.length - 1)}</fieldset>
+      ${body || '<p class="dim">Nada mudou.</p>'}${just ? '<div class="row"><button type="button" class="btn" data-do="undo">Desfazer a importação</button></div>' : ""}</div>`);
+    dlg.classList.add("wide");
+  }
   const viewStock =
-    () => `<section class="tools"><div class="row"><h2>Estoque</h2><button type="button" class="btn push" data-do="import">Importar arquivo</button></div>
+    () => `<section class="tools"><div class="row"><h2>Estoque</h2>${freshness()}${acc().log.length > 1 ? '<button type="button" class="btn push" data-do="changes">O que mudou</button>' : ""}<button type="button" class="btn ${acc().log.length > 1 ? "" : "push"}" data-do="import">Importar arquivo</button></div>
     <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" />
     <div class="seg tabs">${TABS.map(([k, n]) => `<button type="button" data-do="tab" data-v="${k}" aria-pressed="${k === tab && !find.trim()}">${n}</button>`).join("")}</div>
     ${focusId() ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
@@ -1715,6 +1770,7 @@
           const old = a.stock;
           a.stock = Object.assign(all ? {} : clone(old), g.stock);
           keep.forEach((id) => (a.stock[id] = old[id]));
+          a.log = L.snapshot(a.log, old, a.stock, today());
         }
         for (const c of g.chars) {
           const h = (a.have[c.id] = a.have[c.id] || {});
@@ -1744,6 +1800,7 @@
         .join(" e ")
         .replace(/^p/, "P") + " em dia.",
     );
+    if (g.count && acc().log.length > 1) openChanges(null, null, true);
   }
   // ---------- Busca pelo UID (Enka.Network) ----------
   // O Enka não deixa outros sites lerem a resposta: ela abre em outra aba, e a
@@ -2321,6 +2378,7 @@
       }, `${n} ficou sem metas.`);
     },
     import: () => $("file").click(),
+    changes: () => openChanges(),
     replace: () => applyImport(true),
     mergein: () => applyImport(false),
     backup,
@@ -2328,6 +2386,7 @@
     takeshow: takeShowcase,
     undo: () => {
       $("toast").hidden = true;
+      if (dlg.open) dlg.close();
       if (undo) undo();
     },
   };
@@ -2391,6 +2450,12 @@
       readPiece();
       setRarity(draft.x, +t.value);
       return openPiece();
+    }
+    if (t.dataset.log) {
+      const [a, b] = [...dlg.querySelectorAll("[data-log]")].map(
+        (x) => +x.value,
+      );
+      return openChanges(a, Math.max(b, a + 1));
     }
     if (t.dataset.set) return setLevel(t.dataset.set, t.value);
     if (t.dataset.el)

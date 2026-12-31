@@ -257,6 +257,50 @@
     add(made, ids[k], 1);
     return true;
   }
+  // ---------- Leituras do inventário ----------
+  const KEEP = 40; // quantas ficam guardadas
+  /**
+   * Guarda a leitura do dia: { at, stock, used }. `used` é o que saiu do estoque
+   * pelo próprio site desde a leitura anterior. A primeira traz junto o estoque
+   * que já havia, sem data (`at: ""`). Duas no mesmo dia viram uma.
+   */
+  function snapshot(log, before, after, at) {
+    const full = (o) =>
+      Object.fromEntries(Object.entries(o).filter((x) => x[1] > 0));
+    const out = log.slice();
+    if (!out.length && Object.keys(full(before)).length)
+      out.push({ at: "", stock: full(before), used: {} });
+    const last = out[out.length - 1];
+    const used = {};
+    if (last)
+      for (const id in last.stock) {
+        const n = last.stock[id] - (before[id] || 0);
+        if (n > 0) used[id] = n;
+      }
+    if (last && last.at === at) {
+      for (const id in last.used) add(used, id, last.used[id]);
+      out.pop();
+    }
+    out.push({ at, stock: full(after), used });
+    return out.slice(-KEEP);
+  }
+  /**
+   * O que mudou da leitura `i` até a `j`: { gain, used, lost }. `lost` caiu sem
+   * passar pelo site: leitura errada ou algo que a pessoa upou e não marcou.
+   */
+  function changes(log, i, j) {
+    const used = {};
+    for (const x of log.slice(i + 1, j + 1)) merge(used, x.used || {});
+    const [a, b] = [log[i].stock, log[j].stock];
+    const gain = {};
+    const lost = {};
+    for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const n = (b[id] || 0) - (a[id] || 0) + (used[id] || 0);
+      if (n > 0) gain[id] = n;
+      if (n < 0) lost[id] = -n;
+    }
+    return { gain, used, lost };
+  }
   const expIn = (stock, table) =>
     table.reduce((s, [id, v]) => s + (stock[id] || 0) * v, 0);
   /** Gasta EXP em livros/minérios (dos maiores aos menores); devolve o que faltou. */
@@ -1526,6 +1570,8 @@
     weaponOf,
     take,
     takePlan,
+    snapshot,
+    changes,
     runsFor,
     summary,
     byChar,
