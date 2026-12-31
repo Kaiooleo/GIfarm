@@ -57,9 +57,16 @@ for (const m of fs
 const charOf = (k) => DB.chars.find((c) => c.k === k.split(":")[0]);
 
 // ---------- times ----------
-const dir = path.join(GC, "scripts/golden/configs");
-const teams = fs.readdirSync(dir).map((f) => {
-  const cfg = fs.readFileSync(path.join(dir, f), "utf8");
+// os do gcsim e, para quem não tem time lá, os de tools/gcsim/times
+const dirs = [
+  path.join(GC, "scripts/golden/configs"),
+  path.join(__dirname, "gcsim/times"),
+];
+const files = dirs.flatMap((d) =>
+  fs.readdirSync(d).map((f) => [f, path.join(d, f)]),
+);
+const teams = files.map(([f, at]) => {
+  const cfg = fs.readFileSync(at, "utf8");
   const names = [...cfg.matchAll(/^([a-z]+)\s+char\s/gm)].map((m) => m[1]);
   return { f, cfg, names, ks: names.map(ours) };
 });
@@ -254,23 +261,22 @@ const median = (a) => {
 
 // ---------- 1) o que cada time rende como está ----------
 const baseFile = path.join(TMP, "times.json");
-let base;
-if (fs.existsSync(baseFile)) base = JSON.parse(fs.readFileSync(baseFile));
-else {
-  const jobs = [];
-  for (const t of teams)
-    t.names.forEach((n, i) => {
-      if (t.ks[i])
-        jobs.push({
-          id: t.f + "|" + t.ks[i],
-          cfg: build(t, n, charOf(t.ks[i]), {}),
-          char: i,
-          n: 6,
-        });
-    });
-  base = run(jobs);
-  fs.writeFileSync(baseFile, JSON.stringify(base));
-}
+const base = fs.existsSync(baseFile)
+  ? JSON.parse(fs.readFileSync(baseFile))
+  : {};
+const jobs = [];
+for (const t of teams)
+  t.names.forEach((n, i) => {
+    if (t.ks[i] && !base[t.f + "|" + t.ks[i]])
+      jobs.push({
+        id: t.f + "|" + t.ks[i],
+        cfg: build(t, n, charOf(t.ks[i]), {}),
+        char: i,
+        n: 6,
+      });
+  });
+Object.assign(base, run(jobs));
+fs.writeFileSync(baseFile, JSON.stringify(base));
 
 // ---------- 2) armas e sets ----------
 const sets4 = DB.sets.filter((s) => (s.r || 5) === 5 && !s.p1);

@@ -54,11 +54,11 @@ Quatro abas: Resumo (status totais, talentos, constelações, passiva da arma e 
 
 `sim.js` traz o dano de cada arma e set, medido no [gcsim](https://github.com/genshinsim/gcsim). `tools/build-sim.js` roda as lutas e `tools/pack-sim.js` junta os resultados.
 
-- **Times:** os que vêm com o gcsim, com a rotação pronta. Cada personagem é testado em até três, os de maior dano, e vale a mediana. Um time que destoa dos outros fica de fora.
+- **Times:** os que vêm com o gcsim, com a rotação pronta, em que o personagem usa um set recomendado em `tips.js`. Cada um é testado em até três, os de maior dano, e vale a mediana. Quem não tem time lá usa os de `tools/gcsim/times`. Um time que destoa dos outros fica de fora.
 - **Medida:** o dano do próprio personagem quando ele faz ao menos 20% do dano do time; senão, o do time inteiro.
 - **Condições:** nível 90, 5 estrelas em C0 e R1, 4 estrelas em C6 e R5, artefatos padrão. Para cada arma, areia, tiara e subatributos são reajustados. Todas as variações usam as mesmas sementes.
 - **Conferência:** na Navia, com o mesmo time do KQM, 10 de 12 armas ficaram a menos de 2 pontos do guia.
-- **Executável:** `tools/gcsim/main.go` é compilado dentro do repositório do gcsim (AGPL-3.0). Só os números resultantes vão para o site.
+- **Executável:** `tools/gcsim/main.go` é compilado dentro do repositório do gcsim (AGPL-3.0). A Kachina ainda não está no projeto: vem da proposta [#2697](https://github.com/genshinsim/gcsim/pull/2697). Só os números resultantes vão para o site.
 
 ## Fases
 
