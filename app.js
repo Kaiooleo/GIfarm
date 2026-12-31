@@ -379,6 +379,19 @@
     const w = when[idx(p.id)];
     return `${p.lv && p.lv.ask ? lvText(p.lv.from, false, true) + " · " : ""}${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
   }
+  /** Categoria no Início e a posição nela: "Upando · 2º de 5". */
+  function place(i) {
+    const k = phaseOf(i);
+    const same = L.order(acc()).filter((n) => phaseOf(n) === k);
+    const at = acc().focus.indexOf(acc().plans[i].id);
+    const name = GROUPS.find((g) => g[0] === k)[1];
+    const bits = [
+      at >= 0 && `<b>${at ? "Na fila" : "Foco"}</b>`,
+      `<b>${name}</b>`,
+      k !== "done" && `<span>${same.indexOf(i) + 1}º de ${same.length}</span>`,
+    ];
+    return `<p class="place ${k}">${bits.filter(Boolean).join(" · ")}</p>`;
+  }
   function hero(id, buttons, side, slim) {
     const c = CH[id];
     const i = idx(id);
@@ -388,7 +401,7 @@
     const w = when[i];
     const set = setNames(p);
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}${slim ? " slim" : ""}">${back(id)}<div class="info">
-      <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
+      <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div>${slim ? place(i) : ""}</div>
       ${r.open ? meter(r.progress) : ""}
       <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set)}</b></span>` : ""}</div>
       <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei tudo</button>` : ""}${buttons}</div></div>${side || ""}</div>`;

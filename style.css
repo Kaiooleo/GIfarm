@@ -557,6 +557,27 @@ button.char {
   width: 84px;
   border-radius: 16px;
 }
+.hero .place {
+  margin-left: auto;
+  align-self: start;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #12141ab3;
+  font-size: 15px;
+}
+.hero .place b {
+  font-weight: 600;
+}
+.hero .place.up b {
+  color: var(--el);
+}
+.hero .place.done b {
+  color: var(--ok);
+}
+.hero .place span {
+  color: #d9dde9;
+}
+
 .hero.slim h1 {
   font-size: clamp(26px, 4vw, 34px);
 }
@@ -1700,6 +1721,12 @@ fieldset .full {
   }
   .goal {
     padding: 12px;
+  }
+  .hero.slim .who {
+    flex-wrap: wrap;
+  }
+  .hero .place {
+    margin-left: 0;
   }
   .aim {
     grid-template-columns: minmax(0, 1fr) auto;
