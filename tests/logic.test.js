@@ -1062,3 +1062,29 @@ test("dicas: personagens, armas, sets e status existem e o guia tem link", () =>
     }
   }
 });
+
+test("simulações: armas e sets existem, do melhor (100) ao pior", () => {
+  const SIM = require("../sim.js");
+  for (const [k, s] of Object.entries(SIM)) {
+    const c = DB.chars.find((x) => x.k === k.split(":")[0]);
+    assert.ok(c, k);
+    assert.ok(["char", "team"].includes(s.by) && s.teams.length, k);
+    for (const list of [s.wp, s.set]) {
+      const v = list.map((x) => x[1]);
+      assert.equal(v[0], 100, k);
+      assert.deepEqual(
+        v,
+        [...v].sort((a, b) => b - a),
+        k,
+      );
+    }
+    for (const [w] of s.wp)
+      assert.equal(DB.weapons.find((x) => x.k === w).w, c.w, k + ": " + w);
+    for (const [ids] of s.set)
+      for (const id of ids)
+        assert.ok(
+          DB.sets.some((x) => x.id === id),
+          k + ": " + id,
+        );
+  }
+});

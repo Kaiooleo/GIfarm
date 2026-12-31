@@ -1231,6 +1231,9 @@ button:disabled {
 .tips .sheet div > span small {
   display: block;
 }
+.tips .sheet div > span {
+  min-width: min-content;
+}
 .tips .sheet b {
   min-width: 0;
   font-size: 17px;
@@ -1919,6 +1922,14 @@ fieldset .full {
   }
   .tips {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* no celular: metas, simulado e só depois os guias */
+  .tips .guides {
+    display: grid;
+    order: 1;
+  }
+  .tips .from {
+    order: 2;
   }
   .sum .sheet {
     order: -1;

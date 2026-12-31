@@ -1135,4 +1135,1090 @@
       [[15001], 0],
     ],
   },
+  raidenshogun: {
+    src: [
+      ["Game8 (JP)", "https://game8.jp/genshin/395522", "dez/2026"],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/287125",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/317969",
+        "dez/2026",
+      ],
+    ],
+    goal: [
+      ["enerRech_", 260, 300, "com Selo da Insulação"],
+      ["eleMas", 800, 0, "em Superflorescimento", true],
+    ],
+    main: [
+      "Recarga; em Superflorescimento, Proficiência",
+      "ATQ; com Bennett, Dano Electro; em Superflorescimento, Proficiência",
+      "Crítico; em Superflorescimento, Proficiência",
+    ],
+    subs: "Recarga até a meta, Crítico, ATQ",
+    wp: [
+      ["engulfinglightning", 0],
+      ["thecatch", 0],
+      ["dragonsbane", 0, 0, "em Superflorescimento"],
+      ["kitaincrossspear", 0, 0, "em Superflorescimento"],
+    ],
+    set: [
+      [[15020], 0],
+      [[15041], 0, "em Carga Lunar"],
+      [[15031], 0, "só com Furina"],
+      [[15028], 0, "em Superflorescimento"],
+    ],
+  },
+  bennett: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230381",
+        "dez/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga ou Vida", "Vida ou Dano Pyro", "Cura ou Crítico"],
+    subs: "Recarga, Crítico, ATQ",
+    wp: [
+      ["skywardblade", 0],
+      ["mistsplitterreforged", 0],
+      ["peakpatrolsong", 0],
+      ["freedomsworn", 0],
+      ["sapwoodblade", 0],
+      ["absolution", 0],
+      ["aquilafavonia", 0],
+      ["fleuvecendreferryman", 0],
+      ["favoniussword", 0],
+    ],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[10007], 0, "em Vaporização ou Fusão"],
+      [[15006], 0, "para o dano dele"],
+      [[15031], 0, "para o dano dele, com Furina"],
+    ],
+  },
+  mona: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230377",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/320303",
+        "dez/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["Recarga; acima de 200%, ATQ", "ATQ ou Dano Hydro", "Crítico"],
+    subs: "Recarga, Crítico, ATQ",
+    wp: [
+      ["thrillingtalesofdragonslayers", 0, 0, "com atacante que usa ATQ"],
+      ["favoniuscodex", 0, 0, "se falta Recarga"],
+      ["prototypeamber", 0],
+      ["hakushinring", 0, 0, "com Electro"],
+      ["thewidsith", 0, 0, "para o dano dela"],
+    ],
+    set: [
+      [[15007], 0],
+      [[15045], 0, "com a Tarefa da Bruxa feita"],
+      [[10007], 0, "em Vaporização"],
+      [[15020], 0],
+    ],
+  },
+  chevreuse: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/424395",
+        "nov/2026",
+      ],
+    ],
+    goal: [["hp", 40000, 0, "para o bônus máximo de ATQ"]],
+    main: ["Vida ou Recarga", "Vida", "Vida, Cura ou Crítico"],
+    subs: "Vida, Recarga, Crítico, ATQ",
+    wp: [
+      ["symphonistofscents", 0],
+      ["favoniuslance", 0],
+      ["dialoguesofthedesertsages", 0],
+      ["blacktassel", 0],
+      ["staffofhoma", 0],
+      ["deathmatch", 0],
+      ["rightfulreward", 0],
+    ],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15033], 0],
+      [[15017, 15030], 0, "se falta Vida"],
+    ],
+  },
+  charlotte: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/398291",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/423907",
+        "mai/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["Recarga", "ATQ", "Cura"],
+    subs: "Recarga, ATQ",
+    wp: [],
+    set: [
+      [[15007], 0, "com atacante que usa ATQ"],
+      [[15037], 0],
+      [[15020, 15001], 0],
+      [[15022], 0],
+    ],
+  },
+  yaoyao: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/378309",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/384730",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Vida", "Vida", "Cura"],
+    subs: "Vida, Recarga",
+    wp: [
+      ["favoniuslance", 0],
+      ["blacktassel", 0, 0, "se a Recarga já dá"],
+    ],
+    set: [
+      [[15025], 0, "se ninguém mais usa"],
+      [[15017], 0, "com atacante que usa ATQ"],
+      [[15028], 0, "com Nilou"],
+      [[15022], 0],
+    ],
+  },
+  ororon: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/456746",
+        "nov/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/473577",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ ou Recarga", "Dano Electro", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [
+      ["elegyfortheend", 0],
+      ["favoniuswarbow", 0],
+      ["aquasimulacra", 0, 0, "para o dano dele"],
+    ],
+    set: [
+      [[15037], 0],
+      [[15005, 15001], 0, "até fechar o Pergaminho"],
+    ],
+  },
+  emilie: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/452208",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/459078",
+        "out/2026",
+      ],
+    ],
+    goal: [["atk", 2400, 0, "para o bônus máximo"]],
+    main: ["ATQ", "Dano Dendro", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15036], 0],
+      [[15025], 0, "se ninguém mais usa"],
+      [[15032], 0, "até fechar os outros"],
+    ],
+  },
+  chongyun: {
+    src: [["Game8 (JP)", "https://game8.jp/genshin/352621", "dez/2026"]],
+    goal: [],
+    main: ["ATQ ou Proficiência", "Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Proficiência, Recarga",
+    wp: [],
+    set: [[[15020], 0, "fora de campo"]],
+  },
+  lisa: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230388",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/422529",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: [
+      "ATQ, Proficiência ou Recarga; em Superflorescimento, Proficiência",
+      "Dano Electro; em Superflorescimento, Proficiência",
+      "Crítico; em Superflorescimento, Proficiência",
+    ],
+    subs: "Crítico, Recarga, Proficiência, ATQ",
+    wp: [],
+    set: [
+      [[15026], 0, "com Dendro"],
+      [[15005], 0, "como dano principal"],
+    ],
+  },
+  barbara: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230386",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/402833",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: [
+      "Vida; em Florescimento, Proficiência",
+      "Vida; em Florescimento, Proficiência",
+      "Cura; em Florescimento, Proficiência",
+    ],
+    subs: "Vida, Recarga",
+    wp: [],
+    set: [
+      [[15022], 0],
+      [[15028], 0, "em Florescimento, com Nilou"],
+      [[14004], 0, "só para curar"],
+      [[15003], 0, "como dano principal"],
+    ],
+  },
+  kaeya: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230387",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/391382",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ ou Recarga", "Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga, Proficiência",
+    wp: [],
+    set: [
+      [[15020], 0],
+      [[14001], 0, "em Congelamento"],
+    ],
+  },
+  diluc: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230385",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/393770",
+        "out/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ ou Proficiência", "Dano Pyro", "Crítico"],
+    subs: "Crítico, ATQ, Proficiência",
+    wp: [],
+    set: [
+      [[15006], 0],
+      [[15031], 0, "só com Furina"],
+      [[15026], 0, "em Vaporização"],
+      [[15006, 15001], 0],
+    ],
+  },
+  razor: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230384",
+        "out/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/423763",
+        "out/2026",
+      ],
+    ],
+    goal: [["critRate_", 60]],
+    main: ["ATQ", "ATQ ou Dano Electro", "Crítico"],
+    subs: "Crítico, ATQ, Proficiência, Recarga",
+    wp: [],
+    set: [
+      [[15044], 0, "em Sobrecarga ou Carga Lunar"],
+      [[15031], 0, "em dano físico"],
+      [[15026], 0, "só com Proficiência"],
+    ],
+  },
+  amber: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230389",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/404252",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Proficiência, ATQ ou Recarga", "Dano Pyro", "Crítico"],
+    subs: "Crítico, Proficiência, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[10007], 0, "como suporte"],
+      [[15007], 0, "como suporte, se ninguém mais usa"],
+      [[15006], 0, "como dano principal"],
+      [[15003], 0, "como dano principal"],
+    ],
+  },
+  ningguang: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230374",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/392448",
+        "nov/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ", "Dano Geo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15034], 0],
+      [[15041], 0, "em Cristalização Lunar"],
+      [[15031], 0, "só com Furina"],
+      [[15007], 0, "fora de campo"],
+    ],
+  },
+  noelle: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/397324",
+        "nov/2026",
+      ],
+    ],
+    goal: [],
+    main: ["DEF", "Dano Geo", "Crítico"],
+    subs: "Crítico, Recarga, DEF",
+    wp: [
+      ["redhornstonethresher", 0],
+      ["favoniusgreatsword", 0],
+    ],
+    set: [[[15021], 0]],
+  },
+  qiqi: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230370",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/422780",
+        "dez/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["ATQ ou Recarga", "ATQ", "ATQ ou Taxa Crítica"],
+    subs: "Recarga, ATQ",
+    wp: [],
+    set: [
+      [[15017], 0],
+      [[15007], 0, "se ninguém mais usa"],
+      [[15022], 0],
+    ],
+  },
+  xinyan: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/235610",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/425910",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga ou DEF", "Dano Físico ou Dano Pyro", "Crítico"],
+    subs: "Crítico, Recarga",
+    wp: [],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15006], 0, "em Vaporização ou Fusão"],
+      [[15008, 15018], 0, "em dano físico"],
+      [[15020], 0],
+    ],
+  },
+  yanfei: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/270102",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/388135",
+        "nov/2026",
+      ],
+    ],
+    goal: [["critRate_", 70]],
+    main: ["ATQ", "Dano Pyro", "Taxa Crítica"],
+    subs: "Crítico, ATQ",
+    wp: [],
+    set: [
+      [[15006], 0],
+      [[15031], 0, "só com Furina"],
+      [[15026], 0, "em Sobrecarga ou Germinação"],
+    ],
+  },
+  sayu: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/281894",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/406441",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: [
+      "Recarga ou Proficiência",
+      "ATQ ou Proficiência",
+      "Cura ou Proficiência",
+    ],
+    subs: "Recarga, ATQ, Proficiência",
+    wp: [],
+    set: [
+      [[15002], 0],
+      [[14004], 0, "só para curar"],
+    ],
+  },
+  gorou: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/348127",
+        "ago/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga", "DEF", "Taxa Crítica ou DEF"],
+    subs: "Recarga, Crítico, DEF",
+    wp: [["favoniuswarbow", 0]],
+    set: [[[15020, 15021], 0]],
+  },
+  kujousara: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/287122",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/324215",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga ou ATQ", "Dano Electro", "Crítico"],
+    subs: "Recarga, Crítico, ATQ",
+    wp: [
+      ["skywardharp", 0],
+      ["alleyhunter", 0],
+      ["mouunsmoon", 0],
+      ["elegyfortheend", 0],
+      ["sacrificialbow", 0],
+    ],
+    set: [
+      [[15020], 0],
+      [[15007], 0, "se ninguém mais usa"],
+    ],
+  },
+  shikanoinheizou: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/344025",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/351785",
+        "jun/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ", "Dano Anemo", "Crítico"],
+    subs: "Crítico, ATQ, Proficiência",
+    wp: [],
+    set: [
+      [[15002], 0],
+      [[15032], 0, "para o dano da Habilidade"],
+      [[15027], 0, "como dano principal"],
+      [[15002, 15001], 0, "se outro usa Sombra Verde"],
+    ],
+  },
+  kirara: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/394856",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/400604",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Vida", "Vida", "Vida"],
+    subs: "Vida",
+    wp: [],
+    set: [
+      [[15017, 15030], 0, "para o escudo"],
+      [[15025], 0, "com Dendro, melhor na C4"],
+      [[15007], 0, "se ninguém mais usa"],
+      [[15020], 0, "para o dano dela"],
+    ],
+  },
+  aloy: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/288521",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/522551",
+        "jul/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ", "Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15020], 0],
+      [[14001], 0, "em Congelamento"],
+      [[15007], 0, "fora de campo"],
+    ],
+  },
+  collei: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/351605",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/360187",
+        "dez/2026",
+      ],
+    ],
+    goal: [["enerRech_", 160]],
+    main: [
+      "Recarga; acima de 160%, ATQ ou Proficiência",
+      "Dano Dendro",
+      "Crítico",
+    ],
+    subs: "Recarga até a meta, Crítico, ATQ",
+    wp: [],
+    set: [
+      [[15025], 0, "se ninguém mais usa"],
+      [[15020], 0, "se outro usa Memórias da Floresta"],
+      [[15026], 0, "em Florescimento, com Nilou"],
+    ],
+  },
+  dori: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/351606",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/362758",
+        "mai/2026",
+      ],
+    ],
+    goal: [["enerRech_", 160]],
+    main: [
+      "Vida ou Recarga; como dano, ATQ ou Proficiência",
+      "Vida; como dano, Dano Electro",
+      "Vida ou Cura; como dano, Crítico",
+    ],
+    subs: "Vida, Recarga",
+    wp: [],
+    set: [
+      [[15022, 15020], 0],
+      [[15022], 0],
+      [[15007], 0, "se ninguém mais usa"],
+      [[15005], 0, "C6, como dano principal"],
+    ],
+  },
+  candace: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/360000",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/365795",
+        "mai/2026",
+      ],
+    ],
+    goal: [["enerRech_", 180]],
+    main: ["Vida; abaixo de 180% de Recarga, Recarga", "Vida", "Vida"],
+    subs: "Vida, Recarga",
+    wp: [],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15014], 0, "só com Xilonen"],
+      [[15037], 0],
+      [[15020, 15017], 0, "se falta Recarga"],
+    ],
+  },
+  dehya: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/353779",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/390109",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Vida ou ATQ", "Dano Pyro ou Vida", "Crítico ou Vida"],
+    subs: "Vida, Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15017], 0, "como suporte"],
+      [[15020], 0, "para o dano dela, melhor na C1"],
+      [[15025], 0, "em Queimadura"],
+    ],
+  },
+  mika: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/363812",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/392813",
+        "mar/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["Recarga ou Vida", "Vida", "Cura ou Vida"],
+    subs: "Recarga, Vida",
+    wp: [],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15017, 15020], 0],
+      [[15022], 0],
+    ],
+  },
+  kaveh: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/370602",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/397126",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga", "Proficiência", "Proficiência"],
+    subs: "Proficiência, Recarga",
+    wp: [],
+    set: [
+      [[15026], 0],
+      [[15042], 0, "com Lauma"],
+      [[15028], 0],
+      [[15025], 0],
+    ],
+  },
+  lynette: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/407246",
+        "dez/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ ou Recarga", "Dano Anemo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15002], 0],
+      [[15031], 0, "C6, como dano principal"],
+      [[15002, 15001], 0],
+      [[15007], 0, "se outro usa Sombra Verde"],
+    ],
+  },
+  freminet: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/407247",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/416081",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ", "Dano Físico; em time Cryo, Dano Cryo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [],
+    set: [
+      [[15018], 0, "em dano físico"],
+      [[15031], 0, "só com Furina"],
+      [[14001], 0, "em Congelamento"],
+    ],
+  },
+  gaming: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/430618",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/435181",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Proficiência ou ATQ", "Dano Pyro", "Crítico"],
+    subs: "Crítico, Proficiência, ATQ",
+    wp: [],
+    set: [
+      [[15006], 0, "com arma de crítico"],
+      [[15031], 0],
+      [[15039], 0],
+      [[15026], 0, "em Vaporização"],
+    ],
+  },
+  sethos: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/445005",
+        "out/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/452260",
+        "jul/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Proficiência", "Dano Electro", "Crítico"],
+    subs: "Proficiência, Crítico, ATQ",
+    wp: [
+      ["hunterspath", 0],
+      ["slingshot", 0],
+    ],
+    set: [
+      [[15003], 0],
+      [[15041], 0, "em Carga Lunar"],
+      [[15026], 0],
+    ],
+  },
+  kachina: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/456741",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/461574",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga ou DEF", "Dano Geo ou DEF", "Crítico"],
+    subs: "Recarga, Crítico, DEF",
+    wp: [
+      ["favoniuslance", 0],
+      ["footprintoftherainbow", 0],
+    ],
+    set: [
+      [[15037], 0, "se ninguém mais usa"],
+      [[15032], 0, "para o dano dela"],
+      [[15021], 0],
+      [[15038], 0, "como dano principal"],
+    ],
+  },
+  lanyan: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/475431",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/482594",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ", "ATQ ou Dano Anemo", "ATQ ou Crítico"],
+    subs: "ATQ, Crítico",
+    wp: [],
+    set: [
+      [[15002], 0],
+      [[15007], 0, "em time sem Pyro, Hydro, Electro ou Cryo"],
+      [[15019, 15001], 0, "só para o escudo"],
+    ],
+  },
+  yumemizukimizuki: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/481253",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/484180",
+        "dez/2026",
+      ],
+    ],
+    goal: [],
+    main: [
+      "Proficiência ou Recarga",
+      "Proficiência",
+      "Proficiência; em Redemoinho Estelar, Crítico",
+    ],
+    subs: "Proficiência, Recarga",
+    wp: [
+      ["sunnymorningsleepin", 0],
+      ["sacrificialfragments", 0],
+    ],
+    set: [
+      [[15002], 0],
+      [[15026], 0, "em Redemoinho Estelar"],
+      [[15047], 0, "em Redemoinho Estelar"],
+    ],
+  },
+  ifa: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/468168",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/496484",
+        "dez/2026",
+      ],
+    ],
+    goal: [],
+    main: [
+      "Proficiência; como dano, ATQ",
+      "Proficiência; como dano, Dano Anemo",
+      "Proficiência ou Cura; como dano, Dano Crítico",
+    ],
+    subs: "Proficiência; como dano, Crítico e ATQ",
+    wp: [],
+    set: [
+      [[15002], 0],
+      [[15037], 0, "se ninguém mais usa"],
+      [[15038], 0, "C6, como dano principal"],
+    ],
+  },
+  dahlia: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/495234",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/502788",
+        "ago/2026",
+      ],
+    ],
+    goal: [["hp", 40000, 0, "para o bônus máximo de velocidade"]],
+    main: ["Vida", "Vida", "Vida"],
+    subs: "Vida, Recarga",
+    wp: [["favoniussword", 0]],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15037], 0],
+      [[15017, 15020], 0],
+    ],
+  },
+  aino: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/510856",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/517869",
+        "dez/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Proficiência ou Recarga", "Proficiência", "Crítico"],
+    subs: "Recarga, Crítico, Proficiência, ATQ",
+    wp: [],
+    set: [
+      [[15042], 0],
+      [[15007], 0, "com atacante que usa ATQ"],
+      [[10007], 0, "em time de reação"],
+    ],
+  },
+  jahoda: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/510861",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/532482",
+        "set/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["Recarga ou ATQ", "ATQ", "Taxa Crítica ou Cura"],
+    subs: "Recarga, ATQ, Crítico, Proficiência",
+    wp: [
+      ["elegyfortheend", 0],
+      ["favoniuswarbow", 0],
+    ],
+    set: [
+      [[15002], 0],
+      [[15042], 0, "em time sem Pyro, Hydro, Electro ou Cryo"],
+      [[10007], 0],
+    ],
+  },
+  vesna: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/565510",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/577996",
+        "dez/2026",
+      ],
+    ],
+    goal: [["atk", 2000]],
+    main: ["ATQ", "ATQ", "Crítico"],
+    subs: "Crítico, ATQ, Recarga, Proficiência",
+    wp: [
+      ["beyondthechrysalis", 0],
+      ["emberwell", 0],
+    ],
+    set: [[[15047], 0]],
+  },
+  alyosha: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/565494",
+        "dez/2026",
+      ],
+    ],
+    goal: [["enerRech_", 200]],
+    main: ["Recarga", "ATQ ou Dano Electro", "Crítico"],
+    subs: "Recarga, Crítico, ATQ",
+    wp: [],
+    set: [
+      [[15007], 0, "se ninguém mais usa"],
+      [[15048], 0, "em Supercondutor Estelar"],
+    ],
+  },
 }));

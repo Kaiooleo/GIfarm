@@ -48,6 +48,16 @@ Quatro abas: Resumo (status totais, talentos, constelações, passiva da arma e 
 
 `tips.js` é escrito à mão, a partir dos guias citados em cada personagem (KQM, Icy Veins, Rackoon e os asiáticos GameWith, Kamigame, Game8, TapTap e Bahamut), com a versão do jogo em que o guia foi feito. Na tela, a primeira arma e o primeiro set valem 100% e os outros são comparados com eles; o guia pode usar outra base. As porcentagens valem para o time indicado. Quando o guia só dá a ordem, a lista mostra posições, sem porcentagem.
 
+### Porcentagens simuladas
+
+`sim.js` traz o dano de cada arma e set, medido no [gcsim](https://github.com/genshinsim/gcsim). `tools/build-sim.js` roda as lutas e `tools/pack-sim.js` junta os resultados.
+
+- **Times:** os que vêm com o gcsim, com a rotação pronta. Cada personagem é testado em até três, os de maior dano, e vale a mediana. Um time que destoa dos outros fica de fora.
+- **Medida:** o dano do próprio personagem quando ele faz ao menos 20% do dano do time; senão, o do time inteiro.
+- **Condições:** nível 90, 5 estrelas em C0 e R1, 4 estrelas em C6 e R5, artefatos padrão. Para cada arma, areia, tiara e subatributos são reajustados. Todas as variações usam as mesmas sementes.
+- **Conferência:** na Navia, com o mesmo time do KQM, 10 de 12 armas ficaram a menos de 2 pontos do guia.
+- **Executável:** `tools/gcsim/main.go` é compilado dentro do repositório do gcsim (AGPL-3.0). Só os números resultantes vão para o site.
+
 ## Fases
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.
@@ -94,4 +104,4 @@ A versão de cada set e arma vem da genshin-db; a data de cada versão fica em `
 
 ## Créditos
 
-Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). Retratos e cartões: [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial. O ícone é um recorte da arte de desejo da Navia (paimon.moe, `characters/full/navia.png`).
+Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). Retratos e cartões: [Genshin Optimizer](https://github.com/frzyc/genshin-optimizer). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial. As simulações usam o [gcsim](https://gcsim.app). O ícone é um recorte da arte de desejo da Navia (paimon.moe, `characters/full/navia.png`).

@@ -15,6 +15,7 @@ const CORE = [
   "stats.js",
   "enka.js",
   "tips.js",
+  "sim.js",
   "logic.js",
   "app.js",
   "manifest.webmanifest",

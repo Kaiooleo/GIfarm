@@ -5,6 +5,7 @@
   const L = window.Farm;
   const ST = window.STATS;
   const TIPS = window.TIPS;
+  const SIM = window.SIM;
   const EK = window.ENKA;
   const KEY = "genshin-farm:data";
   const $ = (id) => document.getElementById(id);
@@ -1381,11 +1382,13 @@
   }
   /** Dicas: metas de status, armas e sets dos guias, ao lado do que ele usa. */
   function partTips(p) {
-    const tip = TIPS[CH[p.id].k];
-    if (!tip) return `<p class="dim">Ainda sem dicas.</p>`;
+    const c = CH[p.id];
+    const tip = TIPS[c.k];
+    const sim = SIM[c.vars ? c.k + ":" + elOf(p.id) : c.k];
+    if (!tip && !sim) return `<p class="dim">Ainda sem dicas.</p>`;
     const { total } = sheetOf(p);
     const any = Object.keys(piecesOf(p)).length;
-    const goals = tip.goal
+    const goals = (tip ? tip.goal : [])
       .map(([k, a, b, when, extra]) => {
         const v = total[k] || 0;
         const unit = L.isPct(k) ? "%" : "";
@@ -1395,7 +1398,7 @@
         return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${ok ? "yes" : extra ? "" : "not"}">${statText(k, v)}</em> / ${goal}</b></div>`;
       })
       .join("");
-    const mains = ["Areia", "Cálice", "Tiara"]
+    const mains = (tip ? ["Areia", "Cálice", "Tiara"] : [])
       .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
       .join("");
     // tudo em relação ao primeiro da lista, que vale 100%
@@ -1441,29 +1444,80 @@
         };
       });
     const on = L.setsOn(piecesOf(p));
-    const sets = tip.set.map(([ids, v, note]) => {
-      const all = ids.map(setById);
-      const need = ids.length > 1 ? 2 : 4;
-      return {
-        v,
-        mine: ids.every((id) => on.some(([s, c]) => s === id && c >= need)),
-        n: all.map((s) => s.n).join(" + "),
-        pic: `<div class="ics">${all.map((s) => setPic(s)).join("")}</div>`,
-        sub: [
-          ids.length > 1 ? "2 + 2 peças" : "4 peças",
-          note,
-          // Selo da Insulação: 25% da Recarga vira Dano do Supremo, até 75%
-          ids.length === 1 &&
-            ids[0] === 15020 &&
-            `com a sua Recarga, +${pct(Math.min(0.75, total.enerRech_ / 4))} no Supremo (máx. 75%)`,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-      };
-    });
+    const sets = (all4) =>
+      all4.map(([ids, v, note]) => {
+        const all = ids.map(setById);
+        const need = ids.length > 1 ? 2 : 4;
+        return {
+          v,
+          mine: ids.every((id) => on.some(([s, c]) => s === id && c >= need)),
+          n: all.map((s) => s.n).join(" + "),
+          pic: `<div class="ics">${all.map((s) => setPic(s)).join("")}</div>`,
+          sub: [
+            ids.length > 1 ? "2 + 2 peças" : "4 peças",
+            note,
+            // Selo da Insulação: 25% da Recarga vira Dano do Supremo, até 75%
+            ids.length === 1 &&
+              ids[0] === 15020 &&
+              `com a sua Recarga, +${pct(Math.min(0.75, total.enerRech_ / 4))} no Supremo (máx. 75%)`,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
+      });
     const box = (h, html, side) =>
       `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
-    return `<div class="tips"><div class="side">${goals ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "") : ""}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(arms(tip.wp), 5), tip.team)}${tip.wp2 ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team) : ""}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
+    // simulado: 5 estrelas em R1, as outras em R5
+    const tested = sim
+      ? box(
+          "Armas",
+          list(
+            arms(
+              sim.wp.map(([k, v]) => [
+                k,
+                DB.weapons.find((w) => w.k === k).r === 5 ? 1 : 5,
+                v,
+              ]),
+            ),
+            6,
+          ),
+          sim.by === "team" ? "Simulado, dano do time" : "Simulado",
+        ) +
+        box(
+          "Sets",
+          list(sets(sim.set), 4),
+          sim.by === "team" ? "Simulado, dano do time" : "Simulado",
+        )
+      : "";
+    const guide = sim ? " nos guias" : "";
+    const guides = tip
+      ? (tip.wp.length
+          ? box("Armas" + guide, list(arms(tip.wp), 5), tip.team)
+          : "") +
+        (tip.wp2 && !sim
+          ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team)
+          : "") +
+        box("Sets" + guide, list(sets(tip.set), 3))
+      : "";
+    const main = tip
+      ? (goals
+          ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")
+          : "") +
+        box(
+          "Atributos principais",
+          mains +
+            `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`,
+        )
+      : "";
+    const from = [
+      ...(tip ? tip.src : []).map(
+        ([n, url, v]) =>
+          `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`,
+      ),
+      sim &&
+        `<a href="https://gcsim.app" target="_blank" rel="noopener">gcsim</a> com ${sim.teams.map((t) => t.map((id) => esc(CH[id].n)).join(", ")).join("; ")}`,
+    ].filter(Boolean);
+    return `<div class="tips"><div class="side">${main}${sim && guides ? `<div class="side guides">${guides}</div>` : ""}</div><div class="side">${sim ? tested : guides}</div><p class="dim from">${from.join(" · ")}</p></div>`;
   }
 
   function partSum(p) {

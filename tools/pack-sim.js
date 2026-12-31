@@ -1,0 +1,78 @@
+/*
+ * Junta o rascunho de build-sim.js em sim.js:
+ *   node tools/pack-sim.js <pasta de rascunho>
+ * Por personagem: a mediana entre os times, com a melhor opção valendo 100.
+ * Um time que destoa muito dos outros (rotação que trava) fica de fora.
+ */
+const fs = require("fs");
+const path = require("path");
+const DB = require("../data.js");
+const dir = process.argv[2];
+
+const median = (a) => {
+  const b = [...a].sort((x, y) => x - y);
+  const m = b.length >> 1;
+  return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+};
+/** Cada opção sobre a média das cinco melhores daquele time. */
+const level = (o) => {
+  const top = Object.values(o)
+    .sort((a, b) => b - a)
+    .slice(0, 5);
+  const m = top.reduce((a, b) => a + b, 0) / top.length;
+  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v / m]));
+};
+function merge(list) {
+  const rows = list.map(level);
+  const ids = [...new Set(rows.flatMap(Object.keys))];
+  const out = [];
+  for (const id of ids) {
+    // quem não passou da primeira etapa num time fica abaixo do pior dele
+    const v = rows.map((r) => r[id] || Math.min(...Object.values(r)));
+    out.push([id, median(v)]);
+  }
+  out.sort((a, b) => b[1] - a[1]);
+  return out.map(([id, v]) => [id, Math.round((v / out[0][1]) * 1000) / 10]);
+}
+/** Distância média de um time ao que os outros dizem, em pontos. */
+function odd(list) {
+  const m = new Map(merge(list));
+  return list.map((o) => {
+    const l = level(o);
+    const k = Object.keys(l).filter((x) => m.has(x));
+    const f = median(k.map((x) => m.get(x) / l[x]));
+    return k.reduce((a, x) => a + Math.abs(l[x] * f - m.get(x)), 0) / k.length;
+  });
+}
+
+const res = {};
+for (const f of fs.readdirSync(dir).sort()) {
+  if (f === "times.json" || !f.endsWith(".json")) continue;
+  const r = JSON.parse(fs.readFileSync(path.join(dir, f)));
+  let ts = r.teams.filter((t) => Object.keys(t.wp).length > 3);
+  if (!ts.length) continue;
+  if (ts.length > 2) {
+    const d = odd(ts.map((t) => t.wp));
+    const kept = ts.filter((_, i) => d[i] < 8);
+    if (kept.length) ts = kept;
+  }
+  const idOf = (k) => DB.chars.find((c) => c.k === k.split(":")[0]).id;
+  res[r.k] = {
+    by: r.metric,
+    teams: ts.map((t) => t.ks.filter((k) => k && k !== r.k).map(idOf)),
+    wp: merge(ts.map((t) => t.wp)),
+    set: merge(ts.map((t) => t.st))
+      .slice(0, 14)
+      .map(([id, v]) => [id.split("+").map(Number), v]),
+  };
+}
+fs.writeFileSync(
+  path.join(__dirname, "../sim.js"),
+  `/* gerado por tools/build-sim.js e tools/pack-sim.js, com o gcsim */
+(function (root, d) {
+  if (typeof module === "object" && module.exports) module.exports = d;
+  else root.SIM = d;
+})(typeof self !== "undefined" ? self : this, ${JSON.stringify(res)});
+`,
+);
+console.log(Object.keys(res).length, "personagens");
