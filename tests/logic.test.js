@@ -648,3 +648,19 @@ test("constelações que mudam a ficha", () => {
     total("citlali", "thrillingtalesofdragonslayers", { cons }).total.eleMas;
   near(c(2) - c(1), 125);
 });
+
+test("os sets são identificados pelas peças", () => {
+  const f = (...sets) =>
+    L.detectSets(
+      Object.fromEntries(
+        sets.map((s, i) => [Object.keys(L.SLOTS)[i], s && { set: s }]),
+      ),
+    );
+  assert.deepEqual(f(1, 1, 1, 1, 2), [1]);
+  assert.deepEqual(f(1, 2, 1, 2, 1), [1, 2]);
+  assert.deepEqual(f(2, 1, 1, 2, 3), [2, 1]);
+  assert.deepEqual(f(1, 1, 1), [1]);
+  assert.deepEqual(f(1), [1]);
+  assert.equal(f(1, 2), null);
+  assert.equal(f(), null);
+});

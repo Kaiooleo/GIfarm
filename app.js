@@ -549,6 +549,18 @@
         : ""
     }<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Trocar</button></div>`;
   }
+  /** Põe na build os sets que as peças formam. */
+  function useDetected(p) {
+    const d = L.detectSets(piecesOf(p));
+    if (!d) return;
+    p.art.set = d[0];
+    delete p.art.mix;
+    delete p.art.set2;
+    if (d[1]) {
+      p.art.mix = true;
+      p.art.set2 = d[1];
+    }
+  }
   /** O set da build: um de 4 peças ou dois de 2. */
   function setBox(p) {
     const s = setOf(p);
@@ -565,14 +577,22 @@
           `<button type="button" data-do="mix" data-v="${p.id}:${k}" aria-pressed="${!!k === mix}">${n}</button>`,
       )
       .join("")}</div>`;
+    const found = L.detectSets(piecesOf(p));
+    const same =
+      found && [...found].sort().join() === [...L.setsOf(p)].sort().join();
+    const tip = !found
+      ? ""
+      : same
+        ? '<p class="dim">Identificado pelas peças</p>'
+        : `<div class="row tip"><span>Pelas peças: <b>${esc(found.map((x) => setById(x).n).join(" + "))}</b></span><button type="button" class="btn push" data-do="detect" data-v="${p.id}">Usar</button></div>`;
     const half = (x, act) =>
       x
         ? `<div class="top half">${setPic(x)}<div><h3>${esc(x.n)}</h3>${setPlace(x)}</div><button type="button" class="btn" data-do="${act}" data-v="${p.id}">Trocar</button></div>`
         : `<button type="button" class="btn" data-do="${act}" data-v="${p.id}">Escolher o segundo set</button>`;
     if (mix)
-      return `<article class="gear">${mode}${half(s, "sets")}${half(two, "sets2")}</article>`;
+      return `<article class="gear">${mode}${half(s, "sets")}${half(two, "sets2")}${tip}</article>`;
     return `<article class="gear">${mode}<div class="top"><div><h3>${esc(s.n)}</h3>${setPlace(s)}</div><button type="button" class="btn" data-do="sets" data-v="${p.id}">Trocar</button></div>
-      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div></article>`;
+      <div class="ics five">${PIECES.map((n) => setPic(s, n)).join("")}</div>${tip}</article>`;
   }
   /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
   function near(id, d) {
@@ -1121,7 +1141,7 @@
           return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${L.farmSet(p) ? setPic(setById(L.farmSet(p)), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
         for (const [k, q] of x.subs) sum[k] = (sum[k] || 0) + q;
         const s = setById(x.set);
-        return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main]}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
+        return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main].replace("Bônus de ", "")}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
           <span class="subs">${x.subs.map(([k, q]) => `<span><small>${STAT[k]}</small><b>${subText(k, q)}</b></span>`).join("")}</span><small class="of">${esc(s.n)}</small></button>`;
       })
       .join("");
@@ -1699,20 +1719,28 @@
     backpiece: () => openPiece(),
     droppiece: () => {
       dlg.close();
-      change(
-        (a) => delete a.plans[idx(draft.id)].art.p[draft.slot],
-        `${SLOT[draft.slot][0]} saiu.`,
-      );
+      change((a) => {
+        const p = a.plans[idx(draft.id)];
+        delete p.art.p[draft.slot];
+        if (!p.art.pin) useDetected(p);
+      }, `${SLOT[draft.slot][0]} saiu.`);
     },
     weapons: (v) => openChoice("weapon", +v),
     sets: (v) => openChoice("set", +v),
     sets2: (v) => openChoice("set2", +v),
+    detect: (v) =>
+      change((a) => {
+        const p = a.plans[idx(+v)];
+        delete p.art.pin;
+        useDetected(p);
+      }),
     mix: (v) => {
       const [id, on] = v.split(":").map(Number);
       change((a) => {
         const art = a.plans[idx(id)].art;
         if (on) art.mix = true;
         else delete art.mix;
+        art.pin = true;
       });
       if (on && !acc().plans[idx(id)].art.set2) openChoice("set2", id);
     },
@@ -1741,6 +1769,7 @@
             return;
           }
           p.art[kind] = x;
+          p.art.pin = true;
           if (p.art.set === p.art.set2) delete p.art.set2;
           if (p.art.s === "no") p.art.s = "farm";
           return;
@@ -1891,6 +1920,8 @@
         p.art = Object.assign({ s: "farm" }, p.art);
         if (p.art.s === "no") p.art.s = "farm";
         p.art.p = Object.assign({}, p.art.p, { [draft.slot]: draft.x });
+        // set escolhido à mão é meta: as peças não trocam
+        if (!p.art.pin) useDetected(p);
       });
     }
     if (e.target.id !== "edit") return;

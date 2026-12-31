@@ -800,6 +800,19 @@
   /** Os sets da build: um (4 peças) ou dois (2 + 2). */
   const setsOf = (p) =>
     p.art ? [p.art.set, p.art.mix && p.art.set2].filter(Boolean) : [];
+  /**
+   * Descobre a build pelas peças: [a] para 4 peças, [a, b] para 2 + 2, ou null
+   * se ainda não dá para saber. Com 3 de um set, conta como caminho para as 4.
+   */
+  function detectSets(pieces) {
+    const n = new Map();
+    for (const s in SLOTS)
+      if (pieces && pieces[s])
+        n.set(pieces[s].set, (n.get(pieces[s].set) || 0) + 1);
+    const [a, b] = [...n].sort((x, y) => y[1] - x[1]);
+    if (!a || (a[1] === 1 && b)) return null;
+    return b && b[1] > 1 ? [a[0], b[0]] : [a[0]];
+  }
   /** Qual set farmar: no 2 + 2, o que tem menos peças prontas. */
   function farmSet(p) {
     const on = Object.values((p.art && p.art.p) || {});
@@ -1140,6 +1153,7 @@
     setsOn,
     setsOf,
     farmSet,
+    detectSets,
     sheet,
     nextLevel,
     prevLevel,
