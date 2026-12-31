@@ -8,17 +8,17 @@ O estoque e os personagens podem ser importados de um arquivo GOOD (`.json`), co
 
 ## Arquivos
 
-| Arquivo                                   | O que tem                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `index.html`, `style.css`                 | Página e visual                                                                |
-| `app.js`                                  | Telas e interação                                                              |
-| `logic.js`                                | Cálculos: custos, conversão 3 para 1, resina, dia do servidor, leitura do GOOD |
-| `data.js`                                 | Personagens, armas, materiais, domínios e chefes (gerado)                      |
-| `stats.js`                                | Status base, curvas e valores de artefatos (gerado)                            |
-| `icons.js`, `img/`                        | Ícones dos materiais e armas, retratos e cartões de visita (gerado)            |
-| `icons/`, `manifest.webmanifest`, `sw.js` | App instalável, uso sem internet e prévia do link                              |
-| `tools/`                                  | Geradores de `data.js` e dos ícones                                            |
-| `tests/`                                  | Testes dos cálculos                                                            |
+| Arquivo                                   | O que tem                                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `index.html`, `style.css`                 | Página e visual                                                                              |
+| `app.js`                                  | Telas e interação                                                                            |
+| `logic.js`                                | Cálculos: custos, conversão 3 para 1 e a Mora dela, resina, dia do servidor, leitura do GOOD |
+| `data.js`                                 | Personagens, armas, materiais, domínios e chefes (gerado)                                    |
+| `stats.js`                                | Status base, curvas e valores de artefatos (gerado)                                          |
+| `icons.js`, `img/`                        | Ícones dos materiais e armas, retratos e cartões de visita (gerado)                          |
+| `icons/`, `manifest.webmanifest`, `sw.js` | App instalável, uso sem internet e prévia do link                                            |
+| `tools/`                                  | Geradores de `data.js` e dos ícones                                                          |
+| `tests/`                                  | Testes dos cálculos                                                                          |
 
 ## Como resina e tempo são estimados
 

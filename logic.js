@@ -179,9 +179,14 @@
   // ---------- Estoque ----------
   /**
    * Tira `need` do estoque (alterando-o) e devolve o que faltou. Em cada
-   * família, a sobra de um nível vira o seguinte (3 para 1).
+   * família, a sobra de um nível vira o seguinte (3 para 1), e a Mora disso entra
+   * na conta. `log` recebe o que foi convertido: `made` { id: quantos }, `swap`
+   * [de, para, quantos] do Solvente e `mora`.
    */
-  function take(DB, stock, need) {
+  function take(DB, stock, need, log = {}) {
+    log.made = {};
+    log.swap = [];
+    log.mora = 0;
     const miss = {};
     const fam = {};
     for (const id in need) {
@@ -204,13 +209,20 @@
       });
       // completa cada nível com o que sobrou nos de baixo
       for (let k = 1; k < ids.length; k++) {
-        while (lack[k] > 0 && craft(stock, ids, k)) {
+        while (lack[k] > 0 && craft(stock, ids, k, log.made)) {
           stock[ids[k]]--;
           lack[k]--;
         }
       }
       ids.forEach((id, k) => add(miss, id, lack[k]));
     }
+    for (const id in log.made) {
+      const f = DB.fams[DB.mats[id].f];
+      log.mora += log.made[id] * f.mora[f.ids.indexOf(+id) - 1];
+    }
+    const paid = Math.min(stock[MORA] || 0, log.mora);
+    if (paid) stock[MORA] -= paid;
+    if (log.mora > paid) add(miss, MORA, log.mora - paid);
     // chefe semanal: um Solvente troca um drop sobrando por outro do mesmo chefe
     for (const id in miss) {
       const m = DB.mats[id];
@@ -226,21 +238,23 @@
         if (!n) continue;
         stock[o] -= n;
         stock[SOLVENT_ID] -= n;
+        log.swap.push([+o, +id, n]);
         if (!(miss[id] -= n)) delete miss[id];
       }
     }
     return miss;
   }
   /** Fabrica 1 unidade do nível k, descendo os níveis se preciso. */
-  function craft(stock, ids, k) {
+  function craft(stock, ids, k, made) {
     if (k === 0) return false;
     let total = 0;
     for (let j = 0; j < k; j++)
       total = Math.floor(total / 3) + (stock[ids[j]] || 0);
     if (total < 3) return false;
-    while ((stock[ids[k - 1]] || 0) < 3) craft(stock, ids, k - 1);
+    while ((stock[ids[k - 1]] || 0) < 3) craft(stock, ids, k - 1, made);
     stock[ids[k - 1]] -= 3;
     stock[ids[k]] = (stock[ids[k]] || 0) + 1;
+    add(made, ids[k], 1);
     return true;
   }
   const expIn = (stock, table) =>
@@ -262,8 +276,10 @@
   }
   function takePlan(DB, stock, p) {
     const c = planCost(DB, p);
+    const conv = {};
     return {
-      miss: take(DB, stock, c.need),
+      miss: take(DB, stock, c.need, conv),
+      conv,
       cexp: takeExp(stock, CEXP, c.cexp),
       wexp: takeExp(stock, WEXP, c.wexp),
     };
@@ -525,7 +541,9 @@
     }
     const haveC = expIn(stock, CEXP);
     const haveW = expIn(stock, WEXP);
-    const miss = take(DB, stock, need);
+    const conv = {};
+    const miss = take(DB, stock, need, conv);
+    if (conv.mora) add(need, MORA, conv.mora);
     const missC = Math.max(0, cexp - haveC);
     const missW = Math.max(0, wexp - haveW);
     const jobs = jobsFor(DB, miss, missC, worldLevel(acc));
@@ -662,7 +680,9 @@
       ...(p.tal || []).map((t, i) => t && "t" + i),
     ].filter(Boolean);
     const have = {};
-    for (const id in r.need) have[id] = r.need[id] - (r.miss[id] || 0);
+    // a Mora das conversões pode faltar além da que as metas pedem
+    for (const id in r.need)
+      have[id] = Math.max(0, r.need[id] - (r.miss[id] || 0));
     const out = keys.map((k) => {
       const c = planCost(DB, only(p, k));
       const miss = {};

@@ -349,6 +349,32 @@ mat(113021, { t: "solvent" }); // Solvente dos Sonhos: troca drops do mesmo chef
 [104011, 104012, 104013].forEach((id) => mat(id, { t: "wexp" }));
 
 const cmp = (a, b) => a.n.localeCompare(b.n, "pt");
+// ---------- Mora de cada conversão 3 para 1 ----------
+const recipes = {};
+for (const c of g.crafts("names", {
+  matchCategories: true,
+  verboseCategories: true,
+}))
+  for (const r of c.recipe)
+    if (r.count === 3 && c.recipe.length === 1)
+      recipes[r.id + ">" + c.name] = c.moraCost;
+for (const f of fams) {
+  const cost = f.ids
+    .slice(1)
+    .map((id, k) => recipes[f.ids[k] + ">" + byId[id].en.name]);
+  if (cost.every((n) => n > 0)) f.mora = cost;
+}
+// a base não traz a receita das gemas do Viajante: vale a das outras gemas, desde
+// que todas custem o mesmo
+for (const f of fams.filter((x) => !x.mora)) {
+  const same = new Set(
+    fams.filter((x) => x.t === f.t && x.mora).map((x) => x.mora.join()),
+  );
+  if (f.t !== "gem" || same.size !== 1)
+    throw new Error("conversão sem preço: " + f.ids);
+  f.mora = [...same][0].split(",").map(Number);
+}
+
 const data = {
   chars: chars.sort(cmp),
   weapons: weapons.sort(cmp),

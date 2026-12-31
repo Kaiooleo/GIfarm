@@ -677,6 +677,33 @@
     }).join("");
     return `<article class="goal">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
   }
+  /** O que passar na bancada para as metas: 3 de um nível → 1 do seguinte. */
+  function convBox({ made, swap, mora }) {
+    const one = (from, to) =>
+      `<div class="conv">${from.map((x) => icon(...x)).join('<i aria-hidden="true">+</i>')}<i aria-hidden="true">→</i>${icon(...to)}</div>`;
+    const list = Object.keys(made).map((id) => {
+      const ids = DB.fams[DB.mats[id].f].ids;
+      return one(
+        [[ids[ids.indexOf(+id) - 1], num(made[id] * 3)]],
+        [id, num(made[id])],
+      );
+    });
+    for (const [from, to, n] of swap)
+      list.push(
+        one(
+          [
+            [from, num(n)],
+            [L.SOLVENT_ID, num(n)],
+          ],
+          [to, num(n)],
+        ),
+      );
+    return section(
+      "Converter",
+      list.length && `<div class="convs">${list.join("")}</div>`,
+      mora ? `<span class="dim push">${num(mora)} de Mora</span>` : "",
+    );
+  }
   function partFarm(p, r, i) {
     const goals = L.goalsOf(DB, p, r, L.worldLevel(acc()));
     const none = (k, act) =>
@@ -701,6 +728,7 @@
       (r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "");
     return (
       `<section class="goals">${rows}</section>` +
+      convBox(r.conv) +
       section(
         "Onde farmar",
         r.jobs.length &&

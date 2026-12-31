@@ -47,7 +47,13 @@ test("meta 80 só elevada quando marcada", () => {
 const books = DB.fams[char("keqing").book].ids;
 test("sobras viram o nível seguinte, 3 para 1", () => {
   const s = { [books[0]]: 9, [books[1]]: 0 };
-  assert.deepEqual(L.take(DB, s, { [books[2]]: 2 }), { [books[2]]: 1 });
+  const log = {};
+  // 9 verdes → 3 azuis → 1 roxo: 3 × 175 + 550 de Mora, que aqui falta
+  assert.deepEqual(L.take(DB, s, { [books[2]]: 2 }, log), {
+    [books[2]]: 1,
+    [L.MORA]: 1075,
+  });
+  assert.deepEqual(log.made, { [books[1]]: 3, [books[2]]: 1 });
   assert.equal(s[books[0]], 0);
 });
 
@@ -811,4 +817,32 @@ test("rolls sem arredondar: dão a tabela do jogo e o total exato", () => {
   assert.equal(Math.round(x.hp), 18609);
   assert.equal(Math.round(x.atk), 2205);
   assert.equal(Math.round(x.def), 930);
+});
+
+test("a Mora da conversão sai do estoque e entra no total", () => {
+  assert.ok(DB.fams.every((f) => f.mora.length === f.ids.length - 1));
+  const s = { [books[0]]: 9, [L.MORA]: 2000 };
+  assert.deepEqual(L.take(DB, s, { [books[2]]: 1 }), {});
+  assert.equal(s[L.MORA], 925);
+
+  // talento 6 → 7 da Keqing com os livros um nível abaixo
+  const k = char("keqing");
+  const p = { id: k.id, tal: [[6, 7], null, null] };
+  const need = L.planCost(DB, p).need;
+  const stock = Object.assign({}, need);
+  const top = books[2];
+  stock[books[1]] = 3 * need[top];
+  delete stock[top];
+  const acc = { plans: [p], stock, opt: { wl: 9 } };
+  const extra = 550 * need[top];
+  assert.equal(L.summary(DB, acc).miss[L.MORA], extra);
+  assert.equal(L.summary(DB, acc).need[L.MORA], need[L.MORA] + extra);
+  const [r] = L.byChar(DB, acc);
+  assert.equal(r.conv.mora, extra);
+  assert.equal(r.ready, false);
+  const [g] = L.goalsOf(DB, p, r, 9);
+  assert.equal(g.miss[L.MORA], extra);
+  assert.equal(g.ready, false);
+  stock[L.MORA] += extra;
+  assert.equal(L.byChar(DB, acc)[0].ready, true);
 });

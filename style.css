@@ -639,6 +639,24 @@ button.char {
   gap: 8px;
   align-items: center;
 }
+.convs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.conv {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.conv i {
+  font-style: normal;
+  color: var(--dim);
+}
+
 .goal .ics {
   margin-top: 12px;
 }
