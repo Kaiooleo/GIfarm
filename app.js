@@ -1448,7 +1448,14 @@
         mine: ids.every((id) => on.some(([s, c]) => s === id && c >= need)),
         n: all.map((s) => s.n).join(" + "),
         pic: `<div class="ics">${all.map((s) => setPic(s)).join("")}</div>`,
-        sub: [ids.length > 1 ? "2 + 2 peças" : "4 peças", note]
+        sub: [
+          ids.length > 1 ? "2 + 2 peças" : "4 peças",
+          note,
+          // Selo da Insulação: 25% da Recarga vira Dano do Supremo, até 75%
+          ids.length === 1 &&
+            ids[0] === 15020 &&
+            `com a sua Recarga, +${pct(Math.min(0.75, total.enerRech_ / 4))} no Supremo (máx. 75%)`,
+        ]
           .filter(Boolean)
           .join(" · "),
       };
