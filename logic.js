@@ -19,7 +19,7 @@
     [104011, 400],
   ];
   const CAPS = [20, 40, 50, 60, 70, 80]; // níveis em que se eleva
-  const DAY = 180; // resina regenerada por dia
+  const DAY = 200; // resina por dia usada nas contas (a regeneração natural é 180)
 
   // ---------- Tabelas de custo ----------
   // Personagem: [mora, [pedra, n], chefe, especialidade, [drop, n]]
@@ -88,12 +88,22 @@
     return o;
   };
 
+  /**
+   * O personagem de um plano. O Viajante tem os materiais de talento conforme o
+   * elemento (`p.el`): três livros que se revezam por nível e outro drop comum.
+   */
+  function charOf(DB, p) {
+    const ch = DB.chars.find((c) => c.id === p.id);
+    if (!ch || !ch.vars) return ch;
+    const el = ch.vars[p.el] ? p.el : ch.el;
+    return Object.assign({}, ch, ch.vars[el], { el });
+  }
   function ascendCost(DB, ch, i) {
     const [mora, gem, boss, local, drop] = ASC[i - 1];
     const o = {};
     add(o, MORA, mora);
     add(o, DB.fams[ch.gem].ids[gem[0]], gem[1]);
-    add(o, ch.boss, boss);
+    if (ch.boss) add(o, ch.boss, boss);
     add(o, ch.local, local);
     return add(o, DB.fams[ch.common].ids[drop[0]], drop[1]);
   }
@@ -101,9 +111,13 @@
     const [mora, book, drop, week, crown] = TAL[level - 2];
     const o = {};
     add(o, MORA, mora);
-    add(o, DB.fams[ch.book].ids[book[0]], book[1]);
-    add(o, DB.fams[ch.common].ids[drop[0]], drop[1]);
-    add(o, ch.week, week);
+    add(
+      o,
+      DB.fams[ch.books ? ch.books[(level - 2) % 3] : ch.book].ids[book[0]],
+      book[1],
+    );
+    add(o, DB.fams[ch.drop ?? ch.common].ids[drop[0]], drop[1]);
+    add(o, ch.week, ch.weekOne ? Math.min(week, 1) : week);
     return add(o, CROWN, crown);
   }
   function weaponAscendCost(DB, w, i) {
@@ -123,7 +137,7 @@
 
   /** Custo de um item do plano. EXP fica à parte: { need, cexp, wexp }. */
   function planCost(DB, p) {
-    const ch = DB.chars.find((c) => c.id === p.id);
+    const ch = charOf(DB, p);
     const need = {};
     let cexp = 0;
     let wexp = 0;
@@ -329,7 +343,8 @@
         );
       // pedras: desconta o que já deve cair nos chefes acima
       if (f.t === "gem") {
-        const el = DB.chars.find((c) => c.gem === i).el;
+        const el = DB.chars.find((c) => c.gem === i).gemEl;
+        if (!el) return; // Diamante Brilhante não cai em chefe
         push(
           {
             t: "gem",
@@ -550,14 +565,21 @@
     }
     const chars = [];
     for (const c of json.characters || []) {
-      const ch = DB.chars.find((x) => x.k === norm(c.key));
-      if (ch && c.level >= 1 && c.level <= 90 && c.talent)
-        chars.push({
+      const key = norm(c.key);
+      const ch = DB.chars.find((x) =>
+        x.vars ? key.startsWith(x.k) : x.k === key,
+      );
+      if (ch && c.level >= 1 && c.level <= 90 && c.talent) {
+        const x = {
           id: ch.id,
           lv: c.level,
           up: ascensions(c.level, true) <= c.ascension,
           tal: [c.talent.auto, c.talent.skill, c.talent.burst],
-        });
+        };
+        const el = ch.vars && key.slice(ch.k.length).toUpperCase();
+        if (el && ch.vars[el]) x.el = el;
+        chars.push(x);
+      }
     }
     return { stock, chars, ignored, count: Object.keys(stock).length };
   }
@@ -571,6 +593,7 @@
     DAY,
     DROPS,
     SERVERS,
+    charOf,
     ascendCost,
     talentCost,
     weaponAscendCost,

@@ -111,6 +111,7 @@
   /** Guarda em `have` os níveis atuais que o plano informa. */
   function note(a, p) {
     const h = (a.have[p.id] = a.have[p.id] || {});
+    if (p.el) h.el = p.el;
     if (p.lv) {
       h.lv = p.lv.from;
       h.up = !!p.lv.up;
@@ -197,8 +198,16 @@
     const m = DB.mats[id];
     return `<div class="ic r${m.r}" title="${esc(m.n)}" role="img" aria-label="${esc(m.n + (label === undefined ? "" : ": " + label))}">${sprite("mats", id, m.n)}${label === undefined ? "" : `<b>${esc(label)}</b>`}</div>`;
   };
+  /** O elemento de um personagem; o do Viajante é o escolhido no plano. */
+  const elOf = (id) => {
+    const p = acc().plans.find((x) => x.id === id);
+    const own = acc().have[id];
+    return (p && p.el) || (own && own.el) || CH[id].el;
+  };
+  const artOf = (id) =>
+    CH[id].twin && acc().opt.twin === "F" ? CH[id].twin : id;
   const face = (id) =>
-    `<div class="av ${CH[id].el}" title="${esc(CH[id].n)}" role="img" aria-label="${esc(CH[id].n)}">${sprite("chars", id, CH[id].n)}</div>`;
+    `<div class="av ${elOf(id)}" title="${esc(CH[id].n)}" role="img" aria-label="${esc(CH[id].n)}">${sprite("chars", artOf(id), CH[id].n)}</div>`;
   const back = (id) =>
     IC.card.includes(id)
       ? `<div class="bg" style="background-image:url(img/card/${id}.webp)"></div>`
@@ -285,24 +294,24 @@
       (r.resin ? " · " + plural(Math.ceil(r.resin / L.DAY), "dia", "dias") : "")
     );
   }
-  function hero(id, buttons) {
+  function hero(id, buttons, side) {
     const c = CH[id];
     const i = idx(id);
     const p = acc().plans[i];
     const r = each[i];
     const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
-    return `<div class="hero ${c.el}">${back(id)}
-      <div class="who">${face(id)}<div><p class="dim">${EL[c.el]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
+    return `<div class="hero ${elOf(id)}${side ? " split" : ""}">${back(id)}<div class="info">
+      <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
       ${r ? meter(r.progress) : ""}
       <div class="stats"><span><b>${r ? Math.floor(r.progress * 100) + "%" : "–"}</b> da meta</span>${r && r.resin ? `<span><b>${num(Math.ceil(r.resin / L.DAY))}</b> ${Math.ceil(r.resin / L.DAY) === 1 ? "dia" : "dias"} de resina</span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span></div>
-      <div class="row">${r && r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>`;
+      <div class="row">${r && r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
     const c = CH[id];
     const p = acc().plans[idx(id)];
     const r = each[idx(id)];
     const f = acc().focus.indexOf(id);
-    return `<a class="char ${c.el}${p.off ? " off" : ""}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(c.n)}</h3>${r ? meter(r.progress) : ""}<p>${status(p, r)}</p></a>`;
+    return `<a class="char ${elOf(id)}${p.off ? " off" : ""}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(c.n)}</h3>${r ? meter(r.progress) : ""}<p>${status(p, r)}</p></a>`;
   };
   const doneToday = () => {
     const d = acc().day;
@@ -332,7 +341,7 @@
   let seek = "";
   let element = "";
   const shown = (c) =>
-    (!element || c.el === element) &&
+    (!element || elOf(c.id) === element) &&
     (!seek.trim() || plain(c.n + " " + c.en).includes(plain(seek.trim())));
   const byRarity = (x, y) => y.r - x.r || x.n.localeCompare(y.n, "pt");
   /** As três listas: quem está upando, quem tem e quem ainda não tem. */
@@ -365,7 +374,7 @@
             idle
               .map((c) => {
                 const lv = a.have[c.id].lv;
-                return `<button type="button" class="char ${c.el}" data-do="new" data-v="${c.id}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><p>${lv ? "Nível " + lv : "Upar"}</p></button>`;
+                return `<button type="button" class="char ${elOf(c.id)}" data-do="new" data-v="${c.id}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><p>${lv ? "Nível " + lv : "Upar"}</p></button>`;
               })
               .join(""),
           ),
@@ -377,7 +386,7 @@
             none
               .map(
                 (c) =>
-                  `<div class="char none ${c.el}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><button type="button" class="btn" data-do="got" data-v="${c.id}" aria-label="Peguei ${esc(c.n)}">Peguei</button></div>`,
+                  `<div class="char none ${elOf(c.id)}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><button type="button" class="btn" data-do="got" data-v="${c.id}" aria-label="Peguei ${esc(c.n)}">Peguei</button></div>`,
               )
               .join(""),
           ),
@@ -393,15 +402,16 @@
       ? hero(
           main,
           `<a class="btn aslink" href="#p-${main}">Ver ficha</a><button type="button" class="btn" data-do="pick" data-v="0">Trocar foco</button>`,
+          dayBox(),
         )
       : a.plans.length
-        ? `<div class="hero"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>`
+        ? `<div class="hero split"><div class="info"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>${dayBox()}</div>`
         : `<div class="hero"><h1>Marque quem você tem</h1><div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button></div></div>`;
     const queue = main
       ? `<div class="queue">${[0, 1]
           .map((n) =>
             rest[n]
-              ? `<button type="button" class="btn row ${CH[rest[n]].el}" data-do="pick" data-v="${n + 1}">${face(rest[n])}<span>${esc(CH[rest[n]].n)}</span></button>`
+              ? `<button type="button" class="btn row ${elOf(rest[n])}" data-do="pick" data-v="${n + 1}">${face(rest[n])}<span>${esc(CH[rest[n]].n)}</span></button>`
               : n === rest.length
                 ? `<button type="button" class="slot" data-do="pick" data-v="${n + 1}">Pôr na fila</button>`
                 : "",
@@ -416,7 +426,7 @@
         )
         .join("");
     return (
-      `<div class="home"><div>${top}${queue}</div>${dayBox()}</div>` +
+      `<div class="home">${top}${queue}</div>` +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
         <select id="sort" aria-label="Ordenar">${options(
@@ -455,8 +465,8 @@
     const f = a.focus.indexOf(id);
     const art = p.art || { s: "no" };
     const free = r
-      ? Object.keys(r.miss).filter((m) =>
-          ["common", "elite", "local", "crown"].includes(kind(m)),
+      ? Object.keys(r.miss).filter(
+          (m) => !r.jobs.some((j) => j.mats.includes(+m)),
         )
       : [];
     const jobs = r ? r.jobs.map((j) => card(j, r.miss, r.cexp)).join("") : "";
@@ -464,7 +474,7 @@
       free.map((m) => icon(m, short(r.miss[m]))).join("") +
       (r && r.wexp ? icon(104013, short(Math.ceil(r.wexp / 10000))) : "");
     return (
-      `<div class="${CH[id].el}">` +
+      `<div class="${elOf(id)}">` +
       hero(
         id,
         (f === 0
@@ -712,6 +722,20 @@
       <label class="chk"><input name="${pre}toUp" type="checkbox" ${o.toUp ? "checked" : ""} /> Elevar ao chegar</label>`;
     open(`<form id="edit" novalidate>
       <div class="row">${face(c.id)}<h2>${esc(c.n)}</h2></div>
+      ${
+        c.vars
+          ? `<fieldset><legend>Viajante</legend><label>Elemento<select name="el">${Object.keys(
+              c.vars,
+            )
+              .map(
+                (e) =>
+                  `<option value="${e}" ${e === (p.el || elOf(c.id)) ? "selected" : ""}>${EL[e]}</option>`,
+              )
+              .join(
+                "",
+              )}</select></label><label>Gêmeo<select name="twin"><option value="M">Aether</option><option value="F" ${acc().opt.twin === "F" ? "selected" : ""}>Lumine</option></select></label></fieldset>`
+          : ""
+      }
       <fieldset><legend>Nível</legend>${level("l", lv)}</fieldset>
       ${TAL.map((n, k) => {
         const t = (p.tal && p.tal[k]) || [];
@@ -754,6 +778,7 @@
     };
     const p = { id: editing.p.id };
     if (editing.p.art) p.art = editing.p.art;
+    if (f.get("el")) p.el = f.get("el");
     if (editing.p.off) p.off = true;
     const lv = range("l", "Nível");
     if (lv) p.lv = lv;
@@ -858,8 +883,9 @@
         }
         for (const c of g.chars) {
           a.have[c.id] = { lv: c.lv, up: c.up, tal: c.tal };
+          if (c.el) a.have[c.id].el = c.el;
           const p = a.plans.find((x) => x.id === c.id);
-          if (!p) continue;
+          if (!p || (c.el && c.el !== p.el)) continue;
           if (p.lv) {
             p.lv.from = c.lv;
             p.lv.to = Math.max(p.lv.to, c.lv);
@@ -1046,6 +1072,7 @@
     }
     dlg.close();
     change((a) => {
+      if (p.el) a.opt.twin = e.target.elements.twin.value;
       if (editing.i < 0) a.plans.push(p);
       else a.plans[editing.i] = p;
       note(a, p);

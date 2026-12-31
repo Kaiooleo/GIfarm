@@ -165,7 +165,7 @@ test("progresso vai de 0 a 1 e só fecha com tudo na mão", () => {
   assert.ok(!almost.ready);
 });
 
-test("o plano do dia cabe em 180, põe o foco primeiro e respeita o dia", () => {
+test("o plano do dia cabe na resina do dia, põe o foco primeiro e respeita o dia", () => {
   const acc = {
     plans: [db(), kq()],
     stock: {},
@@ -174,7 +174,7 @@ test("o plano do dia cabe em 180, põe o foco primeiro e respeita o dia", () => 
   };
   const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
   assert.equal(d.weekday, 4);
-  assert.ok(d.tasks.reduce((s, t) => s + t.resin, 0) <= 180);
+  assert.ok(d.tasks.reduce((s, t) => s + t.resin, 0) <= L.DAY);
   // Prosperidade abre segunda e quinta: chefe semanal e livros da Keqing
   assert.deepEqual(
     d.tasks.map((t) => t.t),
@@ -206,7 +206,7 @@ test("artefatos ficam com a resina que sobra do próprio personagem", () => {
   const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
   assert.deepEqual(
     d.tasks.map((t) => [t.t, t.resin]),
-    [["art", 180]],
+    [["art", L.DAY]],
   );
   p.art.s = "ok";
   assert.ok(
@@ -214,4 +214,33 @@ test("artefatos ficam com a resina que sobra do próprio personagem", () => {
       (t) => t.t === "art",
     ),
   );
+});
+
+test("Viajante muda de livro conforme o nível e o elemento", () => {
+  const el = (e, tal) =>
+    L.planCost(DB, plan("traveler", { el: e, tal: [tal] })).need;
+  const a = el("ANEMO", [1, 4]);
+  assert.equal(a[id("teachingsoffreedom")], 3);
+  assert.equal(a[id("guidetoresistance")], 2);
+  assert.equal(a[id("guidetoballad")], 4);
+  const pyro = el("PYRO", [6, 10]);
+  assert.equal(pyro[id("thecornerstoneofstarsandflames")], 4);
+  assert.equal(el("GEO", [6, 10])[id("tailofboreas")], 6);
+  const up = L.planCost(
+    DB,
+    plan("traveler", { lv: { from: 80, to: 90 } }),
+  ).need;
+  assert.equal(up[id("brilliantdiamondgemstone")], 6);
+  assert.equal(up[id("windwheelaster")], 60);
+  assert.ok(!("undefined" in up));
+});
+
+test("lê o Viajante do GOOD com o elemento", () => {
+  const talent = { auto: 1, skill: 6, burst: 8 };
+  const r = L.readGood(DB, {
+    format: "GOOD",
+    characters: [{ key: "TravelerDendro", level: 80, ascension: 6, talent }],
+  });
+  assert.equal(r.chars[0].id, char("traveler").id);
+  assert.equal(r.chars[0].el, "DENDRO");
 });

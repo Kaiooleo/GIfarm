@@ -127,7 +127,7 @@ const chars = [];
 for (const name of all(g.characters)) {
   const en = g.characters(name);
   const t = g.talents(name);
-  if (!t) continue; // Viajante e Manequins: ficam para depois
+  if (!t) continue; // Viajante (abaixo) e Manequins
   const pt = g.characters(name, PT) || en;
   const a = en.costs;
   const c = t.costs;
@@ -139,6 +139,7 @@ for (const name of all(g.characters)) {
     el: en.elementType.replace("ELEMENT_", ""),
     w: en.weaponType.replace("WEAPON_", ""),
     r: en.rarity,
+    gemEl: en.elementType.replace("ELEMENT_", ""),
     gem: family(
       "gem",
       [a.ascend1, a.ascend2, a.ascend4, a.ascend6].map((x) => pick(x, 1)),
@@ -174,6 +175,64 @@ for (const name of all(g.characters)) {
       asPairs(L.talentCost({ fams }, ch, l)),
       name + " talento " + l,
     );
+  chars.push(ch);
+}
+
+// Viajante: elevação própria (sem chefe) e talentos conforme o elemento
+{
+  const a = g.characters("Aether").costs;
+  const ids = (list, i) => list.map((x) => pick(x, i));
+  const ch = {
+    id: 10000005,
+    twin: 10000007,
+    n: "Viajante",
+    k: "traveler",
+    en: "Traveler",
+    el: "ANEMO",
+    w: "SWORD_ONE_HAND",
+    r: 5,
+    gem: family("gem", ids([a.ascend1, a.ascend2, a.ascend4, a.ascend6], 1)),
+    local: pick(a.ascend1, 2),
+    common: family("common", ids([a.ascend1, a.ascend3, a.ascend5], 3)),
+    vars: {},
+  };
+  for (let i = 1; i <= 6; i++)
+    same(
+      pairs(a["ascend" + i]),
+      asPairs(L.ascendCost({ fams }, ch, i)),
+      "Viajante ascensão " + i,
+    );
+  for (const el of Object.values(GEMS)) {
+    const name = `Traveler (${el[0] + el.slice(1).toLowerCase()})`;
+    const t = g.talents(name);
+    if (!t) continue;
+    const c = t.costs;
+    const v = {
+      // níveis 2, 3 e 4 mostram o rodízio; cada livro é achado pela família
+      books: [2, 3, 4].map((l) => {
+        const id = pick(c["lvl" + l], 1);
+        const f = fams.findIndex((x) => x.t === "book" && x.ids.includes(id));
+        if (f < 0) throw new Error("livro sem família: " + id);
+        return f;
+      }),
+      drop: family("common", ids([c.lvl2, c.lvl3, c.lvl7], 2)),
+      week: mat(pick(c.lvl7, 3)),
+    };
+    if (c.lvl9[3].count === 1) v.weekOne = true;
+    const m = mats[v.week];
+    if (!m.t) {
+      const b = bossOf(v.week);
+      // sem chefe conhecido: item de missão, não gasta resina
+      Object.assign(m, b.el.length ? { t: "week", ...b } : { t: "crown" });
+    }
+    ch.vars[el] = v;
+    for (let l = 2; l <= 10; l++)
+      same(
+        pairs(c["lvl" + l]),
+        asPairs(L.talentCost({ fams }, { ...ch, ...v }, l)),
+        name + " talento " + l,
+      );
+  }
   chars.push(ch);
 }
 

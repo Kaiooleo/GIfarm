@@ -29,7 +29,7 @@ O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper]
 ## Foco e plano do dia
 
 - O foco e até dois da fila (`focus`) usam o estoque antes dos outros.
-- O plano reparte 180 de resina: chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
+- O plano reparte 200 de resina (`DAY`, no `logic.js`): chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
 - Quem está com os artefatos em "Farmando" e com o set escolhido fica com a resina que sobrar dos próprios materiais.
 
 ## Dados salvos

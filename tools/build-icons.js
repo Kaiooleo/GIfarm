@@ -83,7 +83,14 @@ async function sheet(files, cols, size, out) {
     "mats.webp",
   );
   const faces = await sheet(
-    DB.chars.map((c) => [c.id, c.k, find(c.k, /^UI_AvatarIcon_(?!Side)/)]),
+    [
+      ...DB.chars.map((c) => [
+        c.id,
+        c.k,
+        find(c.vars ? "travelerm" : c.k, /^UI_AvatarIcon_(?!Side)/),
+      ]),
+      [10000007, "travelerf", find("travelerf", /^UI_AvatarIcon_(?!Side)/)],
+    ],
     12,
     192,
     "chars.webp",
