@@ -1024,3 +1024,38 @@ test("leituras: separa o que ganhou, o que gastou no site e o que sumiu", () => 
   // primeira de todas, sem estoque antes
   assert.equal(L.snapshot([], {}, { [g]: 1 }, "2026-12-20").length, 1);
 });
+
+test("dicas: personagens, armas, sets e status existem e o guia tem link", () => {
+  const TIPS = require("../tips.js");
+  for (const [k, t] of Object.entries(TIPS)) {
+    const c = DB.chars.find((x) => x.k === k);
+    assert.ok(c, k);
+    assert.ok(t.src.length && t.src.every((s) => /^https:/.test(s[1])), k);
+    assert.equal(t.main.length, 3, k);
+    for (const [s, a, b] of t.goal)
+      assert.ok(typeof s === "string" && a > 0 && (!b || b > a), k + " " + s);
+    for (const [w] of t.wp) {
+      const x = DB.weapons.find((y) => y.k === w);
+      assert.ok(x && x.w === c.w, k + ": " + w);
+    }
+    for (const [ids] of t.set)
+      for (const id of ids)
+        assert.ok(
+          DB.sets.some((s) => s.id === id),
+          k + ": " + id,
+        );
+    // da melhor para a pior; ou todas com porcentagem, ou nenhuma
+    const mid = (x) => (Array.isArray(x) ? (x[0] + x[1]) / 2 : x || 0);
+    for (const rows of [
+      t.wp.map((x) => mid(x[2])),
+      t.set.map((x) => mid(x[1])),
+    ])
+      assert.ok(rows.every(Boolean) || !rows.some(Boolean), k + ": mistura");
+    const w = t.wp.map((x) => mid(x[2]));
+    assert.deepEqual(
+      w,
+      [...w].sort((a, b) => b - a),
+      k + ": ordem",
+    );
+  }
+});

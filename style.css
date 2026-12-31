@@ -746,7 +746,7 @@ button.char {
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, auto);
   margin: 10px 0 20px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
@@ -1219,6 +1219,94 @@ button:disabled {
 }
 .sheet h2 + .push {
   flex: none !important;
+}
+
+/* dicas */
+.tips {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.tips .sheet div > span small {
+  display: block;
+}
+.tips .sheet b {
+  min-width: 0;
+  font-size: 17px;
+}
+.tips em {
+  font-style: normal;
+}
+.tips .yes {
+  color: var(--ok);
+}
+.tips .not {
+  color: #ff6b6b;
+}
+.tips .from {
+  grid-column: 1 / -1;
+}
+.tips .sheet > .subs {
+  display: block;
+}
+.tips .subs b {
+  display: block;
+  text-align: left;
+}
+.tips .subs span {
+  color: var(--dim);
+}
+.tips .sheet > .tip:not(.row) {
+  align-items: center;
+}
+.tip .ic {
+  width: 48px;
+}
+.tip .ics {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.tip > div:last-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.tip p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.sheet .tip p b {
+  text-align: left;
+  font-size: 16px;
+}
+.tip .tag {
+  flex: none !important;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--el);
+  color: var(--bg);
+  font-size: 12px;
+  font-weight: 700;
+}
+.tip .meter {
+  display: block;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: linear-gradient(var(--dim) 0 0) 0 / var(--w) 100% no-repeat
+    var(--line);
+}
+.tip.mine .meter {
+  background-image: linear-gradient(var(--el) 0 0);
+}
+.tip strong {
+  flex: none;
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 /* peças */
@@ -1828,6 +1916,9 @@ fieldset .full {
   }
   .sum .cons {
     order: 0;
+  }
+  .tips {
+    grid-template-columns: minmax(0, 1fr);
   }
   .sum .sheet {
     order: -1;

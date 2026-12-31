@@ -42,7 +42,11 @@ Como no jogo: `80/80` falta ascender, `80/90` já ascendeu (`up`; na meta, `toUp
 
 ## Ficha do personagem
 
-Três abas: Resumo (status totais, talentos, constelações, passiva da arma e efeitos do set), Farm (metas, arma com refinamento, materiais e onde farmar) e Artefatos (set de 4 peças ou 2 + 2 e as cinco peças; o set é identificado por elas, a não ser que tenha sido escolhido à mão, `pin`). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. O » sobe até a meta, com um recibo por nível, ou leva a meta ao máximo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
+Quatro abas: Resumo (status totais, talentos, constelações, passiva da arma e efeitos do set), Farm (metas, arma com refinamento, materiais e onde farmar) e Artefatos (set de 4 peças ou 2 + 2 e as cinco peças; o set é identificado por elas, a não ser que tenha sido escolhido à mão, `pin`). Em cada meta, `goalsOf` reparte o que falta ao personagem: o que ele já tem vai para as metas na ordem da tela (nível, arma, talentos), e a resina de cada fonte é dividida pelo que cada meta ainda precisa dela. O − e o + do nível atual sobem e voltam um nível: subir desconta do estoque e guarda o recibo no plano (`paid`), e voltar devolve exatamente aquilo. O » sobe até a meta, com um recibo por nível, ou leva a meta ao máximo. Um nível sem recibo (veio de arquivo ou foi digitado) volta sem mexer no estoque. O + fica colorido quando o estoque dá para o próximo nível.
+
+## Dicas
+
+`tips.js` é escrito à mão, a partir dos guias citados em cada personagem (KQM, Rackoon, GameWith), com a versão do jogo em que o guia foi feito. Na tela, a primeira arma e o primeiro set valem 100% e os outros são comparados com eles; o guia pode usar outra base. As porcentagens valem para o time indicado. Quando o guia só dá a ordem, a lista mostra posições, sem porcentagem.
 
 ## Fases
 

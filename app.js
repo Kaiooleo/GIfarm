@@ -4,6 +4,7 @@
   const IC = window.ICONS;
   const L = window.Farm;
   const ST = window.STATS;
+  const TIPS = window.TIPS;
   const EK = window.ENKA;
   const KEY = "genshin-farm:data";
   const $ = (id) => document.getElementById(id);
@@ -781,6 +782,7 @@
     ["sum", "Resumo"],
     ["farm", "Farm"],
     ["art", "Artefatos"],
+    ["tips", "Dicas"],
   ];
   let part = "sum";
   const goalName = (k) =>
@@ -959,7 +961,9 @@
         ? partSum(p)
         : part === "art"
           ? partArt(p)
-          : partFarm(p, each[i], i)) +
+          : part === "tips"
+            ? partTips(p)
+            : partFarm(p, each[i], i)) +
       "</div>"
     );
   }
@@ -1362,20 +1366,99 @@
     const h = acc().have[p.id] || {};
     return h.lv ? { n: h.lv, up: h.up, ask: h.ask } : { n: 90 };
   }
+  /** Os status totais do personagem, com a arma e as peças do plano. */
+  function sheetOf(p) {
+    const lv = levelOf(p);
+    return L.sheet(ST, {
+      id: p.id,
+      el: elOf(p.id),
+      lv: lv.n,
+      up: lv.up,
+      wp: p.wp && p.wp.id && L.weaponOf(DB, p.wp) && p.wp,
+      pieces: piecesOf(p),
+      cons: (acc().have[p.id] || {}).cons || 0,
+    });
+  }
+  /** Dicas: metas de status, armas e sets dos guias, ao lado do que ele usa. */
+  function partTips(p) {
+    const tip = TIPS[CH[p.id].k];
+    if (!tip) return `<p class="dim">Ainda sem dicas.</p>`;
+    const { total } = sheetOf(p);
+    const any = Object.keys(piecesOf(p)).length;
+    const goals = tip.goal
+      .map(([k, a, b, when, extra]) => {
+        const v = total[k] || 0;
+        const unit = L.isPct(k) ? "%" : "";
+        // a ficha mostra uma casa: 109,96% já aparece como 110%
+        const ok = Math.round(v * (unit ? 1000 : 10)) / 10 >= a;
+        const goal = num(a) + (b ? " a " + num(b) : "") + unit;
+        return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${ok ? "yes" : extra ? "" : "not"}">${statText(k, v)}</em> / ${goal}</b></div>`;
+      })
+      .join("");
+    const mains = ["Areia", "Cálice", "Tiara"]
+      .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
+      .join("");
+    // tudo em relação ao primeiro da lista, que vale 100%
+    const list = (rows, top) => {
+      const mid = (x) => (Array.isArray(x) ? (x[0] + x[1]) / 2 : x);
+      const best = mid(rows[0].v);
+      const rel = (x) => Math.round((x / best) * 100);
+      return rows
+        .filter((r, i) => i < top || r.mine)
+        .map((r) => {
+          const range = Array.isArray(r.v) && r.v.map(rel);
+          const text = !best
+            ? rows.filter((x, n) => n <= rows.indexOf(r) && !x.tie).length + "º"
+            : range && range[0] !== range[1]
+              ? `${range[0]} a ${range[1]}%`
+              : rel(mid(r.v)) + "%";
+          return `<div class="tip${r.mine ? " mine" : ""}">${r.pic}<div><p><b>${esc(r.n)}</b>${r.mine ? '<span class="tag">Você usa</span>' : ""}</p>${r.sub ? `<small>${esc(r.sub)}</small>` : ""}${best ? `<i class="meter" style="--w:${Math.min(100, rel(mid(r.v)))}%"></i>` : ""}</div><strong>${text}</strong></div>`;
+        })
+        .join("");
+    };
+    const wps = tip.wp.map(([k, ref, v, note, tie]) => {
+      const w = DB.weapons.find((x) => x.k === k);
+      const mine = !!p.wp && p.wp.id === w.id;
+      return {
+        v,
+        mine,
+        tie,
+        n: w.n,
+        pic: weaponPic(w),
+        sub: [
+          ref && "R" + ref,
+          note,
+          mine && `a sua: R${p.wp.ref || 1}, ${lvText(p.wp.from, p.wp.up)}`,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    });
+    const on = L.setsOn(piecesOf(p));
+    const sets = tip.set.map(([ids, v, note]) => {
+      const all = ids.map(setById);
+      const need = ids.length > 1 ? 2 : 4;
+      return {
+        v,
+        mine: ids.every((id) => on.some(([s, c]) => s === id && c >= need)),
+        n: all.map((s) => s.n).join(" + "),
+        pic: `<div class="ics">${all.map((s) => setPic(s)).join("")}</div>`,
+        sub: [ids.length > 1 ? "2 + 2 peças" : "4 peças", note]
+          .filter(Boolean)
+          .join(" · "),
+      };
+    });
+    const box = (h, html, side) =>
+      `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
+    return `<div class="tips"><div class="side">${box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(wps, 5), tip.team)}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
+  }
+
   function partSum(p) {
     const lv = levelOf(p);
     const pieces = piecesOf(p);
     const cons = (acc().have[p.id] || {}).cons || 0;
     const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
-    const { total: t, base } = L.sheet(ST, {
-      id: p.id,
-      el: elOf(p.id),
-      lv: lv.n,
-      up: lv.up,
-      wp: w && p.wp,
-      pieces,
-      cons,
-    });
+    const { total: t, base } = sheetOf(p);
     const mine = elOf(p.id).toLowerCase() + "_dmg_";
     const keys = [
       "hp",
