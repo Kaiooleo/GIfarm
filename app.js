@@ -538,8 +538,14 @@
         : both;
     return `<div class="tally${miss ? "" : " full"}">${icon(id, text)}</div>`;
   };
-  /** Uma meta: de onde para onde, barra, resina, materiais e "Upei". */
-  function goalRow(p, g) {
+  const resinText = (g) =>
+    g.resin
+      ? `<b>${num(Math.max(10, Math.round(g.resin / 10) * 10))}</b> de resina`
+      : g.progress < 1
+        ? "Falta coletar"
+        : '<span class="ok">Tem tudo</span>';
+  /** As peças de uma meta: nome, "de → para", barra com resina e "Upei". */
+  function goalBits(p, g) {
     const v = `${p.id}:${g.k}`;
     const o = g.k === "lv" ? p.lv : g.k === "wp" ? p.wp : null;
     const t = o ? null : p.tal[+g.k[1]];
@@ -549,44 +555,68 @@
     const name = goalName(g.k);
     const low = !g.step;
     const top = o ? o.to === 90 : t[1] === 10;
-    const mats = Object.keys(g.need).map((id) => [
-      id,
-      g.need[id],
-      g.miss[id] || 0,
-    ]);
-    const exp = (id, unit, need, miss) =>
-      need && mats.push([id, Math.ceil(need / unit), Math.ceil(miss / unit)]);
-    exp(104003, 20000, g.cexp, g.missC);
-    exp(104013, 10000, g.wexp, g.missW);
-    mats.sort((x, y) => !x[2] - !y[2]);
     const next = g.step && (o ? g.step[g.k] : g.step.tal[+g.k[1]]);
-    const button =
-      g.k === "lv" && p.lv.ask
-        ? `<div class="ask"><span>Já ascendeu no ${p.lv.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>`
-        : next
-          ? `<button type="button" class="btn${g.ready ? " main" : ""}" data-do="up" data-v="${v}">Upei para ${o ? lvText(next.to, next.toUp) : next[1]}</button>`
-          : "";
-    return `<article class="goal"><div class="what"><h3>${name}</h3><div class="to"><b>${now}</b><span aria-hidden="true">→</span><button type="button" data-do="goal" data-v="${v}:-1" aria-label="Diminuir a meta: ${name}" ${low ? "disabled" : ""}>−</button><b>${goal}</b><button type="button" data-do="goal" data-v="${v}:1" aria-label="Aumentar a meta: ${name}" ${top ? "disabled" : ""}>+</button></div></div>
-      <div class="bill">${low ? '<p class="ok">Na meta</p>' : `${meter(g.progress)}<p>${g.resin ? `<b>${num(Math.max(10, Math.round(g.resin / 10) * 10))}</b> de resina` : g.progress < 1 ? "Falta coletar" : '<span class="ok">Tem tudo</span>'}</p>`}</div>
-      ${button}${mats.length ? `<div class="ics">${mats.map((m) => tally(...m)).join("")}</div>` : ""}</article>`;
+    return {
+      what: `<div class="what"><h3>${name}</h3><div class="to"><b>${now}</b><span aria-hidden="true">→</span><button type="button" data-do="goal" data-v="${v}:-1" aria-label="Diminuir a meta: ${name}" ${low ? "disabled" : ""}>−</button><b>${goal}</b><button type="button" data-do="goal" data-v="${v}:1" aria-label="Aumentar a meta: ${name}" ${top ? "disabled" : ""}>+</button></div></div>`,
+      bill: `<div class="bill">${low ? '<p class="ok">Na meta</p>' : `${meter(g.progress)}<p>${resinText(g)}</p>`}</div>`,
+      button:
+        g.k === "lv" && p.lv.ask
+          ? `<div class="ask"><span>Já ascendeu no ${p.lv.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>`
+          : next
+            ? `<button type="button" class="btn${g.ready ? " main" : ""}" data-do="up" data-v="${v}">Upei para ${o ? lvText(next.to, next.toUp) : next[1]}</button>`
+            : "",
+    };
+  }
+  /** Materiais de uma ou mais metas, somados; primeiro o que falta. */
+  function goalMats(goals) {
+    const all = {};
+    const put = (id, need, miss) => {
+      if (!need) return;
+      const m = (all[id] = all[id] || [0, 0]);
+      m[0] += need;
+      m[1] += miss;
+    };
+    for (const g of goals) {
+      for (const id in g.need) put(id, g.need[id], g.miss[id] || 0);
+      put(104003, Math.ceil(g.cexp / 20000), Math.ceil(g.missC / 20000));
+      put(104013, Math.ceil(g.wexp / 10000), Math.ceil(g.missW / 10000));
+    }
+    const list = Object.entries(all).sort((x, y) => !x[1][1] - !y[1][1]);
+    return list.length
+      ? `<div class="ics">${list.map(([id, m]) => tally(id, ...m)).join("")}</div>`
+      : "";
+  }
+  function goalRow(p, g) {
+    const b = goalBits(p, g);
+    return `<article class="goal">${b.what}${b.bill}${b.button}${goalMats([g])}</article>`;
+  }
+  /** Os três talentos num cartão só. */
+  function talentBox(p, goals, edit) {
+    const rows = TAL.map((n, k) => {
+      const g = goals.find((x) => x.k === "t" + k);
+      if (!g)
+        return `<div class="tal"><div class="what"><h3>${n}</h3></div>${edit}</div>`;
+      const b = goalBits(p, g);
+      return `<div class="tal">${b.what}${b.bill}${b.button}</div>`;
+    }).join("");
+    return `<article class="goal tals">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
   }
   function partFarm(p, r, i) {
     const goals = L.goalsOf(DB, p, r, L.worldLevel(acc()));
     const none = (k, act) =>
       `<article class="goal"><div class="what"><h3>${goalName(k)}</h3></div>${act}</article>`;
     const edit = `<button type="button" class="btn" data-do="edit" data-v="${i}">Pôr meta</button>`;
-    const rows = ["lv", "t0", "t1", "t2", "wp"]
-      .map((k) => {
-        const g = goals.find((x) => x.k === k);
-        if (g) return goalRow(p, g);
-        return none(
-          k,
-          k === "wp"
-            ? `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
-            : edit,
-        );
-      })
-      .join("");
+    const row = (k, act) => {
+      const g = goals.find((x) => x.k === k);
+      return g ? goalRow(p, g) : none(k, act);
+    };
+    const rows =
+      row("lv", edit) +
+      row(
+        "wp",
+        `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`,
+      ) +
+      talentBox(p, goals, edit);
     const free = Object.keys(r.miss).filter(
       (m) => !r.jobs.some((j) => j.mats.includes(+m)),
     );

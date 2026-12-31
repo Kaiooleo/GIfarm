@@ -651,8 +651,8 @@
   function goalsOf(DB, p, r, wl) {
     const keys = [
       p.lv && "lv",
-      ...(p.tal || []).map((t, i) => t && "t" + i),
       p.wp && "wp",
+      ...(p.tal || []).map((t, i) => t && "t" + i),
     ].filter(Boolean);
     const have = {};
     for (const id in r.need) have[id] = r.need[id] - (r.miss[id] || 0);

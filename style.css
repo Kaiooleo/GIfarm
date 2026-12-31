@@ -605,6 +605,45 @@ button:disabled {
 .goal .ics {
   grid-column: 1 / -1;
 }
+.tals {
+  gap: 0 24px;
+}
+.tals .ics {
+  margin-top: 12px;
+}
+.tal {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 330px minmax(0, 1fr) 150px;
+  gap: 24px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.tal:first-child {
+  padding-top: 0;
+}
+.tal .what {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.tal .to {
+  margin: 0;
+}
+.tal .to b:last-of-type {
+  min-width: 24px;
+  text-align: center;
+}
+.tal .bill {
+  grid-template-columns: minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 14px;
+}
+.tal > .btn {
+  grid-column: 3;
+}
 .tally .ic {
   width: 66px;
 }
@@ -1046,6 +1085,21 @@ fieldset .full {
   }
 }
 @media (max-width: 640px) {
+  .tal {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 14px;
+    padding: 10px 0;
+  }
+  .tal .what {
+    grid-column: 1 / -1;
+  }
+  .tal .bill {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .tal > .btn {
+    grid-column: 2;
+  }
   .goal {
     grid-template-columns: minmax(0, 1fr);
     padding: 12px;

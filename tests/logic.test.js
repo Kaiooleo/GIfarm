@@ -460,7 +460,7 @@ test("as metas somadas dão o que falta ao personagem", () => {
   const goals = L.goalsOf(DB, p, r, 8);
   assert.deepEqual(
     goals.map((g) => g.k),
-    ["lv", "t0", "t1", "wp"],
+    ["lv", "wp", "t0", "t1"],
   );
   for (const m in r.need) {
     const add = (f) => goals.reduce((s, g) => s + (g[f][m] || 0), 0);
