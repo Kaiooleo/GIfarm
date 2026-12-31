@@ -470,13 +470,10 @@ button.char {
   gap: 10px;
 }
 #roster {
-  margin-top: 28px;
+  margin-top: 16px;
 }
 .char:hover {
   outline: 2px solid var(--el);
-}
-.char.off {
-  opacity: 0.45;
 }
 .char h3 {
   line-height: 1.15;
@@ -538,6 +535,14 @@ button.char {
   background: var(--el);
   color: #12141a;
   font-weight: 600;
+}
+.seg small {
+  opacity: 0.7;
+  font-size: 14px;
+}
+.tabs + .chars,
+.tabs + .dim {
+  margin-top: 18px;
 }
 .seg + select {
   max-width: 420px;

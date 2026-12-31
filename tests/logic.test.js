@@ -244,3 +244,41 @@ test("lê o Viajante do GOOD com o elemento", () => {
   assert.equal(r.chars[0].id, char("traveler").id);
   assert.equal(r.chars[0].el, "DENDRO");
 });
+
+test("fases: algum dia, upando, artefatos e completo", () => {
+  const p = kq();
+  const phase = () => L.phase(p, L.byChar(DB, { plans: [p], stock: {} })[0]);
+  assert.equal(phase(), "up");
+  p.off = true;
+  assert.equal(phase(), "later");
+  delete p.off;
+  p.tal = [[9, 9]];
+  assert.equal(phase(), "art");
+  p.art = { s: "ok" };
+  assert.equal(phase(), "done");
+});
+
+test("algum dia não reserva estoque, não soma e não entra no plano do dia", () => {
+  const off = Object.assign(db(), { off: true });
+  const acc = { plans: [off, kq()], stock: { [L.MORA]: 1e5 }, opt: {} };
+  const only = L.summary(DB, { ...acc, plans: [acc.plans[1]] });
+  assert.equal(L.summary(DB, acc).resin, only.resin);
+  const each = L.byChar(DB, acc);
+  assert.equal(each[1].need[L.MORA] - each[1].miss[L.MORA], 1e5);
+  assert.ok(each[0].resin > 0); // mesmo assim mostra quanto custaria
+  const d = L.dayPlan(DB, acc, each, NOW);
+  assert.ok(d.tasks.every((t) => !t.who.includes(off.id)));
+});
+
+test("fora do foco, artefatos só recebem o que sobrar de quem está upando", () => {
+  const set = DB.sets.find((s) => s.dom);
+  const art = plan("hutao", { art: { s: "farm", set: set.id } });
+  const acc = { plans: [art, kq()], stock: {}, opt: {} };
+  const d = () => L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
+  assert.notEqual(d().tasks[0].t, "art");
+  acc.focus = [art.id];
+  assert.deepEqual(
+    d().tasks.map((t) => [t.t, t.resin]),
+    [["art", L.DAY]],
+  );
+});

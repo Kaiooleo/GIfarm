@@ -125,8 +125,14 @@
       for (const id in a.stock)
         if (!DB.mats[id] || !(a.stock[id] >= 0)) delete a.stock[id];
         else a.stock[id] = Math.floor(a.stock[id]);
+      // dados de antes das fases: todos começam em "algum dia", menos o foco
+      if (!a.phases) {
+        a.phases = 1;
+        for (const p of a.plans)
+          if (!(a.focus || []).includes(p.id)) p.off = true;
+      }
       a.focus = (a.focus || [])
-        .filter((id) => a.plans.some((p) => p.id === id))
+        .filter((id) => a.plans.some((p) => p.id === id && !p.off))
         .slice(0, 3);
       // `have`: quem a pessoa tem e os níveis atuais, quando conhecidos
       a.have = Object.fromEntries(
@@ -273,26 +279,23 @@
   /** Personagens, na ordem de prioridade, que ainda precisam desta fonte. */
   const who = (j) =>
     L.order(acc())
-      .filter((i) => each[i] && each[i].jobs.some((x) => x.key === j.key))
+      .filter(
+        (i) => !acc().plans[i].off && each[i].jobs.some((x) => x.key === j.key),
+      )
       .map((i) => acc().plans[i].id);
 
   // ---------- Início ----------
+  const phaseOf = (i) => L.phase(acc().plans[i], each[i]);
+  const setOf = (p) =>
+    p.art && p.art.set && DB.sets.find((x) => x.id === p.art.set);
   function status(p, r) {
-    if (p.off) return "Pausado";
-    const art = p.art ? p.art.s : "no";
+    const ph = L.phase(p, r);
+    if (ph === "done") return "Completo";
+    if (ph === "art") return setOf(p) ? setOf(p).n : "Escolher o set";
     if (r.ready) return "Pronto para upar";
-    if (!r.open)
-      return art === "ok"
-        ? "Completo"
-        : art === "farm"
-          ? "Farmando artefatos"
-          : "Falta artefatos";
+    if (!r.open) return "Metas prontas";
     if (!r.resin) return "Falta coletar";
-    return (
-      Math.floor(r.progress * 100) +
-      "%" +
-      (r.resin ? " · " + plural(Math.ceil(r.resin / L.DAY), "dia", "dias") : "")
-    );
+    return `${Math.floor(r.progress * 100)}% · ${plural(Math.ceil(r.resin / L.DAY), "dia", "dias")}`;
   }
   function hero(id, buttons, side) {
     const c = CH[id];
@@ -300,18 +303,20 @@
     const p = acc().plans[i];
     const r = each[i];
     const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
+    const days = Math.ceil(r.resin / L.DAY);
+    const set = setOf(p);
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}">${back(id)}<div class="info">
       <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
-      ${r ? meter(r.progress) : ""}
-      <div class="stats"><span><b>${r ? Math.floor(r.progress * 100) + "%" : "–"}</b> da meta</span>${r && r.resin ? `<span><b>${num(Math.ceil(r.resin / L.DAY))}</b> ${Math.ceil(r.resin / L.DAY) === 1 ? "dia" : "dias"} de resina</span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span></div>
-      <div class="row">${r && r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
+      ${r.open ? meter(r.progress) : ""}
+      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${num(days)}</b> ${days === 1 ? "dia" : "dias"} de resina</span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set.n)}</b></span>` : ""}</div>
+      <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
-    const c = CH[id];
-    const p = acc().plans[idx(id)];
-    const r = each[idx(id)];
+    const i = idx(id);
+    const p = acc().plans[i];
+    const r = each[i];
     const f = acc().focus.indexOf(id);
-    return `<a class="char ${elOf(id)}${p.off ? " off" : ""}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(c.n)}</h3>${r ? meter(r.progress) : ""}<p>${status(p, r)}</p></a>`;
+    return `<a class="char ${elOf(id)}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(CH[id].n)}</h3>${r.open ? meter(r.progress) : ""}<p>${esc(status(p, r))}</p></a>`;
   };
   const doneToday = () => {
     const d = acc().day;
@@ -332,7 +337,7 @@
                   : t.mats.filter((id) => sum.miss[id]).pop() ||
                       t.mats[t.mats.length - 1],
               );
-        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${pic}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
+        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${pic}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${t.t === "art" && t.who.length < 2 ? "" : faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
       })
       .join("");
     return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}</div>`;
@@ -344,56 +349,57 @@
     (!element || elOf(c.id) === element) &&
     (!seek.trim() || plain(c.n + " " + c.en).includes(plain(seek.trim())));
   const byRarity = (x, y) => y.r - x.r || x.n.localeCompare(y.n, "pt");
-  /** As três listas: quem está upando, quem tem e quem ainda não tem. */
-  function roster() {
+  const GROUPS = [
+    ["up", "Upando"],
+    ["art", "Artefatos"],
+    ["later", "Algum dia"],
+    ["done", "Completos"],
+    ["none", "Não tenho"],
+  ];
+  let group = null;
+  /** Os personagens de cada aba, já filtrados e na ordem de exibição. */
+  function groups() {
     const a = acc();
-    const list = L.order(a).filter((i) => shown(CH[a.plans[i].id]));
-    const score = (i) =>
-      each[i] ? each[i].progress + (each[i].ready ? 1 : 0) : -1;
-    if (sort === "progresso") list.sort((x, y) => score(y) - score(x));
+    const out = { up: [], art: [], later: [], done: [], none: [] };
+    const plans = L.order(a).filter((i) => shown(CH[a.plans[i].id]));
+    const score = (i) => each[i].progress + (each[i].ready ? 1 : 0);
+    if (sort === "progresso") plans.sort((x, y) => score(y) - score(x));
     if (sort === "nome")
-      list.sort((x, y) =>
+      plans.sort((x, y) =>
         CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
       );
-    const rest = DB.chars
+    plans.forEach((i) => out[phaseOf(i)].push(charCard(a.plans[i].id)));
+    DB.chars
       .filter((c) => idx(c.id) < 0 && shown(c))
-      .sort(byRarity);
-    const idle = rest.filter((c) => a.have[c.id]);
-    const none = rest.filter((c) => !a.have[c.id]);
-    const grid = (html) => html && `<div class="chars">${html}</div>`;
-    const count = (n) => `<span class="dim">${n}</span>`;
-    return (
-      section(
-        "Upando",
-        grid(list.map((i) => charCard(a.plans[i].id)).join("")),
-        count(list.length),
-      ) +
-        section(
-          "Você tem",
-          grid(
-            idle
-              .map((c) => {
-                const lv = a.have[c.id].lv;
-                return `<button type="button" class="char ${elOf(c.id)}" data-do="new" data-v="${c.id}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><p>${lv ? "Nível " + lv : "Upar"}</p></button>`;
-              })
-              .join(""),
-          ),
-          count(idle.length),
-        ) +
-        section(
-          "Você não tem",
-          grid(
-            none
-              .map(
-                (c) =>
-                  `<div class="char none ${elOf(c.id)}">${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3><button type="button" class="btn" data-do="got" data-v="${c.id}" aria-label="Peguei ${esc(c.n)}">Peguei</button></div>`,
-              )
-              .join(""),
-          ),
-          count(none.length),
-        ) ||
-      '<section><p class="dim">Nenhum personagem encontrado.</p></section>'
-    );
+      .sort(byRarity)
+      .forEach((c) => {
+        const own = a.have[c.id];
+        const top = `${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3>`;
+        if (own)
+          out.later.push(
+            `<button type="button" class="char ${elOf(c.id)}" data-do="new" data-v="${c.id}">${top}<p>${own.lv ? "Nível " + own.lv : "Sem meta"}</p></button>`,
+          );
+        else
+          out.none.push(
+            `<div class="char none ${elOf(c.id)}">${top}<button type="button" class="btn" data-do="got" data-v="${c.id}" aria-label="Peguei ${esc(c.n)}">Peguei</button></div>`,
+          );
+      });
+    return out;
+  }
+  function roster() {
+    const g = groups();
+    // sem escolha da pessoa, abre a primeira aba com alguém
+    const cur =
+      group || ["up", "art", "later", "none"].find((k) => g[k].length) || "up";
+    const grid = (list) => `<div class="chars">${list.join("")}</div>`;
+    // a busca procura em todas as abas
+    if (seek.trim())
+      return (
+        GROUPS.filter(([k]) => g[k].length)
+          .map(([k, n]) => section(n, grid(g[k])))
+          .join("") || '<p class="dim">Nenhum personagem com esse nome.</p>'
+      );
+    return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${g[cur].length ? grid(g[cur]) : '<p class="dim">Ninguém aqui.</p>'}`;
   }
   function viewHome() {
     const a = acc();
@@ -445,6 +451,14 @@
     a === b && !!up === !!bup
       ? `${a}${up ? "✦" : ""}`
       : `${a}${up ? "✦" : ""} → ${b}${bup ? "✦" : ""}`;
+  /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
+  function near(id, d) {
+    const i = idx(id);
+    const same = acc()
+      .plans.map((p, n) => n)
+      .filter((n) => phaseOf(n) === phaseOf(i));
+    return same[same.indexOf(i) + d] ?? -1;
+  }
   function viewChar(id) {
     const a = acc();
     const i = idx(id);
@@ -496,11 +510,11 @@
       ) +
       section(
         "Artefatos",
-        `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div>${art.s === "no" ? "" : `<select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`}`,
+        `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div><select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
       ) +
       section("Com resina", jobs && `<div class="cards">${jobs}</div>`) +
       section("Pelo mundo", world && `<div class="ics">${world}</div>`) +
-      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${i ? "" : "disabled"}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${i < a.plans.length - 1 ? "" : "disabled"}>Descer</button><button type="button" class="btn push" data-do="pause" data-v="${id}">${p.off ? "Retomar" : "Pausar"}</button><button type="button" class="btn" data-do="remove" data-v="${id}">Parar de upar</button></section></div>`
+      `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${near(id, -1) < 0 ? "disabled" : ""}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${near(id, 1) < 0 ? "disabled" : ""}>Descer</button>${p.off ? "" : `<button type="button" class="btn push" data-do="later" data-v="${id}">Deixar para algum dia</button>`}<button type="button" class="btn${p.off ? " push" : ""}" data-do="remove" data-v="${id}">Apagar metas</button></section></div>`
     );
   }
 
@@ -584,7 +598,7 @@
       return section(name, rows && `<div class="grid">${rows}</div>`);
     }).join("");
     return (
-      `<section class="figs"><div><b>${num(sum.resin)}</b>de resina</div><div><b>${num(Math.ceil(sum.days))}</b>dias</div>${sum.weeks ? `<div><b>${num(sum.weeks)}</b>semanas de chefes semanais</div>` : ""}</section>` +
+      `<section class="figs"><div><b>${num(sum.resin)}</b>de resina</div><div><b>${num(Math.ceil(sum.days))}</b>dias</div>${sum.weeks ? `<div><b>${num(sum.weeks)}</b>${sum.weeks === 1 ? "semana" : "semanas"} de chefes semanais</div>` : ""}</section>` +
       section(
         "Para onde vai a resina",
         bars.length &&
@@ -697,11 +711,19 @@
   };
   function openPick(slot) {
     const a = acc();
-    const list = L.order(a).filter(
-      (i) => !a.plans[i].off && a.focus[slot] !== a.plans[i].id,
-    );
+    const list = L.order(a).filter((i) => a.focus[slot] !== a.plans[i].id);
+    const part = (ph, name) => {
+      const html = list
+        .filter((i) => phaseOf(i) === ph)
+        .map((i) => {
+          const id = a.plans[i].id;
+          return `<button type="button" data-do="setfocus" data-v="${slot}:${id}">${face(id)}${esc(CH[id].n)}</button>`;
+        })
+        .join("");
+      return html && `<h3>${name}</h3><div class="pick">${html}</div>`;
+    };
     open(`<div class="stack"><div class="row"><h2>${slot ? "Próximo da fila" : "Personagem foco"}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <div class="pick">${list.map((i) => `<button type="button" data-do="setfocus" data-v="${slot}:${a.plans[i].id}">${face(a.plans[i].id)}${esc(CH[a.plans[i].id].n)}</button>`).join("")}</div>
+      ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}
       ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
   }
   let editing = null; // { i, p } — i = -1 para um novo
@@ -756,7 +778,7 @@
         )
         .join("")}</select></label>${level("w", wp)}</fieldset>
       <p class="hot" id="err" role="alert" hidden></p>
-      <div class="row"><button class="btn main">Salvar</button><button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
+      <div class="row">${i < 0 ? '<button class="btn main">Upar agora</button><button class="btn" value="off">Guardar para algum dia</button>' : '<button class="btn main">Salvar</button>'}<button type="button" class="btn" data-do="close">Cancelar</button>${i < 0 ? `<button type="button" class="btn push" data-do="drop" data-v="${c.id}">Não tenho</button>` : ""}</div>
     </form>`);
   }
   function readEdit(form) {
@@ -942,7 +964,7 @@
           : a.removeAttribute("aria-current"),
       );
     $("main").innerHTML =
-      !acc().plans.length && (v === "farm" || v === "falta")
+      !acc().plans.some((p) => !p.off) && (v === "farm" || v === "falta")
         ? '<div class="empty"><h2>Ninguém upando ainda</h2><a class="btn aslink" href="#inicio">Escolher personagem</a></div>'
         : html();
     $("back").hidden = !location.hash.startsWith("#p-") || v !== "inicio";
@@ -978,17 +1000,32 @@
         const old = a.focus[slot];
         const from = a.focus.indexOf(id);
         a.focus[slot] = id;
+        delete a.plans[idx(id)].off;
         // já estava no foco ou na fila: os dois trocam de lugar
         if (from >= 0) a.focus[from] = old;
         a.focus = a.focus.filter(Boolean);
       });
     },
     focus: (v) =>
-      change(
-        (a) =>
-          (a.focus = [+v, ...a.focus.filter((id) => id !== +v)].slice(0, 3)),
-      ),
-    queue: (v) => change((a) => a.focus.push(+v)),
+      change((a) => {
+        delete a.plans[idx(+v)].off;
+        a.focus = [+v, ...a.focus.filter((id) => id !== +v)].slice(0, 3);
+      }),
+    queue: (v) =>
+      change((a) => {
+        delete a.plans[idx(+v)].off;
+        a.focus.push(+v);
+      }),
+    group: (v) => {
+      group = v;
+      $("roster").innerHTML = roster();
+    },
+    start: (v) => change((a) => delete a.plans[idx(+v)].off),
+    later: (v) =>
+      change((a) => {
+        a.plans[idx(+v)].off = true;
+        a.focus = a.focus.filter((id) => id !== +v);
+      }),
     unfocus: (v) => {
       if (dlg.open) dlg.close();
       change((a) => (a.focus = a.focus.filter((id) => id !== +v)));
@@ -996,14 +1033,24 @@
     move: (v) => {
       const [id, d] = v.split(":").map(Number);
       const i = idx(id);
-      change((a) => a.plans.splice(i + d, 0, a.plans.splice(i, 1)[0]));
+      const j = near(id, d);
+      change((a) => ([a.plans[i], a.plans[j]] = [a.plans[j], a.plans[i]]));
     },
     art: (v) => {
       const [id, s] = v.split(":");
-      change((a) => {
-        const p = a.plans[idx(+id)];
-        p.art = Object.assign({}, p.art, { s });
-      });
+      const i = idx(+id);
+      const done = s === "ok" && !each[i].open;
+      change(
+        (a) => {
+          a.plans[i].art = Object.assign({}, a.plans[i].art, { s });
+          // completo: sai do foco e dá lugar ao próximo da fila
+          if (done) {
+            delete a.plans[i].off;
+            a.focus = a.focus.filter((x) => x !== +id);
+          }
+        },
+        done ? `${CH[id].n} está completo.` : "",
+      );
     },
     tab: (v) => {
       tab = v;
@@ -1026,25 +1073,20 @@
           if (p.wp.toUp) p.wp.up = true;
           else delete p.wp.up;
         }
+        // próxima fase: artefatos
+        delete p.off;
+        if (!p.art || p.art.s === "no")
+          p.art = Object.assign({}, p.art, { s: "farm" });
         note(a, p);
       }, `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.`);
     },
-    pause: (v) =>
-      change((a) => {
-        const p = a.plans[idx(+v)];
-        if (p.off) delete p.off;
-        else {
-          p.off = true;
-          a.focus = a.focus.filter((id) => id !== p.id);
-        }
-      }),
     remove: (v) => {
       const n = CH[+v].n;
       goUp();
       change((a) => {
         a.plans.splice(idx(+v), 1);
         a.focus = a.focus.filter((id) => id !== +v);
-      }, `${n} não está mais upando.`);
+      }, `${n} ficou sem metas.`);
     },
     import: () => $("file").click(),
     replace: () => applyImport(true),
@@ -1065,6 +1107,7 @@
     let p;
     try {
       p = readEdit(e.target);
+      if (e.submitter && e.submitter.value === "off") p.off = true;
     } catch (msg) {
       $("err").textContent = msg;
       $("err").hidden = false;
@@ -1123,8 +1166,11 @@
     } else if (t.id === "set") {
       change((a) => {
         const p = a.plans[idx(+t.dataset.id)];
-        if (t.value) p.art.set = +t.value;
-        else delete p.art.set;
+        p.art = Object.assign({ s: "no" }, p.art);
+        if (t.value) {
+          p.art.set = +t.value;
+          if (p.art.s === "no") p.art.s = "farm";
+        } else delete p.art.set;
       });
     } else if (t.id === "onlyfocus") {
       onlyFocus = t.checked;

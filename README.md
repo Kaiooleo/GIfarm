@@ -26,11 +26,15 @@ O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper]
 - Pedras: desconta o que já deve cair nos chefes do plano.
 - Não conta a Mora da fabricação nem o que se ganha fora da resina.
 
+## Fases
+
+Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.
+
 ## Foco e plano do dia
 
 - O foco e até dois da fila (`focus`) usam o estoque antes dos outros.
 - O plano reparte 200 de resina (`DAY`, no `logic.js`): chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
-- Quem está com os artefatos em "Farmando" e com o set escolhido fica com a resina que sobrar dos próprios materiais.
+- Quem está com os artefatos em "Farmando" e com o set escolhido fica com a resina que sobrar dos próprios materiais, se estiver no foco ou na fila. Os outros só recebem o que sobrar de quem está upando.
 
 ## Dados salvos
 

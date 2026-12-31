@@ -417,26 +417,43 @@
     };
   }
 
-  /** Índices dos planos na ordem em que usam o estoque: foco, fila e o resto. */
+  /**
+   * Índices dos planos na ordem em que usam o estoque: foco, fila, quem está
+   * upando e, por fim, quem ficou para "algum dia" (`off`).
+   */
   function order(acc) {
     const focus = (acc.focus || [])
       .map((id) => acc.plans.findIndex((p) => p.id === id))
       .filter((i) => i >= 0);
+    const rest = acc.plans.map((p, i) => i).filter((i) => !focus.includes(i));
     return focus.concat(
-      acc.plans.map((p, i) => i).filter((i) => !focus.includes(i)),
+      rest.filter((i) => !acc.plans[i].off),
+      rest.filter((i) => acc.plans[i].off),
     );
   }
 
-  /** O que falta para cada personagem, com o progresso até a meta (0 a 1). */
+  /** Fase do personagem: "later", "up", "art" ou "done". `r` vem de byChar. */
+  const phase = (p, r) =>
+    p.off
+      ? "later"
+      : r.open
+        ? "up"
+        : p.art && p.art.s === "ok"
+          ? "done"
+          : "art";
+
+  /**
+   * O que falta para cada personagem, com o progresso até a meta (0 a 1). Quem
+   * está em "algum dia" é calculado como se fosse o próximo, sem reservar nada.
+   */
   function byChar(DB, acc) {
     const stock = Object.assign({}, acc.stock);
     const wl = worldLevel(acc);
     const out = acc.plans.map(() => null);
     for (const i of order(acc)) {
       const p = acc.plans[i];
-      if (p.off) continue;
       const c = planCost(DB, p);
-      const r = takePlan(DB, stock, p);
+      const r = takePlan(DB, p.off ? Object.assign({}, stock) : stock, p);
       r.need = c.need;
       r.open = c.cexp > 0 || c.wexp > 0 || Object.keys(c.need).length > 0;
       r.jobs = jobsFor(DB, r.miss, r.cexp, wl);
@@ -493,10 +510,26 @@
         );
       left -= runs * j.each;
     };
+    const artifacts = (p) => {
+      const set =
+        p.art && p.art.s === "farm" && DB.sets.find((x) => x.id === p.art.set);
+      if (set && set.dom && left >= 20)
+        put(
+          {
+            t: "art",
+            key: "art" + set.id,
+            set: set.id,
+            mats: [],
+            each: 20,
+          },
+          Math.floor(left / 20),
+          p.id,
+        );
+    };
     for (const i of order(acc)) {
       const p = acc.plans[i];
       const r = each[i];
-      if (!r || left < 20) continue;
+      if (p.off || left < 20) continue;
       const jobs = r.jobs
         .filter(
           (j) =>
@@ -517,15 +550,10 @@
         }
         if (max > 0) put(j, max, p.id);
       }
-      const set =
-        p.art && p.art.s === "farm" && DB.sets.find((x) => x.id === p.art.set);
-      if (set && set.dom && left >= 20)
-        put(
-          { t: "art", key: "art" + set.id, set: set.id, mats: [], each: 20 },
-          Math.floor(left / 20),
-          p.id,
-        );
+      // artefatos: no foco, logo depois dos materiais; nos outros, só no fim
+      if ((acc.focus || []).includes(p.id)) artifacts(p);
     }
+    for (const i of order(acc)) if (!acc.plans[i].off) artifacts(acc.plans[i]);
     return { date, week, weekday, tasks, left };
   }
 
@@ -607,6 +635,7 @@
     byChar,
     isReady,
     order,
+    phase,
     dayPlan,
     gameDate,
     weekOf,
