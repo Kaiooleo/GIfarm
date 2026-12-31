@@ -1028,7 +1028,7 @@ test("leituras: separa o que ganhou, o que gastou no site e o que sumiu", () => 
 test("dicas: personagens, armas, sets e status existem e o guia tem link", () => {
   const TIPS = require("../tips.js");
   for (const [k, t] of Object.entries(TIPS)) {
-    const c = DB.chars.find((x) => x.k === k);
+    const c = DB.chars.find((x) => x.k === k.split(":")[0]);
     assert.ok(c, k);
     assert.ok(t.src.length && t.src.every((s) => /^https:/.test(s[1])), k);
     assert.equal(t.main.length, 3, k);

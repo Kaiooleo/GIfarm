@@ -1384,8 +1384,9 @@
   /** Dicas: metas de status, armas e sets dos guias, ao lado do que ele usa. */
   function partTips(p) {
     const c = CH[p.id];
-    const tip = TIPS[c.k];
+    // o Viajante tem um guia por elemento
     const key = c.vars ? c.k + ":" + elOf(p.id) : c.k;
+    const tip = TIPS[key];
     const sim = SIM[key];
     const lv = TALENTS.lv[key];
     if (!tip && !sim && !lv) return `<p class="dim">Ainda sem dicas.</p>`;

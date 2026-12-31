@@ -150,62 +150,6 @@
       [[15017, 15030], 0],
     ],
   },
-  sucrose: {
-    src: [
-      ["Rackoon", "https://rackoon.com.br/genshin/personagem/sucrose"],
-      [
-        "Icy Veins",
-        "https://www.icy-veins.com/genshin-impact/sucrose-guide-best-builds",
-        "dez/2025",
-      ],
-    ],
-    goal: [
-      ["eleMas", 800],
-      ["enerRech_", 120, 0, "em campo"],
-      ["enerRech_", 160, 180, "se o time depende do Supremo", true],
-    ],
-    main: ["Proficiência", "Proficiência", "Proficiência"],
-    subs: "Recarga até a meta, Proficiência",
-    wp: [
-      ["thrillingtalesofdragonslayers", 0, 0, "com atacante que usa ATQ"],
-      ["athousandfloatingdreams", 0],
-      ["favoniuscodex", 0, 0, "se falta Recarga"],
-      ["wanderingevenstar", 0],
-      ["sacrificialfragments", 0],
-    ],
-    set: [
-      [[15002], 0],
-      [[10007], 0, "se o dano não é de Redemoinho"],
-      [[15025], 0, "em time Dendro"],
-    ],
-  },
-  diona: {
-    src: [
-      [
-        "Icy Veins",
-        "https://www.icy-veins.com/genshin-impact/diona-guide-best-builds",
-        "ago/2026",
-      ],
-      ["Rackoon", "https://rackoon.com.br/genshin/personagem/diona"],
-    ],
-    goal: [
-      ["enerRech_", 160, 180],
-      ["hp", 25000, 30000],
-    ],
-    main: ["Vida", "Vida", "Vida ou Cura"],
-    subs: "Recarga até a meta, Vida",
-    wp: [
-      ["sacrificialbow", 0],
-      ["elegyfortheend", 0],
-      ["favoniuswarbow", 0, 0, "pede Taxa Crítica"],
-      ["silvershowerheartstrings", 0, 0, "", true],
-      ["sequenceofsolitude", 0, 0, "", true],
-    ],
-    set: [
-      [[15007], 0],
-      [[15017, 15020], 0, "se outro usa Antigo Ritual Real"],
-    ],
-  },
   venti: {
     src: [
       ["Rackoon", "https://rackoon.com.br/genshin/personagem/venti"],
@@ -233,37 +177,6 @@
       [[15002], 0],
       [[15044], 0, "como dano principal"],
       [[15027], 0, "como dano principal"],
-    ],
-  },
-  xingqiu: {
-    src: [
-      ["Rackoon", "https://rackoon.com.br/genshin/personagem/xingqiu"],
-      [
-        "Icy Veins",
-        "https://www.icy-veins.com/genshin-impact/xingqiu-guide-best-builds",
-        "jul/2026",
-      ],
-    ],
-    goal: [
-      ["enerRech_", 130, 150, "C6, com Espada do Sacrifício"],
-      ["enerRech_", 180, 220, "C6, com arma sem Recarga", true],
-      ["critRate_", 60, 70],
-      ["critDMG_", 120, 150],
-      ["atk", 1800],
-    ],
-    main: ["Recarga ou ATQ", "Dano Hydro", "Crítico"],
-    subs: "Recarga até a meta, Crítico, ATQ",
-    wp: [
-      ["sacrificialsword", 0],
-      ["primordialjadecutter", 0],
-      ["mistsplitterreforged", 0],
-      ["amenomakageuchi", 0],
-      ["favoniussword", 0, 0, "se falta Recarga"],
-    ],
-    set: [
-      [[15020], 0],
-      [[15007, 15016], 0],
-      [[15007], 0, "se ninguém mais usa"],
     ],
   },
   kukishinobu: {
@@ -2185,6 +2098,11 @@
   vesna: {
     src: [
       [
+        "MeowTews e Zy0x",
+        "https://genshin-build.com/news/vesna-weapon-ranking-stat-targets",
+        "7.1",
+      ],
+      [
         "GameWith (JP)",
         "https://gamewith.jp/genshin/article/show/565510",
         "dez/2026",
@@ -2198,9 +2116,18 @@
     goal: [["atk", 2000]],
     main: ["ATQ", "ATQ", "Crítico"],
     subs: "Crítico, ATQ, Recarga, Proficiência",
+    team: "Com Faruzan, Odette e Vodyanitsa",
     wp: [
-      ["beyondthechrysalis", 0],
-      ["emberwell", 0],
+      ["beyondthechrysalis", 1, 118],
+      ["whitelakefrostfeather", 1, 114],
+      ["newbough", 5, 106],
+      ["absolution", 1, 103],
+      ["primordialjadecutter", 1, 103],
+      ["azurelight", 1, 102],
+      ["harangeppakufutsu", 1, 100],
+      ["mistsplitterreforged", 1, 100],
+      ["emberwell", 5, 95],
+      ["finaleofthedeep", 5, 94],
     ],
     set: [[[15047], 0]],
   },
@@ -2219,6 +2146,231 @@
     set: [
       [[15007], 0, "se ninguém mais usa"],
       [[15048], 0, "em Supercondutor Estelar"],
+    ],
+  },
+  sucrose: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230378",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/322068",
+        "nov/2026",
+      ],
+    ],
+    goal: [
+      ["eleMas", 800, 900],
+      ["enerRech_", 120, 0, "em campo"],
+      ["enerRech_", 160, 180, "se o time depende do Supremo", true],
+    ],
+    main: ["Proficiência ou Recarga", "Proficiência", "Proficiência"],
+    subs: "Recarga até a meta, Proficiência",
+    wp: [
+      ["thrillingtalesofdragonslayers", 0, 0, "com atacante que usa ATQ"],
+      ["athousandfloatingdreams", 0],
+      ["favoniuscodex", 0, 0, "se falta Recarga"],
+      ["wanderingevenstar", 0],
+      ["sacrificialfragments", 0],
+    ],
+    set: [
+      [[15002], 0],
+      [[10007], 0, "só com Xilonen"],
+    ],
+  },
+  diona: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/235609",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/322714",
+        "dez/2026",
+      ],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/diona-guide-best-builds",
+        "ago/2026",
+      ],
+    ],
+    goal: [
+      ["hp", 30000],
+      ["enerRech_", 160, 180],
+    ],
+    main: ["Recarga ou Vida", "Vida", "Vida"],
+    subs: "Recarga, Vida",
+    wp: [
+      ["sacrificialbow", 0],
+      ["elegyfortheend", 0],
+      ["favoniuswarbow", 0, 0, "pede Taxa Crítica"],
+      ["silvershowerheartstrings", 0, 0, "", true],
+      ["sequenceofsolitude", 0, 0, "", true],
+    ],
+    set: [
+      [[15017], 0, "em Supercondutor Estelar"],
+      [[15007], 0, "se ninguém mais usa"],
+      [[15033], 0, "fora de reações lunares e estelares"],
+      [[14004], 0, "só para curar"],
+    ],
+  },
+  xingqiu: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/230372",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/313017",
+        "nov/2026",
+      ],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/xingqiu-guide-best-builds",
+        "jul/2026",
+      ],
+    ],
+    goal: [
+      ["enerRech_", 130, 150, "C6, com Espada do Sacrifício"],
+      ["enerRech_", 180, 220, "C6, com arma sem Recarga", true],
+      ["critRate_", 60, 70],
+      ["critDMG_", 120, 150],
+      ["atk", 1800],
+    ],
+    main: ["Recarga; acima de 200%, ATQ", "Dano Hydro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ",
+    wp: [
+      ["sacrificialsword", 0],
+      ["primordialjadecutter", 0],
+      ["mistsplitterreforged", 0],
+      ["amenomakageuchi", 0],
+      ["favoniussword", 0, 0, "se falta Recarga"],
+    ],
+    set: [
+      [[15020], 0],
+      [[15042], 0, "em Superflorescimento, com Lauma"],
+      [[15028], 0, "em Florescimento"],
+      [[15016, 15001], 0],
+    ],
+  },
+  yunjin: {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/346435",
+        "dez/2025",
+      ],
+    ],
+    goal: [["enerRech_", 180]],
+    main: ["DEF; abaixo de 180% de Recarga, Recarga", "DEF", "DEF"],
+    subs: "Recarga até a meta, DEF",
+    wp: [
+      ["favoniuslance", 0],
+      ["deathmatch", 0],
+    ],
+    set: [[[15021], 0]],
+  },
+  "traveler:PYRO": {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/461593",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/507187",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["ATQ ou Recarga", "Dano Pyro", "Crítico"],
+    subs: "Recarga, Crítico, ATQ",
+    wp: [
+      ["freedomsworn", 0],
+      ["favoniussword", 0],
+    ],
+    set: [
+      [[15037], 0],
+      [[15038], 0, "C6, como dano principal"],
+      [[15028], 0, "em Germinação, com Proficiência"],
+      [[15032], 0, "para o dano da Habilidade"],
+      [[15017], 0, "se outro usa o Pergaminho"],
+    ],
+  },
+  "traveler:ELECTRO": {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/287126",
+        "nov/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga", "ATQ ou Proficiência", "Crítico ou Proficiência"],
+    subs: "Recarga, Crítico",
+    wp: [["freedomsworn", 0]],
+    set: [
+      [[15020], 0],
+      [[15020, 15003], 0],
+      [[15026], 0],
+    ],
+  },
+  "traveler:DENDRO": {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/351909",
+        "nov/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga", "Dano Dendro ou Proficiência", "Crítico ou Proficiência"],
+    subs: "Recarga, Crítico, Proficiência",
+    wp: [
+      ["freedomsworn", 0],
+      ["favoniussword", 0],
+      ["sapwoodblade", 0],
+    ],
+    set: [
+      [[15025], 0, "se ninguém mais usa"],
+      [[15026], 0, "se outro usa Memórias da Floresta"],
+      [[15020], 0, "se outro usa Memórias da Floresta"],
+    ],
+  },
+  "traveler:GEO": {
+    src: [
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/231770",
+        "dez/2026",
+      ],
+      [
+        "GameWith (JP)",
+        "https://gamewith.jp/genshin/article/show/511417",
+        "mai/2026",
+      ],
+    ],
+    goal: [],
+    main: ["Recarga ou ATQ", "Dano Geo", "Crítico"],
+    subs: "Crítico, ATQ, Recarga",
+    wp: [
+      ["primordialjadecutter", 0],
+      ["mistsplitterreforged", 0],
+      ["amenomakageuchi", 0],
+      ["sacrificialsword", 0],
+      ["favoniussword", 0],
+    ],
+    set: [
+      [[15034], 0, "em Cristalização"],
+      [[15014, 15001], 0],
+      [[15007], 0, "como suporte, se ninguém mais usa"],
     ],
   },
 }));
