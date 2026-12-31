@@ -48,6 +48,8 @@ Quatro abas: Resumo (status totais, talentos, constelações, passiva da arma e 
 
 `tips.js` é escrito à mão, a partir dos guias citados em cada personagem (KQM, Icy Veins, Rackoon e os asiáticos GameWith, Kamigame, Game8, TapTap e Bahamut), com a versão do jogo em que o guia foi feito. Na tela, a primeira arma e o primeiro set valem 100% e os outros são comparados com eles; o guia pode usar outra base. As porcentagens valem para o time indicado. Quando o guia só dá a ordem, a lista mostra posições, sem porcentagem.
 
+`talents.js` tem o nível de talento recomendado de cada personagem, da Kamigame (JP), sem contar o bônus das constelações.
+
 ### Porcentagens simuladas
 
 `sim.js` traz o dano de cada arma e set, medido no [gcsim](https://github.com/genshinsim/gcsim). `tools/build-sim.js` roda as lutas e `tools/pack-sim.js` junta os resultados.

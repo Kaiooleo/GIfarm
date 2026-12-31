@@ -5,6 +5,7 @@
   const L = window.Farm;
   const ST = window.STATS;
   const TIPS = window.TIPS;
+  const TALENTS = window.TALENTS;
   const SIM = window.SIM;
   const EK = window.ENKA;
   const KEY = "genshin-farm:data";
@@ -1384,8 +1385,10 @@
   function partTips(p) {
     const c = CH[p.id];
     const tip = TIPS[c.k];
-    const sim = SIM[c.vars ? c.k + ":" + elOf(p.id) : c.k];
-    if (!tip && !sim) return `<p class="dim">Ainda sem dicas.</p>`;
+    const key = c.vars ? c.k + ":" + elOf(p.id) : c.k;
+    const sim = SIM[key];
+    const lv = TALENTS.lv[key];
+    if (!tip && !sim && !lv) return `<p class="dim">Ainda sem dicas.</p>`;
     const { total } = sheetOf(p);
     const any = Object.keys(piecesOf(p)).length;
     const goals = (tip ? tip.goal : [])
@@ -1400,6 +1403,14 @@
       .join("");
     const mains = (tip ? ["Areia", "Cálice", "Tiara"] : [])
       .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
+      .join("");
+    // sem as constelações, como na meta da aba Farm
+    const tals = (lv || [])
+      .map((n, k) => {
+        const own = (acc().have[p.id] || {}).tal || [];
+        const v = (p.tal && p.tal[k] && p.tal[k][0]) || own[k] || 1;
+        return `<div class="t"><span>${skillPic(p.id, k)}${TAL[k]}</span><b><em class="${v < n ? "not" : "yes"}">${v}</em> / ${n}</b></div>`;
+      })
       .join("");
     // tudo em relação ao primeiro da lista, que vale 100%
     const list = (rows, top) => {
@@ -1499,18 +1510,20 @@
           : "") +
         box("Sets" + guide, list(sets(tip.set), 3))
       : "";
-    const main = tip
-      ? (goals
-          ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")
-          : "") +
-        box(
-          "Atributos principais",
-          mains +
-            `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`,
-        )
-      : "";
+    const main =
+      (goals
+        ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")
+        : "") +
+      (tals ? box("Talentos", tals) : "") +
+      (tip
+        ? box(
+            "Atributos principais",
+            mains +
+              `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`,
+          )
+        : "");
     const from = [
-      ...(tip ? tip.src : []).map(
+      ...[...(tip ? tip.src : []), ...(lv ? [TALENTS.src] : [])].map(
         ([n, url, v]) =>
           `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`,
       ),

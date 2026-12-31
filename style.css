@@ -1234,6 +1234,17 @@ button:disabled {
 .tips .sheet div > span {
   min-width: min-content;
 }
+.tips .sheet > .t {
+  align-items: center;
+}
+.tips .t > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tips .sk {
+  width: 32px;
+}
 .tips .sheet b {
   min-width: 0;
   font-size: 17px;

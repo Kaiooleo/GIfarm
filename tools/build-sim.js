@@ -12,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const DB = require("../data.js");
+const TIPS = require("../tips.js");
 const [, , GC, BIN, TMP] = process.argv;
 
 const good = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -48,6 +49,11 @@ const ours = (name) => {
   if (t) return "traveler:" + t[1].toUpperCase();
   return DB.chars.some((c) => c.k === k) ? k : SPECIAL[k] || null;
 };
+const setAlias = {};
+for (const m of fs
+  .readFileSync(path.join(GC, "pkg/shortcut/artifact.dm.go"), "utf8")
+  .matchAll(/"([^"]+)":\s+keys\.(\w+),/g))
+  setAlias[m[1]] = good(m[2]);
 const charOf = (k) => DB.chars.find((c) => c.k === k.split(":")[0]);
 
 // ---------- times ----------
@@ -215,6 +221,31 @@ function contest(t, k, options, wide, keep = Infinity) {
   return Object.fromEntries(round(a, 30).map((x) => [x.o.id, x.v]));
 }
 
+/** O set com que o time vem, no formato das dicas: "15020" ou "15001+15020". */
+const setOf = (cfg, name) =>
+  [...cfg.matchAll(new RegExp(`^${name}\\s+add\\s+set="?(\\w+)"?`, "gm"))]
+    .map((m) => DB.sets.find((s) => good(s.en) === (setAlias[m[1]] || m[1])))
+    .map((s) => (s ? s.id : 0))
+    .sort()
+    .join("+");
+/**
+ * Só times em que ele joga como os guias mandam: com o set recomendado e, se
+ * não houver nenhum assim, com um dos três primeiros. Sem guia, todos.
+ */
+function usual(list, k) {
+  const tip = TIPS[k];
+  const sets = ((tip && tip.set) || []).map(([ids]) =>
+    [...ids].sort().join("+"),
+  );
+  for (const n of [1, 3]) {
+    const some = list.filter((t) =>
+      sets.slice(0, n).includes(setOf(t.cfg, t.names[t.ks.indexOf(k)])),
+    );
+    if (some.length) return some;
+  }
+  return list;
+}
+
 const median = (a) => {
   const b = [...a].sort((x, y) => x - y);
   const m = b.length >> 1;
@@ -251,14 +282,14 @@ const all = [...new Set(teams.flatMap((t) => t.ks).filter(Boolean))].sort();
 const only = process.env.SO ? process.env.SO.split(",") : all;
 for (const k of only) {
   const file = path.join(TMP, k.replace(":", "_") + ".json");
-  if (fs.existsSync(file)) continue;
   const c = charOf(k);
-  const mine = teams
+  const all = teams
     .filter((t) => t.ks.includes(k) && t.names.length === 4)
     .map((t) => ({ ...t, r: base[t.f + "|" + k] }))
     .filter((t) => t.r && !t.r.err && t.r.team > 0)
     .sort((x, y) => y.r.team - x.r.team);
-  if (!mine.length) continue;
+  if (!all.length) continue;
+  const mine = usual(all, k);
   // dano próprio quando ele responde por boa parte do time; senão, o do time
   const share = median(mine.map((t) => t.r.char / t.r.team));
   const metric = share >= 0.2 ? "char" : "team";
@@ -267,6 +298,32 @@ for (const k of only) {
       ? mine.filter((t) => t.r.char / t.r.team >= share * 0.75)
       : mine
   ).slice(0, 3);
+  // já simulado com os mesmos times
+  if (
+    fs.existsSync(file) &&
+    JSON.parse(fs.readFileSync(file))
+      .teams.map((t) => t.f)
+      .join() === pick.map((t) => t.f).join()
+  )
+    continue;
+  if (process.env.VER) {
+    console.log(
+      k,
+      mine.length + "/" + all.length,
+      metric,
+      share.toFixed(2),
+      pick
+        .map(
+          (t) =>
+            t.ks.filter((x) => x !== k).join(",") +
+            " [" +
+            setOf(t.cfg, t.names[t.ks.indexOf(k)]) +
+            "]",
+        )
+        .join(" | "),
+    );
+    continue;
+  }
   const ws = DB.weapons.filter(
     (w) => w.w === c.w && w.r >= 3 && !SKIP.includes(w.k),
   );

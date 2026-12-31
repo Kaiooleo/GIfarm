@@ -1088,3 +1088,14 @@ test("simulações: armas e sets existem, do melhor (100) ao pior", () => {
         );
   }
 });
+
+test("talentos recomendados: personagem existe e níveis de 1 a 10", () => {
+  const { lv, src } = require("../talents.js");
+  assert.match(src[1], /^https:/);
+  for (const [k, t] of Object.entries(lv)) {
+    const [name, el] = k.split(":");
+    const c = DB.chars.find((x) => x.k === name);
+    assert.ok(c && (el ? c.vars[el] : !c.vars), k);
+    assert.ok(t.length === 3 && t.every((n) => n >= 1 && n <= 10), k);
+  }
+});
