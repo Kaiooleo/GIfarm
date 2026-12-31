@@ -48,15 +48,16 @@ Três abas: Resumo (status totais, talentos, constelações, passiva da arma e e
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.
 
-## Foco e plano do dia
+## Ordem e plano do dia
 
-- O foco e até dois da fila (`focus`) usam o estoque antes dos outros.
+- Quem está em Upando tem uma ordem só, a de `plans`. O 1º é o foco: usa o estoque e a resina antes dos outros. "Tornar foco" leva ao 1º lugar.
 - O plano reparte 200 de resina (`DAY`, no `logic.js`): chefe semanal, domínios abertos, chefe normal, EXP e Mora. Só passa ao próximo personagem quando não há mais nada do anterior para fazer no dia.
-- Quem está com os artefatos em "Farmando" e com o set escolhido fica com a resina que sobrar dos próprios materiais, se estiver no foco ou na fila. Os outros só recebem o que sobrar de quem está upando.
+- Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
+- Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
 
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "have", "focus", "stock", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "have", "artFocus", "stock", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
 
 ## Atualizar para uma versão nova do jogo
 

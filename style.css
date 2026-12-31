@@ -368,12 +368,19 @@ section > .row {
   gap: 14px;
   margin-top: 14px;
 }
-.slot {
-  min-height: 72px;
-  border: 1px dashed var(--line);
-  border-radius: 14px;
-  background: none;
-  color: var(--dim);
+
+.queue .btn {
+  flex-wrap: nowrap;
+  min-width: 0;
+  min-height: 56px;
+}
+.queue span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sortup {
+  margin: 14px 0;
 }
 .today {
   background: #12141ab8;
@@ -558,12 +565,29 @@ button.char {
   border-radius: 16px;
 }
 .hero .place {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
   margin-left: auto;
   align-self: start;
   padding: 6px 12px;
   border-radius: 10px;
   background: #12141ab3;
   font-size: 15px;
+}
+.hero .place p {
+  margin-right: auto;
+}
+.hero .place button {
+  width: 36px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.hero .place button:hover {
+  border-color: var(--el);
 }
 .hero .place b {
   font-weight: 600;
@@ -1866,4 +1890,48 @@ dialog ol {
 .legal {
   color: var(--dim);
   font-size: 13px;
+}
+
+.rank {
+  list-style: none;
+  counter-reset: n;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.rank li {
+  counter-increment: n;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.rank li::before {
+  content: counter(n) "º";
+  width: 26px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.rank li.held {
+  background: var(--lift);
+}
+.rank .av {
+  width: 36px;
+}
+.rank span {
+  flex: 1;
+}
+.rank .grip {
+  width: 48px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--dim);
+  font-size: 22px;
+  cursor: grab;
+  touch-action: none;
 }

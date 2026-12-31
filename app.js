@@ -183,6 +183,28 @@
       return (p.tal && p.tal[k]) || [n, n];
     });
   }
+  /**
+   * Dados de antes da ordem única: o foco e a fila vão para o começo da lista;
+   * se o foco já estava nos artefatos, continua na frente.
+   */
+  function oneOrder(a) {
+    if (!a.focus) return;
+    const at = (p) => (a.focus.indexOf(p.id) + 1 || 9) + (p.off ? 9 : 0);
+    a.plans.sort((x, y) => at(x) - at(y));
+    const [p] = a.plans;
+    if (p && p.id === a.focus[0] && !L.isOpen(DB, p)) a.artFocus = p.id;
+    delete a.focus;
+  }
+  /** `artFocus` só vale para quem ainda está farmando artefatos. */
+  function checkFocus(a) {
+    const p = a.plans.find((x) => x.id === a.artFocus);
+    if (!p || p.off || !p.art || p.art.s !== "farm") delete a.artFocus;
+    else if (L.isOpen(DB, p)) {
+      // ganhou meta nova: volta a upar, no 1º lugar
+      delete a.artFocus;
+      a.plans = [p, ...a.plans.filter((x) => x !== p)];
+    }
+  }
   function tidy(d) {
     for (const a of d.accounts) {
       a.plans = a.plans.filter((p) => CH[p.id]);
@@ -195,9 +217,6 @@
         for (const p of a.plans)
           if (!(a.focus || []).includes(p.id)) p.off = true;
       }
-      a.focus = (a.focus || [])
-        .filter((id) => a.plans.some((p) => p.id === id && !p.off))
-        .slice(0, 3);
       // `have`: quem a pessoa tem e os níveis atuais, quando conhecidos
       a.have = Object.fromEntries(
         Object.entries(a.have || {}).filter(([id]) => CH[id]),
@@ -206,6 +225,8 @@
         fill(a, p);
         note(a, p);
       });
+      oneOrder(a);
+      checkFocus(a);
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
@@ -229,6 +250,7 @@
     const before = clone(S);
     fn(acc());
     acc().plans.forEach((p) => fill(acc(), p));
+    checkFocus(acc());
     save();
     draw();
     if (msg)
@@ -379,18 +401,49 @@
     const w = when[idx(p.id)];
     return `${p.lv && p.lv.ask ? lvText(p.lv.from, false, true) + " · " : ""}${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
   }
-  /** Categoria no Início e a posição nela: "Upando · 2º de 5". */
+  /** Quem está upando, na ordem: o 1º é o foco. */
+  const queue = () =>
+    L.order(acc())
+      .filter((i) => phaseOf(i) === "up")
+      .map((i) => acc().plans[i].id);
+  /** O foco: quem foi posto na frente pelos artefatos ou o 1º da ordem. */
+  const focusId = () => acc().artFocus || queue()[0];
+  /** Grava a nova ordem de quem está upando, sem mexer no resto da lista. */
+  function setQueue(a, ids) {
+    const slots = ids.map((id) => a.plans.findIndex((p) => p.id === id));
+    const plans = slots.map((i) => a.plans[i]);
+    slots.sort((x, y) => x - y).forEach((i, n) => (a.plans[i] = plans[n]));
+  }
+  /** Categoria e posição ("Upando · 2º de 5"), com as setas da ordem. */
   function place(i) {
+    const { id } = acc().plans[i];
     const k = phaseOf(i);
-    const same = L.order(acc()).filter((n) => phaseOf(n) === k);
-    const at = acc().focus.indexOf(acc().plans[i].id);
+    const list = queue();
+    const n = list.indexOf(id);
+    const foc = focusId() === id;
     const name = GROUPS.find((g) => g[0] === k)[1];
     const bits = [
-      at >= 0 && `<b>${at ? "Na fila" : "Foco"}</b>`,
-      `<b>${name}</b>`,
-      k !== "done" && `<span>${same.indexOf(i) + 1}º de ${same.length}</span>`,
+      foc && "<b>Foco</b>",
+      !(foc && n >= 0) && `<b>${name}</b>`,
+      n >= 0 && `<span>${n + 1}º de ${list.length}</span>`,
     ];
-    return `<p class="place ${k}">${bits.filter(Boolean).join(" · ")}</p>`;
+    const arrow = (d, sign, label, off) =>
+      `<button type="button" data-do="move" data-v="${id}:${d}" aria-label="${label}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
+    return `<div class="place ${k}"><p>${bits.filter(Boolean).join(" · ")}</p>${
+      n >= 0 && list.length > 1
+        ? arrow(-1, "↑", "Subir na ordem", !n) +
+          arrow(1, "↓", "Descer na ordem", n === list.length - 1)
+        : ""
+    }</div>`;
+  }
+  /** Botão que traz o personagem para o foco (ou tira, se foi pelos artefatos). */
+  function focusButton(i) {
+    const { id } = acc().plans[i];
+    const b = (act, text) =>
+      `<button type="button" class="btn" data-do="${act}" data-v="${id}">${text}</button>`;
+    if (acc().artFocus === id) return b("unfocus", "Tirar do foco");
+    if (focusId() === id || phaseOf(i) === "done") return "";
+    return b("focus", each[i].open ? "Tornar foco" : "Focar artefatos");
   }
   function hero(id, buttons, side, slim) {
     const c = CH[id];
@@ -410,8 +463,9 @@
     const i = idx(id);
     const p = acc().plans[i];
     const r = each[i];
-    const f = acc().focus.indexOf(id);
-    return `<a class="char ${elOf(id)}" href="#p-${id}">${back(id)}${face(id)}${f >= 0 ? `<span class="tag">${f ? f + "º da fila" : "Foco"}</span>` : ""}<h3>${esc(CH[id].n)}</h3>${r.open ? meter(r.progress) : ""}<p>${esc(status(p, r))}</p></a>`;
+    const n = queue().indexOf(id);
+    const tag = focusId() === id ? "Foco" : n >= 0 ? n + 1 + "º" : "";
+    return `<a class="char ${elOf(id)}" href="#p-${id}">${back(id)}${face(id)}${tag ? `<span class="tag">${tag}</span>` : ""}<h3>${esc(CH[id].n)}</h3>${r.open ? meter(r.progress) : ""}<p>${esc(status(p, r))}</p></a>`;
   };
   const doneToday = () => {
     const d = acc().day;
@@ -531,28 +585,27 @@
           .map(([k, n]) => section(n, grid(g[k])))
           .join("") || '<p class="dim">Nenhum personagem com esse nome.</p>'
       );
-    return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${g[cur].length ? grid(g[cur]) : '<p class="dim">Ninguém aqui.</p>'}`;
+    return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${cur === "up" && queue().length > 1 ? '<div class="row sortup"><button type="button" class="btn" data-do="sortup">Mudar a ordem</button></div>' : ""}${g[cur].length ? grid(g[cur]) : '<p class="dim">Ninguém aqui.</p>'}`;
   }
   function viewHome() {
     const a = acc();
-    const [main, ...rest] = a.focus;
+    const main = focusId();
+    const next = queue().filter((id) => id !== main);
     const top = main
       ? hero(
           main,
-          `<a class="btn aslink" href="#p-${main}">Ver ficha</a><button type="button" class="btn" data-do="pick" data-v="0">Trocar foco</button>`,
+          `<a class="btn aslink" href="#p-${main}">Ver ficha</a><button type="button" class="btn" data-do="pick">Trocar foco</button>`,
           dayBox(),
         )
       : a.plans.length
-        ? `<div class="hero split"><div class="info"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick" data-v="0">Escolher personagem</button></div></div>${dayBox()}</div>`
+        ? `<div class="hero split"><div class="info"><h1>Quem é o foco agora?</h1><div class="row"><button type="button" class="btn main" data-do="pick">Escolher personagem</button></div></div>${dayBox()}</div>`
         : `<div class="hero"><h1>Marque quem você tem</h1><div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button></div></div>`;
-    const queue = main
-      ? `<div class="queue">${[0, 1]
-          .map((n) =>
-            rest[n]
-              ? `<button type="button" class="btn row ${elOf(rest[n])}" data-do="pick" data-v="${n + 1}">${face(rest[n])}<span>${esc(CH[rest[n]].n)}</span></button>`
-              : n === rest.length
-                ? `<button type="button" class="slot" data-do="pick" data-v="${n + 1}">Pôr na fila</button>`
-                : "",
+    const nextUp = next.length
+      ? `<div class="queue">${next
+          .slice(0, 2)
+          .map(
+            (id) =>
+              `<a class="btn aslink row ${elOf(id)}" href="#p-${id}">${face(id)}<span>${queue().indexOf(id) + 1}º ${esc(CH[id].n)}</span></a>`,
           )
           .join("")}</div>`
       : "";
@@ -564,12 +617,12 @@
         )
         .join("");
     return (
-      `<div class="home">${top}${queue}</div>` +
+      `<div class="home">${top}${nextUp}</div>` +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
         <select id="sort" aria-label="Ordenar">${options(
           [
-            ["ordem", "Por prioridade"],
+            ["ordem", "Pela ordem"],
             ["progresso", "Mais perto da meta"],
             ["nome", "Por nome"],
           ],
@@ -677,14 +730,6 @@
       <div class="ics five">${piecesIn(s)
         .map((n) => setPic(s, n))
         .join("")}</div>${tip}</article>`;
-  }
-  /** Vizinho na mesma aba, para trocar de prioridade; -1 se não houver. */
-  function near(id, d) {
-    const i = idx(id);
-    const same = acc()
-      .plans.map((p, n) => n)
-      .filter((n) => phaseOf(n) === phaseOf(i));
-    return same[same.indexOf(i) + d] ?? -1;
   }
   const PARTS = [
     ["sum", "Resumo"],
@@ -837,12 +882,9 @@
   function openMore(id) {
     const a = acc();
     const p = a.plans[idx(id)];
-    const f = a.focus.indexOf(id);
     const b = (act, v, name, off) =>
       `<button type="button" class="btn" data-do="${act}" data-v="${v}" ${off ? "disabled" : ""}>${name}</button>`;
     open(`<div class="stack menu"><div class="row"><h2>${esc(CH[id].n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      ${f < 0 && a.focus.length && a.focus.length < 3 ? b("queue", id, "Pôr na fila") : ""}${f >= 0 ? b("unfocus", id, "Tirar do foco") : ""}
-      ${b("move", id + ":-1", "Subir na prioridade", near(id, -1) < 0)}${b("move", id + ":1", "Descer na prioridade", near(id, 1) < 0)}
       ${p.off ? "" : b("later", id, "Deixar para algum dia")}${b("remove", id, "Apagar metas")}${b("drop", id, "Não tenho")}</div>`);
   }
   function viewChar(id) {
@@ -853,9 +895,7 @@
       walkBar(id) +
       hero(
         id,
-        (acc().focus[0] === id
-          ? ""
-          : `<button type="button" class="btn" data-do="focus" data-v="${id}">Tornar foco</button>`) +
+        focusButton(i) +
           `<button type="button" class="btn" data-do="more" data-v="${id}">Mais</button>`,
         "",
         true,
@@ -1023,15 +1063,13 @@
     const key = q.replace(/[^a-z0-9]/g, "");
     const foc = new Set();
     let exp = false;
-    if (onlyFocus)
-      acc().focus.forEach((id) => {
-        const r = each[idx(id)];
-        if (r)
-          Object.keys(r.need).forEach((m) =>
-            foc.add(DB.mats[m].f === undefined ? "m" + m : "f" + DB.mats[m].f),
-          );
-        exp = true;
-      });
+    if (onlyFocus && focusId()) {
+      const r = each[idx(focusId())];
+      Object.keys(r.need).forEach((m) =>
+        foc.add(DB.mats[m].f === undefined ? "m" + m : "f" + DB.mats[m].f),
+      );
+      exp = true;
+    }
     // junta os níveis do mesmo item (família) e os drops do mesmo chefe semanal
     const groups = new Map();
     for (const id of q ? Object.keys(DB.mats) : matsOf(tab)) {
@@ -1101,7 +1139,7 @@
     () => `<section class="tools"><div class="row"><h2>Estoque</h2><button type="button" class="btn push" data-do="import">Importar arquivo</button></div>
     <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" />
     <div class="seg tabs">${TABS.map(([k, n]) => `<button type="button" data-do="tab" data-v="${k}" aria-pressed="${k === tab && !find.trim()}">${n}</button>`).join("")}</div>
-    ${acc().focus.length ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
+    ${focusId() ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
 
   // ---------- Janelas ----------
   const dlg = $("dlg");
@@ -1111,22 +1149,72 @@
     if (!dlg.open) dlg.showModal();
     dlg.scrollTop = 0;
   };
-  function openPick(slot) {
+  function openPick() {
     const a = acc();
-    const list = L.order(a).filter((i) => a.focus[slot] !== a.plans[i].id);
     const part = (ph, name) => {
-      const html = list
-        .filter((i) => phaseOf(i) === ph)
+      const html = L.order(a)
+        .filter((i) => phaseOf(i) === ph && a.plans[i].id !== focusId())
         .map((i) => {
-          const id = a.plans[i].id;
-          return `<button type="button" data-do="setfocus" data-v="${slot}:${id}">${face(id)}${esc(CH[id].n)}</button>`;
+          const { id } = a.plans[i];
+          return `<button type="button" data-do="focus" data-v="${id}">${face(id)}${esc(CH[id].n)}</button>`;
         })
         .join("");
       return html && `<h3>${name}</h3><div class="pick">${html}</div>`;
     };
-    open(`<div class="stack"><div class="row"><h2>${slot ? "Próximo da fila" : "Personagem foco"}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}
-      ${a.focus[slot] ? `<div class="row"><button type="button" class="btn" data-do="unfocus" data-v="${a.focus[slot]}">Tirar ${esc(CH[a.focus[slot]].n)}</button></div>` : ""}</div>`);
+    open(`<div class="stack"><div class="row"><h2>Personagem foco</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      ${part("up", "Upando")}${part("art", "Artefatos")}${part("later", "Algum dia")}</div>`);
+  }
+  /** A ordem de quem está upando: arrasta pela alça, ou setas do teclado. */
+  function openOrder() {
+    const row = (id) =>
+      `<li data-id="${id}">${face(id)}<span>${esc(CH[id].n)}</span><button type="button" class="grip" aria-label="Mover ${esc(CH[id].n)}">≡</button></li>`;
+    open(`<div class="stack"><div class="row"><h2>Ordem</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <ol class="rank">${queue().map(row).join("")}</ol></div>`);
+    const list = dlg.querySelector(".rank");
+    const store = () => {
+      const ids = [...list.children].map((li) => +li.dataset.id);
+      if (ids.join() !== queue().join()) change((a) => setQueue(a, ids));
+    };
+    let held = null;
+    list.addEventListener("pointerdown", (e) => {
+      const grip = e.target.closest(".grip");
+      if (!grip) return;
+      e.preventDefault();
+      grip.focus();
+      held = grip.parentNode;
+      held.classList.add("held");
+      list.setPointerCapture(e.pointerId);
+    });
+    list.addEventListener("pointermove", (e) => {
+      if (!held) return;
+      const mid = (li) => {
+        const r = li.getBoundingClientRect();
+        return r.top + r.height / 2;
+      };
+      const before = held.previousElementSibling;
+      const after = held.nextElementSibling;
+      if (before && e.clientY < mid(before)) before.before(held);
+      else if (after && e.clientY > mid(after)) after.after(held);
+    });
+    const drop = () => {
+      if (!held) return;
+      held.classList.remove("held");
+      held = null;
+      store();
+    };
+    list.addEventListener("pointerup", drop);
+    list.addEventListener("pointercancel", drop);
+    list.addEventListener("keydown", (e) => {
+      const li = e.target.closest("li");
+      const to = { ArrowUp: "previous", ArrowDown: "next" }[e.key];
+      if (!li || !to) return;
+      e.preventDefault();
+      const other = li[to + "ElementSibling"];
+      if (!other) return;
+      other[to === "next" ? "after" : "before"](li);
+      e.target.focus();
+      store();
+    });
   }
   // ---------- Status ----------
   const STAT = {
@@ -1880,11 +1968,10 @@
       goUp();
       change((a) => {
         a.plans = a.plans.filter((p) => p.id !== +v);
-        a.focus = a.focus.filter((id) => id !== +v);
         delete a.have[+v];
       }, `${CH[+v].n} saiu da sua lista.`);
     },
-    pick: (v) => openPick(+v),
+    pick: openPick,
     part: (v) => {
       part = v;
       draw();
@@ -2080,49 +2167,49 @@
       const [id, n] = v.split(":").map(Number);
       change((a) => (a.plans[idx(id)].wp.ref = n));
     },
-    setfocus: (v) => {
-      const [slot, id] = v.split(":").map(Number);
-      dlg.close();
+    focus: (v) => {
+      if (dlg.open) dlg.close();
+      const { open } = each[idx(+v)];
       change((a) => {
-        const old = a.focus[slot];
-        const from = a.focus.indexOf(id);
-        a.focus[slot] = id;
-        delete a.plans[idx(id)].off;
-        // já estava no foco ou na fila: os dois trocam de lugar
-        if (from >= 0) a.focus[from] = old;
-        a.focus = a.focus.filter(Boolean);
+        const p = a.plans[idx(+v)];
+        delete p.off;
+        delete a.artFocus;
+        // sem meta para cumprir, o que falta são os artefatos
+        if (!open) {
+          toArt(p);
+          a.artFocus = p.id;
+          return;
+        }
+        a.plans = [p, ...a.plans.filter((x) => x !== p)];
       });
     },
-    focus: (v) =>
-      change((a) => {
-        delete a.plans[idx(+v)].off;
-        a.focus = [+v, ...a.focus.filter((id) => id !== +v)].slice(0, 3);
-      }),
-    queue: (v) =>
-      change((a) => {
-        delete a.plans[idx(+v)].off;
-        a.focus.push(+v);
-      }),
+    unfocus: () => change((a) => delete a.artFocus),
     group: (v) => {
       group = v;
       $("roster").innerHTML = roster();
     },
-    start: (v) => change((a) => delete a.plans[idx(+v)].off),
-    later: (v) =>
+    // entra no fim da ordem
+    start: (v) =>
       change((a) => {
-        a.plans[idx(+v)].off = true;
-        a.focus = a.focus.filter((id) => id !== +v);
+        const p = a.plans[idx(+v)];
+        delete p.off;
+        a.plans = [...a.plans.filter((x) => x !== p), p];
       }),
-    unfocus: (v) => {
+    later: (v) => {
       if (dlg.open) dlg.close();
-      change((a) => (a.focus = a.focus.filter((id) => id !== +v)));
+      change((a) => (a.plans[idx(+v)].off = true));
     },
     move: (v) => {
       const [id, d] = v.split(":").map(Number);
-      const i = idx(id);
-      const j = near(id, d);
-      change((a) => ([a.plans[i], a.plans[j]] = [a.plans[j], a.plans[i]]));
+      const ids = queue();
+      const i = ids.indexOf(id);
+      [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+      change((a) => setQueue(a, ids));
+      // o teclado continua na mesma seta
+      const b = document.querySelector(`[data-do="move"][data-v="${v}"]`);
+      if (b) b.focus();
     },
+    sortup: openOrder,
     art: (v) => {
       const [id, s] = v.split(":");
       const i = idx(+id);
@@ -2130,11 +2217,7 @@
       change(
         (a) => {
           a.plans[i].art = Object.assign({}, a.plans[i].art, { s });
-          // completo: sai do foco e dá lugar ao próximo da fila
-          if (done) {
-            delete a.plans[i].off;
-            a.focus = a.focus.filter((x) => x !== +id);
-          }
+          if (done) delete a.plans[i].off;
         },
         done ? `${CH[id].n} está completo.` : "",
       );
@@ -2146,30 +2229,33 @@
     },
     done: (v) => {
       const p = acc().plans[+v];
-      change((a) => {
-        // gasta na ordem de prioridade: usa só o que sobra dos que vêm antes
-        L.takePlan(DB, a.stock, p);
-        if (p.lv)
-          p.lv = Object.assign(
-            { from: p.lv.to, to: p.lv.to },
-            p.lv.toUp && { up: true, toUp: true },
-          );
-        if (p.tal) p.tal = p.tal.map((t) => t && [t[1], t[1]]);
-        if (p.wp) {
-          p.wp.from = p.wp.to;
-          if (p.wp.toUp) p.wp.up = true;
-          else delete p.wp.up;
-        }
-        toArt(p);
-        note(a, p);
-      }, `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.`);
+      const next = focusId() === p.id && queue()[1];
+      change(
+        (a) => {
+          // gasta na ordem de prioridade: usa só o que sobra dos que vêm antes
+          L.takePlan(DB, a.stock, p);
+          if (p.lv)
+            p.lv = Object.assign(
+              { from: p.lv.to, to: p.lv.to },
+              p.lv.toUp && { up: true, toUp: true },
+            );
+          if (p.tal) p.tal = p.tal.map((t) => t && [t[1], t[1]]);
+          if (p.wp) {
+            p.wp.from = p.wp.to;
+            if (p.wp.toUp) p.wp.up = true;
+            else delete p.wp.up;
+          }
+          toArt(p);
+          note(a, p);
+        },
+        `${CH[p.id].n} chegou à meta. Materiais descontados do estoque.${next ? ` Foco agora: ${CH[next].n}.` : ""}`,
+      );
     },
     remove: (v) => {
       const n = CH[+v].n;
       goUp();
       change((a) => {
         a.plans.splice(idx(+v), 1);
-        a.focus = a.focus.filter((id) => id !== +v);
       }, `${n} ficou sem metas.`);
     },
     import: () => $("file").click(),

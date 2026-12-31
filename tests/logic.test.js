@@ -176,7 +176,7 @@ test("nada a fazer: sem previsão, e o foco em artefatos segura a fila", () => {
   const acc = {
     plans: [art, plan("keqing", { tal: [[1, 9]] })],
     stock: {},
-    focus: [art.id],
+    artFocus: art.id,
     opt: {},
   };
   assert.deepEqual(L.forecast(DB, acc, L.byChar(DB, acc)), [null, null]);
@@ -255,11 +255,11 @@ const NOW = Date.UTC(2026, 11, 31, 15); // quinta no servidor America
 const kq = () => plan("keqing", { tal: [[1, 9]] });
 const db = () => plan("diona", { tal: [[1, 9]] });
 
-test("o foco usa o estoque antes de quem está acima na lista", () => {
+test("quem foi posto na frente usa o estoque antes de quem está acima na lista", () => {
   const acc = {
     plans: [db(), kq()],
     stock: { [L.MORA]: 1e5 },
-    focus: [char("keqing").id],
+    artFocus: char("keqing").id,
   };
   assert.deepEqual(L.order(acc), [1, 0]);
   const [d, k] = L.byChar(DB, acc);
@@ -284,7 +284,7 @@ test("o plano do dia cabe na resina do dia, põe o foco primeiro e respeita o di
   const acc = {
     plans: [db(), kq()],
     stock: {},
-    focus: [char("keqing").id],
+    artFocus: char("keqing").id,
     opt: {},
   };
   const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
@@ -314,10 +314,10 @@ test("chefe semanal feito não volta na mesma semana, mas volta na seguinte", ()
   assert.ok(has(NOW + 5 * 864e5));
 });
 
-test("artefatos ficam com a resina que sobra do próprio personagem", () => {
+test("artefatos na frente da ordem ficam com toda a resina que sobra", () => {
   const set = DB.sets.find((s) => s.dom);
   const p = plan("keqing", { art: { s: "farm", set: set.id } });
-  const acc = { plans: [p, db()], stock: {}, focus: [p.id], opt: {} };
+  const acc = { plans: [p, db()], stock: {}, artFocus: p.id, opt: {} };
   const d = L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
   assert.deepEqual(
     d.tasks.map((t) => [t.t, t.resin]),
@@ -391,7 +391,7 @@ test("fora do foco, artefatos só recebem o que sobrar de quem está upando", ()
   const acc = { plans: [art, kq()], stock: {}, opt: {} };
   const d = () => L.dayPlan(DB, acc, L.byChar(DB, acc), NOW);
   assert.notEqual(d().tasks[0].t, "art");
-  acc.focus = [art.id];
+  acc.artFocus = art.id;
   assert.deepEqual(
     d().tasks.map((t) => [t.t, t.resin]),
     [["art", L.DAY]],
@@ -927,4 +927,21 @@ test("peças de 4 estrelas: tabelas, limites e leitura do Enka", () => {
   const p = L.readEnka(DB, EK, j).chars[0].pieces.flower;
   assert.deepEqual([p.set, p.r, p.lv, p.real[0].v], [instructor, 4, 0, 0.028]);
   assert.deepEqual(ST.sets[instructor], ["eleMas", 80]);
+});
+
+test("artefatos esperam os materiais de todos, menos os escolhidos como foco", () => {
+  const s = DB.sets.find((x) => x.dom);
+  const art = plan("hutao", { art: { s: "farm", set: s.id } });
+  const acc = { plans: [art, kq(), db()], stock: {}, opt: {} };
+  const each = L.byChar(DB, acc);
+  assert.equal(L.phase(art, each[0]), "art");
+  assert.equal(L.phase(acc.plans[1], each[1]), "up");
+  const kinds = () => L.dayPlan(DB, acc, each, NOW).tasks.map((t) => t.t);
+  assert.ok(!kinds().slice(0, -1).includes("art"));
+  assert.notEqual(kinds()[0], "art");
+  acc.artFocus = art.id;
+  assert.deepEqual(kinds(), ["art"]);
+  // guardado para algum dia, deixa de valer
+  art.off = true;
+  assert.deepEqual(L.order(acc), [1, 2, 0]);
 });

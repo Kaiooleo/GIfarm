@@ -563,17 +563,23 @@
    * upando e, por fim, quem ficou para "algum dia" (`off`).
    */
   function order(acc) {
-    const focus = (acc.focus || [])
-      .map((id) => acc.plans.findIndex((p) => p.id === id))
-      .filter((i) => i >= 0);
-    const rest = acc.plans.map((p, i) => i).filter((i) => !focus.includes(i));
-    return focus.concat(
+    const all = acc.plans.map((p, i) => i);
+    const first = all.filter(
+      (i) => acc.plans[i].id === acc.artFocus && !acc.plans[i].off,
+    );
+    const rest = all.filter((i) => !first.includes(i));
+    return first.concat(
       rest.filter((i) => !acc.plans[i].off),
       rest.filter((i) => acc.plans[i].off),
     );
   }
 
   /** Fase do personagem: "later", "up", "art" ou "done". `r` vem de byChar. */
+  /** Ainda há meta para cumprir (nível, arma ou talento)? */
+  function isOpen(DB, p) {
+    const c = planCost(DB, p);
+    return c.cexp > 0 || c.wexp > 0 || Object.keys(c.need).length > 0;
+  }
   const phase = (p, r) =>
     p.off
       ? "later"
@@ -598,7 +604,7 @@
       const r = takePlan(DB, p.off ? Object.assign({}, stock) : stock, p);
       r.need = c.need;
       r.from = from; // estoque que sobrou para este personagem
-      r.open = c.cexp > 0 || c.wexp > 0 || Object.keys(c.need).length > 0;
+      r.open = isOpen(DB, p);
       r.jobs = jobsFor(DB, r.miss, r.cexp, wl);
       r.resin = resinOf(r.jobs);
       r.range = resinRange(r.jobs);
@@ -1216,9 +1222,10 @@
     return !f || !f.days || f.days.includes(weekday);
   };
   /**
-   * Distribui a resina de um dia. O foco vem primeiro; só passa ao próximo
-   * quando não há mais nada dele para fazer no dia. Artefatos vêm depois dos
-   * materiais do próprio personagem (foco e fila) ou, nos outros, só no fim.
+   * Distribui a resina de um dia, na ordem da lista: só passa ao próximo quando
+   * não há mais nada do anterior para fazer no dia. Artefatos ficam para o fim,
+   * depois dos materiais de todos, menos os de `artFocus`, que a pessoa pôs na
+   * frente.
    *   jobsOf(i): fontes que faltam · grant(i, fonte, vezes): o que foi feito
    */
   function spend(DB, acc, day, jobsOf, grant) {
@@ -1258,7 +1265,7 @@
         grant(i, j, n);
         left -= n * j.each;
       }
-      if ((acc.focus || []).includes(acc.plans[i].id)) artifacts(i);
+      if (acc.artFocus === acc.plans[i].id) artifacts(i);
     }
     list.forEach(artifacts);
     return left;
@@ -1376,7 +1383,7 @@
     delete p.off;
     return forecast(
       DB,
-      Object.assign({}, acc, { plans: [p], focus: [] }),
+      Object.assign({}, acc, { plans: [p], artFocus: null }),
       [each[i]],
       now,
     )[0];
@@ -1505,6 +1512,7 @@
     isReady,
     order,
     phase,
+    isOpen,
     dayPlan,
     gameDate,
     weekOf,
