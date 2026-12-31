@@ -819,7 +819,7 @@
    * A tela de atributos do jogo: personagem, arma (com o bônus fixo dela),
    * artefatos e efeitos de 2 peças. Efeitos com condição ficam de fora.
    */
-  function sheet(ST, { id, el, lv, up, wp, pieces }) {
+  function sheet(ST, { id, el, lv, up, wp, pieces, cons }) {
     const c = ST.chars[id];
     const me = grow(ST, c, lv, up);
     const base = { hp: me.hp, atk: me.atk, def: me.def };
@@ -832,7 +832,14 @@
         ? c.p
         : {};
     for (const k in own.fix) plus(k, own.fix[k]);
-    const convs = own.conv ? [own.conv] : [];
+    let turnOwn = own.conv;
+    for (const n in c.q) {
+      const x = c.q[n];
+      if (!(cons >= n) || (x.el && x.el !== el)) continue;
+      for (const k in x.fix) plus(k, x.fix[k]);
+      if (x.conv && own.conv) turnOwn = x.conv;
+    }
+    const convs = turnOwn ? [turnOwn] : [];
     if (wp && ST.weapons[wp.id]) {
       const w = weaponAt(ST, wp);
       base.atk += w.atk;
@@ -1106,6 +1113,7 @@
         };
         const el = ch.vars && key.slice(ch.k.length).toUpperCase();
         if (el && ch.vars[el]) x.el = el;
+        if (c.constellation > 0) x.cons = Math.min(6, c.constellation);
         chars.push(x);
       }
     }

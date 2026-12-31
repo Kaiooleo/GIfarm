@@ -879,6 +879,52 @@ button:disabled {
   color: var(--dim);
   font-size: 14px;
 }
+.tals3 b small {
+  margin-left: 4px;
+  color: var(--el);
+  font-size: 16px;
+}
+.cons {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 52px));
+  justify-content: space-between;
+  gap: 6px;
+  background: var(--soft);
+  border-radius: 14px;
+  padding: 14px;
+}
+.cons button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--bg);
+  color: var(--ink);
+}
+.cons i {
+  width: 78%;
+  aspect-ratio: 1;
+  background-size: 600% 100%;
+  opacity: 0.25;
+}
+.cons .lit {
+  border-color: var(--el);
+  background: color-mix(in srgb, var(--el) 26%, var(--bg));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--el) 40%, transparent);
+}
+.cons .lit i {
+  opacity: 1;
+}
+.cons button,
+.cons i {
+  transition: 0.2s;
+}
+.cons button:hover {
+  border-color: var(--el);
+}
 .active {
   display: flex;
   gap: 12px;
@@ -1481,6 +1527,9 @@ fieldset .full {
   }
   .sum .gear {
     order: 1;
+  }
+  .sum .cons {
+    order: 0;
   }
   .sum .sheet {
     order: -1;

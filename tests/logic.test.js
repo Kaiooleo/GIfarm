@@ -639,3 +639,12 @@ test("atributo que vira outro: Homa, Recarga da Raiden e o limite do Flins", () 
 test("bônus de todos os elementos entra no do personagem", () => {
   near(total("kamisatoayaka", "mistsplitterreforged").total.cryo_dmg_, 0.12);
 });
+
+test("constelações que mudam a ficha", () => {
+  const f = (cons) => total("flins", "engulfinglightning", { cons });
+  near(f(4).total.atk - f(0).total.atk, f(0).base.atk * 0.2);
+  near(f(4).total.eleMas, Math.min(220, f(4).total.atk * 0.1));
+  const c = (cons) =>
+    total("citlali", "thrillingtalesofdragonslayers", { cons }).total.eleMas;
+  near(c(2) - c(1), 125);
+});

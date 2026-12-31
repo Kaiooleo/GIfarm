@@ -129,6 +129,20 @@ const asPairs = (need) =>
     .map(([id, n]) => [+id, n])
     .sort((a, b) => a[0] - b[0]);
 
+/** Talentos (0 a 2) que ganham +3 na C3 e na C5; null se não ganham. */
+function boosts(name) {
+  const c = g.constellations(name);
+  const t = g.talents(name);
+  return ["c3", "c5"].map((k) => {
+    const text = c[k].description.replace(/\*\*/g, "");
+    if (!/by 3/.test(text)) return null;
+    const i = [t.combat1, t.combat2, t.combat3].findIndex((x) =>
+      text.includes(x.name.replace(/^Normal Attack: /, "")),
+    );
+    if (i < 0) throw new Error("constelação sem talento: " + name + " " + k);
+    return i;
+  });
+}
 const chars = [];
 for (const name of all(g.characters)) {
   const en = g.characters(name);
@@ -165,6 +179,7 @@ for (const name of all(g.characters)) {
     }),
     boss: mat(pick(a.ascend2, 2)),
     week: mat(pick(c.lvl7, 3)),
+    plus: boosts(name),
   };
   Object.assign(mats[ch.boss], { t: "boss" }, bossOf(ch.boss));
   Object.assign(mats[ch.week], { t: "week" }, bossOf(ch.week));
@@ -223,6 +238,7 @@ for (const name of all(g.characters)) {
       }),
       drop: family("common", ids([c.lvl2, c.lvl3, c.lvl7], 2)),
       week: mat(pick(c.lvl7, 3)),
+      plus: boosts(name),
     };
     if (c.lvl9[3].count === 1) v.weekOne = true;
     const m = mats[v.week];

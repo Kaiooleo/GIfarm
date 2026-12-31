@@ -135,6 +135,14 @@ own("flins", { at: 4, conv: ["atk", "eleMas", 0.08, 0, 160] });
 own("sandrone", { at: 4, conv: ["atk", "eleMas", 0.08, 0, 160] });
 own("traveler", { at: 4, el: "CRYO", conv: ["atk", "eleMas", 0.08, 0, 160] });
 
+// constelações que mudam a ficha o tempo todo; `conv` troca o da passiva
+const cons = (k, x) => (out.chars[idOf(DB.chars, k)].q = x);
+cons("flins", {
+  4: { fix: { atk_: 0.2 }, conv: ["atk", "eleMas", 0.1, 0, 220] },
+});
+cons("citlali", { 2: { fix: { eleMas: 125 } } });
+cons("traveler", { 2: { el: "ANEMO", fix: { enerRech_: 0.16 } } });
+
 // Confere tudo com a genshin-db, em cada limite, antes e depois de elevar.
 const PROP = {
   CRITICAL: "critRate_",

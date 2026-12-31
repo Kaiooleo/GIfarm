@@ -1035,6 +1035,7 @@
   function partSum(p) {
     const lv = levelOf(p);
     const pieces = piecesOf(p);
+    const cons = (acc().have[p.id] || {}).cons || 0;
     const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
     const { total: t, base } = L.sheet(ST, {
       id: p.id,
@@ -1043,6 +1044,7 @@
       up: lv.up,
       wp: w && p.wp,
       pieces,
+      cons,
     });
     const mine = elOf(p.id).toLowerCase() + "_dmg_";
     const keys = [
@@ -1070,10 +1072,20 @@
     const n = Object.keys(pieces).length;
     const at = w && L.weaponAt(ST, p.wp);
     const sub = at && Object.keys(at).find((k) => k !== "atk");
+    // C3 e C5 dão +3 a um talento cada
+    const up35 = (CH[p.id].vars ? CH[p.id].vars[elOf(p.id)] : CH[p.id]).plus;
+    const plus = up35.filter((x, i) => cons >= (i ? 5 : 3));
+    const file = `img/cons/${p.id}${CH[p.id].vars ? elOf(p.id) : ""}.webp`;
+    const stars6 = [1, 2, 3, 4, 5, 6]
+      .map(
+        (n) =>
+          `<button type="button" class="${n <= cons ? "lit" : ""}" data-do="cons" data-v="${p.id}:${n}" aria-pressed="${n <= cons}" aria-label="Constelação ${n}" title="C${n}"><i style="background-image:url(${file});background-position:${(n - 1) * 20}% 0"></i></button>`,
+      )
+      .join("");
     const tal = TAL.map((name, k) => {
       const h = acc().have[p.id] || {};
       const v = (p.tal && p.tal[k] && p.tal[k][0]) || (h.tal && h.tal[k]);
-      return `<div${v === 10 ? ' class="top10"' : ""}>${skillPic(p.id, k)}<b>${v || "–"}</b><span>${name}</span></div>`;
+      return `<div${v === 10 ? ' class="top10"' : ""}>${skillPic(p.id, k)}<b>${v || "–"}${v && plus.includes(k) ? "<small>+3</small>" : ""}</b><span>${name}</span></div>`;
     }).join("");
     // efeitos dos sets equipados; sem nenhum, os do set escolhido para farmar
     const on = L.setsOn(pieces);
@@ -1092,8 +1104,8 @@
         <div class="attrs"><div><span>ATQ</span><b>${num(at.atk)}</b></div>${sub ? `<div><span>${STAT[sub]}</span><b>${statText(sub, at[sub])}</b></div>` : ""}</div><div class="fx"><p><b>${esc(w.pn)}</b>${passive(w, p.wp.ref || 1)}</p></div>`
           : `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
       }</article>
-      <div class="tals3">${tal}</div>${sets ? `<article class="gear">${sets}</article>` : ""}</div>
-      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article></div></div>`;
+      <div class="tals3">${tal}</div><div class="cons" role="group" aria-label="Constelações">${stars6}</div></div>
+      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article>${sets ? `<article class="gear">${sets}</article>` : ""}</div></div>`;
   }
 
   // ---------- Peças de artefato ----------
@@ -1448,6 +1460,8 @@
           const ask = !known && !same;
           Object.assign(h, { lv: c.lv, up, ask });
           if (c.tal) h.tal = c.tal;
+          // 0 pode ser só falta de leitura: não apaga o que já foi marcado
+          if (c.cons) h.cons = c.cons;
           if (c.el) a.have[c.id].el = c.el;
           const p = a.plans.find((x) => x.id === c.id);
           if (!p || (c.el && c.el !== p.el)) continue;
@@ -1734,6 +1748,14 @@
         if (p.paid) delete p.paid.wp;
         if (x) p.wp = { id: x, from: 1, to: 90 };
         else delete p.wp;
+      });
+    },
+    // toca na constelação para marcar até ela; na última marcada, tira
+    cons: (v) => {
+      const [id, n] = v.split(":").map(Number);
+      change((a) => {
+        const h = (a.have[id] = a.have[id] || {});
+        h.cons = h.cons === n ? n - 1 : n;
       });
     },
     refine: (v) => {

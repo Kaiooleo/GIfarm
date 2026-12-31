@@ -6,6 +6,8 @@
  *   img/skills.webp  Habilidade e Supremo (Genshin Optimizer) e o ataque
  *     normal de cada tipo de arma (paimon.moe)
  *   img/chars.webp  retratos dos personagens (Genshin Optimizer)
+ *   img/cons/ID.webp  as seis constelações de cada personagem, em linha
+ *     (paimon.moe); um arquivo por personagem, para baixar só o que se abre
  *   img/card/ID.webp  cartão de visita, usado de fundo
  *   tools/icones/  imagens avulsas dos materiais que o paimon.moe não tem
  *
@@ -145,10 +147,19 @@ async function sheet(files, cols, size, out) {
     CLAYMORE: "noelle",
     CATALYST: "nahida",
   };
-  const both = (id, k) => [
-    [id + "s", k + " habilidade", find(k, /^Skill_S_.*?(_01)?(_HD)?\.png$/)],
-    [id + "e", k + " supremo", find(k, /^Skill_E_/)],
-  ];
+  // Skill_S é a Habilidade e Skill_E, o Supremo; em dois Viajantes é o contrário
+  const swap = ["travelercryo", "travelerdendro"];
+  const both = (id, k) => {
+    const pair = [
+      find(k, /^Skill_S_.*?(_01)?(_HD)?\.png$/),
+      find(k, /^Skill_E_/),
+    ];
+    if (swap.includes(k)) pair.reverse();
+    return [
+      [id + "s", k + " habilidade", pair[0]],
+      [id + "e", k + " supremo", pair[1]],
+    ];
+  };
   const skills = await sheet(
     [
       ...Object.entries(normal).map(([w, k]) => [
@@ -168,6 +179,51 @@ async function sheet(files, cols, size, out) {
     80,
     "skills.webp",
   );
+  fs.mkdirSync(path.join(img, "cons"), { recursive: true });
+  const sdir = path.join(items, "../skills");
+  const stars = {};
+  for (const d of fs.readdirSync(sdir)) stars[norm(d)] = path.join(sdir, d);
+  const BROKEN = ["vesna", "vodyanitsa"]; // vieram cortadas no paimon.moe
+  let consCount = 0;
+  for (const [id, k] of DB.chars.flatMap((c) =>
+    c.vars
+      ? Object.keys(c.vars).map((el) => [c.id + el, c.k + el.toLowerCase()])
+      : [[c.id, c.k]],
+  )) {
+    // Viajante Cryo e imagens cortadas: do Genshin Optimizer, em que U_01 e U_02 são a C3 e a C5
+    const files =
+      stars[k] && !BROKEN.includes(k)
+        ? [1, 2, 3, 4, 5, 6].map((n) =>
+            path.join(stars[k], `constellation_${n}.png`),
+          )
+        : [
+            "S_\\w+_01",
+            "S_\\w+_02",
+            "U_\\w+_01",
+            "S_\\w+_03",
+            "U_\\w+_02",
+            "S_\\w+_04",
+          ].map((n) => find(k, new RegExp(`^UI_Talent_${n}\\.png$`)));
+    await sharp({
+      create: { width: 480, height: 80, channels: 4, background: "#0000" },
+    })
+      .composite(
+        await Promise.all(
+          files.map(async (f, i) => ({
+            input: await sharp(f)
+              .resize(80, 80, { fit: "contain", background: "#0000" })
+              .png()
+              .toBuffer(),
+            left: i * 80,
+            top: 0,
+          })),
+        ),
+      )
+      .webp({ quality: 76, alphaQuality: 60, effort: 6 })
+      .toFile(path.join(img, "cons", id + ".webp"));
+    consCount++;
+  }
+  console.log("constelações", consCount);
   const card = [];
   for (const c of DB.chars) {
     const f = find(c.k, /^UI_NameCardPic_.*_P\.png$/);
