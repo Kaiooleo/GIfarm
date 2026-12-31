@@ -2,12 +2,13 @@
  * Dicas por personagem, escritas à mão a partir dos guias citados em `src`.
  * Só entram números que estão no guia; onde ele só dá a ordem, a lista não tem
  * porcentagem.
- *   src:  [guia, endereço, versão do jogo]
+ *   src:  [guia, endereço, versão do jogo ou data do guia]
  *   goal: [status, mínimo, máximo ou 0, quando vale, extra]
  *         extra = só vale naquele caso, então não conta como falta
  *   main: atributo principal de areia, cálice e tiara · subs: ordem dos subatributos
  *   wp:   [chave da arma, refinamento, % do guia, ou [de, até], nota, empate]
  *         empate = na mesma posição da anterior, em lista sem porcentagem
+ *         a mesma arma pode vir em dois refinamentos
  *   set:  [ids dos sets (dois = 2 + 2), %, nota]
  *   team: o time ou a situação em que o guia comparou
  */
@@ -131,6 +132,479 @@
       [[15031], [98, 104], "com Furina"],
       [[15041], [97, 98]],
       [[15032], [89, 92]],
+    ],
+  },
+  anastasya: {
+    src: [
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/anastasya-guide-best-builds",
+        "nov/2026, antes do lançamento",
+      ],
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/anastasya"],
+    ],
+    goal: [
+      ["enerRech_", 125, 145, "fora de campo"],
+      ["enerRech_", 100, 140, "em campo", true],
+      ["enerRech_", 175, 190, "única Cryo do time", true],
+      ["critRate_", 50, 60],
+      ["critDMG_", 220],
+      ["atk", 2000],
+    ],
+    main: ["ATQ ou Proficiência", "ATQ ou Proficiência", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ e Proficiência",
+    team: "Fora de campo",
+    wp: [
+      ["breezebornerefrain", 5, 112],
+      ["elegyfortheend", 1, 106],
+      ["silverdawn", 1, 103],
+      ["jadevista", 5, 103],
+      ["thefirstgreatmagic", 1, 102],
+      ["polarstar", 1, 101],
+      ["skywardharp", 1, 101],
+      ["thunderingpulse", 1, 101],
+      ["thedaybreakchronicles", 1, 100],
+      ["aquasimulacra", 1, 100],
+      ["hunterspath", 1, 99],
+      ["favoniuswarbow", 5, 95],
+    ],
+    set: [
+      [[15048], 100, "se ninguém mais usa"],
+      [[15017], 100],
+      [[15046], 99],
+      [[15007], 97],
+    ],
+  },
+  faruzan: {
+    src: [["KQM", "https://keqingmains.com/q/faruzan-quickguide/", "4.6"]],
+    goal: [
+      ["enerRech_", 175, 200, "C6, com outro Anemo"],
+      ["enerRech_", 160, 185, "C6, com 3 Anemo", true],
+    ],
+    main: ["Recarga ou ATQ", "Dano Anemo", "Crítico"],
+    subs: "Recarga até a meta, Taxa Crítica, Dano Crítico e ATQ",
+    team: "C6",
+    wp: [
+      ["favoniuswarbow", 0],
+      ["elegyfortheend", 0],
+      ["endoftheline", 0],
+      ["fadingtwilight", 0, 0, "", true],
+      ["sacrificialbow", 0],
+    ],
+    set: [
+      [[15017], 0],
+      [[15032], 0, "para o dano dela"],
+      [[15007], 0],
+      [[15002], 0],
+    ],
+  },
+  ganyu: {
+    src: [["KQM", "https://keqingmains.com/ganyu/", "4.0"]],
+    goal: [
+      ["eleMas", 200, 0, "Fusão"],
+      ["enerRech_", 107, 111, "Congelamento", true],
+      ["critRate_", 35, 45, "Congelamento, 4 Herói Invernal", true],
+      ["critDMG_", 200, 0, "Congelamento, 4 Herói Invernal", true],
+      ["atk", 1800, 2000, "Congelamento", true],
+    ],
+    main: ["Proficiência ou ATQ", "Dano Cryo", "Crítico"],
+    subs: "Proficiência até 200, Crítico, Proficiência, ATQ",
+    team: "Fusão",
+    wp: [
+      ["hunterspath", 1, 120.2],
+      ["aquasimulacra", 1, 118.3],
+      ["polarstar", 1, 116.4],
+      ["amosbow", 1, [113.6, 117.8]],
+      ["hamayumi", 5, 113.1],
+      ["scionoftheblazingsun", 5, 112.4],
+      ["thunderingpulse", 1, 111.7],
+      ["skywardharp", 1, 109.9],
+      ["prototypecrescent", 5, 109.5],
+    ],
+    set: [
+      [[15003], 100],
+      [[15019], [97.7, 101.4]],
+      [[14001], 86],
+    ],
+  },
+  layla: {
+    src: [["KQM", "https://keqingmains.com/q/layla-quickguide", "4.6"]],
+    goal: [
+      ["enerRech_", 120, 140, "antes da C2, com outro Cryo"],
+      ["enerRech_", 220, 0, "antes da C2, única Cryo", true],
+    ],
+    main: ["Vida ou Recarga", "Vida ou Dano Cryo", "Vida ou Crítico"],
+    subs: "Recarga até a meta, Vida, Crítico",
+    team: "Escudo",
+    wp: [
+      ["keyofkhajnisut", 0],
+      ["thedockhandsassistant", 0],
+      ["favoniussword", 0],
+      ["freedomsworn", 0],
+      ["sacrificialsword", 0],
+      ["fleuvecendreferryman", 0, 0, "", true],
+    ],
+    set: [
+      [[15017], 0],
+      [[14001], 0, "para o dano dela"],
+      [[15020], 0, "para o dano dela"],
+      [[15007], 0],
+      [[15017, 15030], 0],
+    ],
+  },
+  beidou: {
+    src: [["KQM", "https://keqingmains.com/beidou/", "3.1"]],
+    goal: [
+      ["enerRech_", 120, 140, "com Fischl C6"],
+      ["enerRech_", 180, 240, "única Electro", true],
+    ],
+    main: ["ATQ ou Recarga", "Dano Electro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ, Proficiência",
+    team: "Sem bônus do time",
+    wp: [
+      ["akuoumaru", 5, 126.17],
+      ["serpentspine", 5, 126.15],
+      ["wolfsgravestone", 1, 123.85],
+      ["theunforged", 1, 116.44],
+      ["redhornstonethresher", 1, 116.01],
+      ["prototypearchaic", 5, 100],
+    ],
+    set: [
+      [[15020], 0],
+      [[15005, 15007], 0],
+      [[14002], 0],
+      [[15005], 0],
+    ],
+  },
+  sucrose: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/sucrose"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/sucrose-guide-best-builds",
+        "dez/2025",
+      ],
+    ],
+    goal: [
+      ["eleMas", 800],
+      ["enerRech_", 120, 0, "em campo"],
+      ["enerRech_", 160, 180, "se o time depende do Supremo", true],
+    ],
+    main: ["Proficiência", "Proficiência", "Proficiência"],
+    subs: "Recarga até a meta, Proficiência",
+    wp: [
+      ["thrillingtalesofdragonslayers", 0, 0, "com atacante que usa ATQ"],
+      ["athousandfloatingdreams", 0],
+      ["favoniuscodex", 0, 0, "se falta Recarga"],
+      ["wanderingevenstar", 0],
+      ["sacrificialfragments", 0],
+    ],
+    set: [
+      [[15002], 0],
+      [[10007], 0, "se o dano não é de Redemoinho"],
+      [[15025], 0, "em time Dendro"],
+    ],
+  },
+  xiangling: {
+    src: [["KQM", "https://keqingmains.com/xiangling/", "3.4"]],
+    goal: [
+      ["enerRech_", 160, 180, "com Raiden"],
+      ["enerRech_", 180, 200, "com Xingqiu ou Yelan, trocando rápido", true],
+    ],
+    main: [
+      "Recarga; com arma de Recarga, ATQ ou Proficiência",
+      "Dano Pyro",
+      "Crítico",
+    ],
+    subs: "Recarga até a meta, Crítico, Proficiência",
+    team: "Vaporização com Sombra Verde",
+    wp: [
+      ["staffofthescarletsands", 1, 106.9],
+      ["wavebreakersfin", 5, 103.9],
+      ["staffofhoma", 1, 103.1],
+      ["engulfinglightning", 1, 100.7],
+      ["thecatch", 5, 100],
+      ["deathmatch", 5, 100],
+    ],
+    set: [
+      [[15020], 100],
+      [[15006], 93.6],
+      [[15026], 91.4],
+    ],
+  },
+  diona: {
+    src: [
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/diona-guide-best-builds",
+        "ago/2026",
+      ],
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/diona"],
+    ],
+    goal: [
+      ["enerRech_", 160, 180],
+      ["hp", 25000, 30000],
+    ],
+    main: ["Vida", "Vida", "Vida ou Cura"],
+    subs: "Recarga até a meta, Vida",
+    wp: [
+      ["sacrificialbow", 0],
+      ["elegyfortheend", 0],
+      ["favoniuswarbow", 0, 0, "pede Taxa Crítica"],
+      ["silvershowerheartstrings", 0, 0, "", true],
+      ["sequenceofsolitude", 0, 0, "", true],
+    ],
+    set: [
+      [[15007], 0],
+      [[15017, 15020], 0, "se outro usa Antigo Ritual Real"],
+    ],
+  },
+  rosaria: {
+    src: [["KQM", "https://keqingmains.com/rosaria/", "3.4"]],
+    goal: [
+      ["enerRech_", 120],
+      ["critRate_", 85, 0, "ela divide a Taxa Crítica com o time"],
+    ],
+    main: ["Proficiência ou ATQ", "Dano Cryo", "Taxa Crítica"],
+    subs: "Taxa Crítica, Dano Crítico, Proficiência e ATQ",
+    team: "Fusão",
+    wp: [
+      ["staffofthescarletsands", 1, 121.73],
+      ["staffofhoma", 1, 109.24],
+      ["wavebreakersfin", 5, 108.94],
+      ["deathmatch", 1, [104.66, 109.3]],
+      ["dragonsbane", 5, 103.64],
+      ["primordialjadewingedspear", 1, 102.43],
+      ["wavebreakersfin", 1, 97.67],
+      ["favoniuslance", 5, 83.72],
+    ],
+    set: [
+      [[15026], 101.37],
+      [[14003], 101.32],
+      [[15020], 100.5],
+      [[14001, 15007], 100],
+    ],
+  },
+  hutao: {
+    src: [["KQM", "https://keqingmains.com/hu-tao/", "4.0"]],
+    goal: [["eleMas", 100, 150]],
+    main: ["Proficiência ou Vida", "Dano Pyro", "Crítico"],
+    subs: "Proficiência até a meta, Crítico, Proficiência, Vida",
+    team: "Vaporização, sem bônus do time",
+    wp: [
+      ["staffofhoma", 1, 136],
+      ["balladofthefjords", 5, 127],
+      ["lithicspear", 5, 122],
+      ["staffofthescarletsands", 1, 121],
+      ["dragonsbane", 5, 120],
+      ["deathmatch", 5, 116],
+      ["whitetassel", 5, 101],
+    ],
+    set: [
+      [[15019], 101],
+      [[15006], 100],
+      [[15026], 97],
+      [[15006, 15017], 94],
+    ],
+  },
+  venti: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/venti"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/venti-guide-best-builds",
+        "ago/2026",
+      ],
+    ],
+    goal: [
+      ["eleMas", 700, 800],
+      ["enerRech_", 160, 200, "único Anemo"],
+      ["enerRech_", 120, 140, "com outro Anemo", true],
+    ],
+    main: ["Proficiência", "Proficiência", "Proficiência"],
+    subs: "Recarga até a meta, Proficiência",
+    team: "Suporte",
+    wp: [
+      ["thedaybreakchronicles", 0],
+      ["elegyfortheend", 0],
+      ["thestringless", 0],
+      ["favoniuswarbow", 0, 0, "se falta Recarga"],
+    ],
+    set: [
+      [[15002], 0],
+      [[15044], 0, "como dano principal"],
+      [[15027], 0, "como dano principal"],
+    ],
+  },
+  xingqiu: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/xingqiu"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/xingqiu-guide-best-builds",
+        "jul/2026",
+      ],
+    ],
+    goal: [
+      ["enerRech_", 130, 150, "C6, com Espada do Sacrifício"],
+      ["enerRech_", 180, 220, "C6, com arma sem Recarga", true],
+      ["critRate_", 60, 70],
+      ["critDMG_", 120, 150],
+      ["atk", 1800],
+    ],
+    main: ["Recarga ou ATQ", "Dano Hydro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, ATQ",
+    wp: [
+      ["sacrificialsword", 0],
+      ["primordialjadecutter", 0],
+      ["mistsplitterreforged", 0],
+      ["amenomakageuchi", 0],
+      ["favoniussword", 0, 0, "se falta Recarga"],
+    ],
+    set: [
+      [[15020], 0],
+      [[15007, 15016], 0],
+      [[15007], 0, "se ninguém mais usa"],
+    ],
+  },
+  kukishinobu: {
+    src: [
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/kuki-shinobu-guide-best-builds",
+        "set/2025",
+      ],
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/kuki-shinobu"],
+    ],
+    goal: [["eleMas", 850, 950, "Superflorescimento"]],
+    main: ["Proficiência", "Proficiência", "Proficiência"],
+    subs: "Proficiência, Vida",
+    team: "Superflorescimento",
+    wp: [
+      ["freedomsworn", 0],
+      ["xiphosmoonlight", 0],
+      ["ironsting", 0],
+      ["keyofkhajnisut", 0],
+      ["toukaboushigure", 0],
+    ],
+    set: [
+      [[15028], 0],
+      [[15026], 0],
+      [[15017], 0, "para curar"],
+    ],
+  },
+  tighnari: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/tighnari"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/tighnari-guide-best-builds",
+        "set/2025",
+      ],
+    ],
+    goal: [["enerRech_", 150, 0, "1 Habilidade por Supremo"]],
+    main: ["Proficiência ou ATQ", "Dano Dendro", "Crítico"],
+    subs: "Recarga até a meta, Crítico, Proficiência, ATQ",
+    wp: [
+      ["hunterspath", 0],
+      ["aquasimulacra", 0],
+      ["thefirstgreatmagic", 0],
+      ["skywardharp", 0],
+      ["scionoftheblazingsun", 0],
+    ],
+    set: [
+      [[15003], 0, "se outro usa Memórias da Floresta"],
+      [[15025], 0, "se ele é o único Dendro"],
+      [[15026], 0],
+    ],
+  },
+  furina: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/furina"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/furina-guide-best-builds",
+        "nov/2026",
+      ],
+    ],
+    goal: [
+      ["enerRech_", 160, 180],
+      ["enerRech_", 140, 160, "com outro Hydro", true],
+      ["hp", 35000, 40000],
+      ["critRate_", 60, 80],
+      ["critDMG_", 160, 200],
+    ],
+    main: ["Vida ou Recarga", "Vida", "Crítico"],
+    subs: "Recarga até a meta, Crítico, Vida",
+    wp: [
+      ["splendoroftranquilwaters", 0],
+      ["favoniussword", 0, 0, "se falta Recarga"],
+      ["keyofkhajnisut", 0],
+      ["freedomsworn", 0],
+      ["serenityscall", 0],
+    ],
+    set: [
+      [[15032], 0],
+      [[15017], 0],
+      [[15037], 0],
+    ],
+  },
+  nahida: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/nahida"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/nahida-guide-best-builds",
+        "set/2025",
+      ],
+    ],
+    goal: [
+      ["eleMas", 800, 1000],
+      ["enerRech_", 130, 160],
+    ],
+    main: [
+      "Proficiência",
+      "Proficiência ou Dano Dendro",
+      "Proficiência ou Crítico",
+    ],
+    subs: "Recarga até a meta, Proficiência até 1.000, Crítico",
+    wp: [
+      ["athousandfloatingdreams", 0],
+      ["sacrificialfragments", 0],
+      ["favoniuscodex", 0, 0, "se falta Recarga"],
+      ["magicguide", 0],
+      ["wanderingevenstar", 0],
+    ],
+    set: [
+      [[15025], 0],
+      [[15026], 0, "se outro usa Memórias da Floresta"],
+      [[15032], 0],
+    ],
+  },
+  zhongli: {
+    src: [
+      ["Rackoon", "https://rackoon.com.br/genshin/personagem/zhongli"],
+      [
+        "Icy Veins",
+        "https://www.icy-veins.com/genshin-impact/zhongli-guide-best-builds",
+        "abr/2026",
+      ],
+    ],
+    goal: [["enerRech_", 120, 150]],
+    main: ["Vida", "Vida", "Vida"],
+    subs: "Vida, Recarga até a meta",
+    team: "Escudo",
+    wp: [
+      ["blacktassel", 0],
+      ["favoniuslance", 0, 0, "pede Taxa Crítica"],
+      ["rightfulreward", 0],
+      ["dialoguesofthedesertsages", 0],
+      ["staffofhoma", 0],
+    ],
+    set: [
+      [[15017], 0],
+      [[10007], 0],
+      [[15017, 15030], 0],
     ],
   },
 }));

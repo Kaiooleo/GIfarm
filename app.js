@@ -1418,7 +1418,12 @@
     };
     const wps = tip.wp.map(([k, ref, v, note, tie]) => {
       const w = DB.weapons.find((x) => x.k === k);
-      const mine = !!p.wp && p.wp.id === w.id;
+      // em dois refinamentos, vale o maior que não passe do dela
+      const refs = tip.wp.filter((x) => x[0] === k).map((x) => x[1]);
+      const own = (p.wp && p.wp.ref) || 1;
+      const near = Math.max(...refs.filter((x) => x <= own));
+      const mine =
+        !!p.wp && p.wp.id === w.id && (refs.length < 2 || ref === near);
       return {
         v,
         mine,
