@@ -503,3 +503,12 @@ test("subir de um em um gasta o mesmo que subir de uma vez", () => {
   sum[L.MORA] = all[L.MORA];
   assert.deepEqual(sum, all);
 });
+
+test("nível anterior passa pelos limites e para no 1", () => {
+  const o = (from, up) => L.prevLevel({ from, up });
+  assert.deepEqual(o(90, false), { n: 80, up: true });
+  assert.deepEqual(o(80, true), { n: 80, up: false });
+  assert.deepEqual(o(73, false), { n: 70, up: true });
+  assert.deepEqual(o(20, false), { n: 1, up: false });
+  assert.equal(o(1, false), null);
+});

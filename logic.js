@@ -610,6 +610,13 @@
     const k = Math.min(goal, ...POINTS.filter((x) => x > now));
     return { n: k >> 1, up: k % 2 === 1 };
   }
+  /** O nível anterior; null no nível 1. */
+  function prevLevel(o) {
+    const now = point(o.from, o.up);
+    if (now <= 2) return null;
+    const k = Math.max(2, ...POINTS.filter((x) => x < now));
+    return { n: k >> 1, up: k % 2 === 1 };
+  }
   /** Meta um passo acima ou abaixo, sem ficar atrás do nível atual. */
   function moveGoal(o, d) {
     const now = point(o.from, o.up);
@@ -957,6 +964,7 @@
 
   return {
     nextLevel,
+    prevLevel,
     moveGoal,
     nextStep,
     goalsOf,

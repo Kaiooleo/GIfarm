@@ -544,7 +544,7 @@
       : g.progress < 1
         ? "Falta coletar"
         : '<span class="ok">Tem tudo</span>';
-  /** As peças de uma meta: nome, "de → para", barra com resina e "Upei". */
+  /** Uma meta: nome, resina, − atual + → − meta + e barra. */
   function goalBits(p, g) {
     const v = `${p.id}:${g.k}`;
     const o = g.k === "lv" ? p.lv : g.k === "wp" ? p.wp : null;
@@ -553,19 +553,14 @@
       ? [lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp)]
       : t;
     const name = goalName(g.k);
-    const low = !g.step;
+    const ask = !!(o && o.ask);
     const top = o ? o.to === 90 : t[1] === 10;
-    const next = g.step && (o ? g.step[g.k] : g.step.tal[+g.k[1]]);
-    return {
-      what: `<div class="what"><h3>${name}</h3><div class="to"><b>${now}</b><span aria-hidden="true">→</span><button type="button" data-do="goal" data-v="${v}:-1" aria-label="Diminuir a meta: ${name}" ${low ? "disabled" : ""}>−</button><b>${goal}</b><button type="button" data-do="goal" data-v="${v}:1" aria-label="Aumentar a meta: ${name}" ${top ? "disabled" : ""}>+</button></div></div>`,
-      bill: `<div class="bill">${low ? '<p class="ok">Na meta</p>' : `${meter(g.progress)}<p>${resinText(g)}</p>`}</div>`,
-      button:
-        g.k === "lv" && p.lv.ask
-          ? `<div class="ask"><span>Já ascendeu no ${p.lv.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>`
-          : next
-            ? `<button type="button" class="btn${g.ready ? " main" : ""}" data-do="up" data-v="${v}">Upei para ${o ? lvText(next.to, next.toUp) : next[1]}</button>`
-            : "",
-    };
+    const low = o ? !L.prevLevel(o) : t[0] === 1;
+    const b = (act, d, sign, label, off, on) =>
+      `<button type="button" ${on ? 'class="on"' : ""} data-do="${act}" data-v="${v}:${d}" aria-label="${label}: ${name}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
+    return `<h3>${name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
+      <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}<b>${now}</b>${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}<b>${goal}</b>${b("goal", 1, "+", "Aumentar a meta", top)}</span></div>
+      ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
   }
   /** Materiais de uma ou mais metas, somados; primeiro o que falta. */
   function goalMats(goals) {
@@ -586,25 +581,20 @@
       ? `<div class="ics">${list.map(([id, m]) => tally(id, ...m)).join("")}</div>`
       : "";
   }
-  function goalRow(p, g) {
-    const b = goalBits(p, g);
-    return `<article class="goal">${b.what}${b.bill}${b.button}${goalMats([g])}</article>`;
-  }
+  const goalRow = (p, g) =>
+    `<article class="goal"><div class="aim">${goalBits(p, g)}</div>${goalMats([g])}</article>`;
   /** Os três talentos num cartão só. */
   function talentBox(p, goals, edit) {
     const rows = TAL.map((n, k) => {
       const g = goals.find((x) => x.k === "t" + k);
-      if (!g)
-        return `<div class="tal"><div class="what"><h3>${n}</h3></div>${edit}</div>`;
-      const b = goalBits(p, g);
-      return `<div class="tal">${b.what}${b.bill}${b.button}</div>`;
+      return `<div class="aim">${g ? goalBits(p, g) : `<h3>${n}</h3>${edit}`}</div>`;
     }).join("");
-    return `<article class="goal tals">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
+    return `<article class="goal">${rows}${goalMats(goals.filter((g) => g.k[0] === "t"))}</article>`;
   }
   function partFarm(p, r, i) {
     const goals = L.goalsOf(DB, p, r, L.worldLevel(acc()));
     const none = (k, act) =>
-      `<article class="goal"><div class="what"><h3>${goalName(k)}</h3></div>${act}</article>`;
+      `<article class="goal"><div class="aim"><h3>${goalName(k)}</h3>${act}</div></article>`;
     const edit = `<button type="button" class="btn" data-do="edit" data-v="${i}">Pôr meta</button>`;
     const row = (k, act) => {
       const g = goals.find((x) => x.k === k);
@@ -1275,28 +1265,65 @@
         if (n.up) p[k].toUp = true;
       });
     },
-    // sobe um nível e desconta do estoque o que ele gasta
-    up: (v) => {
-      const [id, k] = v.split(":");
-      const p = acc().plans[idx(+id)];
-      const s = L.nextStep(p, k);
-      if (!s) return;
-      const now = k[0] === "t" ? s.tal[+k[1]][1] : lvText(s[k].to, s[k].toUp);
+    // sobe um nível gastando do estoque, ou volta e devolve o que foi gasto
+    level: (v) => {
+      const [id, k, d] = v.split(":");
+      const i = idx(+id);
+      const read = (p) =>
+        k[0] === "t" ? p.tal[+k[1]][0] : lvText(p[k].from, p[k].up);
+      const set = (p, n, up) => {
+        if (k[0] === "t") return (p.tal[+k[1]][0] = n);
+        p[k].from = n;
+        delete p[k].up;
+        if (up) p[k].up = true;
+      };
+      const p = clone(acc().plans[i]);
+      const stock = clone(acc().stock);
+      // recibos: [nível a que chegou, o que mudou no estoque], do mais antigo ao último
+      const paid = ((p.paid = p.paid || {})[k] = p.paid[k] || []);
+      let text;
+      if (+d > 0) {
+        const s = L.nextStep(p, k);
+        if (!s) return;
+        L.takePlan(DB, stock, s);
+        const diff = {};
+        for (const m in stock) {
+          const n = (acc().stock[m] || 0) - stock[m];
+          if (n) diff[m] = n;
+        }
+        if (k[0] === "t") set(p, s.tal[+k[1]][1]);
+        else set(p, s[k].to, s[k].toUp);
+        paid.push([read(p), diff]);
+        text = "Materiais descontados do estoque.";
+      } else {
+        const last = paid.pop();
+        const mine = last && last[0] === read(p);
+        if (mine)
+          for (const m in last[1])
+            stock[m] = Math.max(0, (stock[m] || 0) + last[1][m]);
+        else paid.length = 0;
+        if (k[0] === "t") set(p, Math.max(1, read(p) - 1));
+        else {
+          const n = L.prevLevel(p[k]);
+          if (!n) return;
+          set(p, n.n, n.up);
+        }
+        text = mine
+          ? "Materiais devolvidos ao estoque."
+          : "O estoque não mudou.";
+      }
       change(
         (a) => {
-          const p = a.plans[idx(+id)];
-          L.takePlan(DB, a.stock, s);
-          if (k[0] === "t") p.tal[+k[1]][0]++;
-          else {
-            p[k].from = s[k].to;
-            delete p[k].up;
-            if (s[k].toUp) p[k].up = true;
-          }
+          a.stock = stock;
+          a.plans[i] = p;
           note(a, p);
-          if (["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x)))
+          if (
+            +d > 0 &&
+            ["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x))
+          )
             toArt(p);
         },
-        `${goalName(k)} ${now}. Materiais descontados do estoque.`,
+        `${goalName(k)} ${read(p)}. ${text}`,
       );
     },
     asc: (v) => {
@@ -1314,6 +1341,7 @@
       dlg.close();
       change((a) => {
         const p = a.plans[idx(id)];
+        if (p.paid && (!p.wp || p.wp.id !== wid)) delete p.paid.wp;
         if (!wid) delete p.wp;
         else if (!p.wp || p.wp.id !== wid) p.wp = { id: wid, from: 1, to: 90 };
       });
@@ -1506,7 +1534,9 @@
       const to = readLevel("wto");
       if (from && to)
         change((a) => {
-          const w = a.plans[idx(+t.dataset.wp)].wp;
+          const p = a.plans[idx(+t.dataset.wp)];
+          const w = p.wp;
+          if (p.paid) delete p.paid.wp;
           ["from", "to", "up", "toUp"].forEach((k) => delete w[k]);
           Object.assign(w, levels(from, to));
         });

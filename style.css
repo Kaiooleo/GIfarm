@@ -542,107 +542,84 @@ button.char {
   gap: 10px;
 }
 .goal {
-  display: grid;
-  grid-template-columns: 270px minmax(0, 1fr) auto;
-  gap: 12px 24px;
-  align-items: center;
   background: var(--soft);
   border-radius: 14px;
   padding: 14px 16px;
 }
-.goal .to {
-  display: flex;
+.aim {
+  display: grid;
+  grid-template-columns: 130px 380px minmax(0, 1fr) 124px;
+  gap: 8px 20px;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  font-size: 19px;
+}
+.aim + .aim {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.aim .res {
+  order: 1;
+  text-align: right;
+  color: var(--dim);
+  font-size: 15px;
+}
+.aim .res b {
+  color: var(--ink);
+}
+.aim .res .ok {
+  color: var(--ok);
+}
+.aim > .btn {
+  justify-self: start;
+}
+.aim .to {
+  display: grid;
+  grid-template-columns: 1fr 16px 1fr;
+  gap: 10px;
+  align-items: center;
+  font-size: 18px;
   font-variant-numeric: tabular-nums;
 }
-.goal .to span {
-  color: var(--dim);
+.aim .to span {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 40px;
+  align-items: center;
+  text-align: center;
 }
-.goal .to button {
-  width: 36px;
-  height: 36px;
+.aim .to i {
+  color: var(--dim);
+  font-style: normal;
+}
+.aim .to button {
+  height: 40px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--bg);
   font-size: 20px;
   line-height: 1;
 }
-.goal .to button:hover {
+.aim .to button:hover {
   border-color: var(--el);
 }
-button:disabled {
-  opacity: 0.4;
-  cursor: default;
+.aim .to .on {
+  background: var(--el);
+  border-color: var(--el);
+  color: #12141a;
 }
-.bill {
-  display: grid;
-  gap: 6px;
-}
-.bill p {
-  color: var(--dim);
-  font-size: 15px;
-}
-.bill b {
-  color: var(--ink);
-}
-.bill .ok {
-  color: var(--ok);
-}
-.goal > .btn,
-.goal > .ask {
-  grid-column: 3;
-  justify-self: end;
-}
-.goal .ask {
+.aim .ask {
+  order: 2;
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
 .goal .ics {
-  grid-column: 1 / -1;
-}
-.tals {
-  gap: 0 24px;
-}
-.tals .ics {
   margin-top: 12px;
 }
-.tal {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 330px minmax(0, 1fr) 150px;
-  gap: 24px;
-  align-items: center;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.tal:first-child {
-  padding-top: 0;
-}
-.tal .what {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-}
-.tal .to {
-  margin: 0;
-}
-.tal .to b:last-of-type {
-  min-width: 24px;
-  text-align: center;
-}
-.tal .bill {
-  grid-template-columns: minmax(0, 1fr) 118px;
-  align-items: center;
-  gap: 14px;
-}
-.tal > .btn {
-  grid-column: 3;
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 .tally .ic {
   width: 66px;
@@ -1085,47 +1062,19 @@ fieldset .full {
   }
 }
 @media (max-width: 640px) {
-  .tal {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px 14px;
-    padding: 10px 0;
+  .goal {
+    padding: 12px;
   }
-  .tal .what {
+  .aim {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .aim .res {
+    order: 0;
+  }
+  .aim .to,
+  .aim .meter {
     grid-column: 1 / -1;
   }
-  .tal .bill {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-  }
-  .tal > .btn {
-    grid-column: 2;
-  }
-  .goal {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
-    gap: 10px;
-  }
-  .goal .what {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-  }
-  .goal .to {
-    margin: 0;
-    font-size: 17px;
-    gap: 6px;
-  }
-  .goal > .btn,
-  .goal > .ask {
-    grid-column: 1;
-    justify-self: stretch;
-    order: 2;
-  }
-  .goal .ics {
-    order: 1;
-  }
-  .goal .ics,
   .tally .ic {
     width: 100%;
   }
@@ -1193,6 +1142,15 @@ fieldset .full {
     grid-row: 2;
     grid-column: 1 / -1;
     height: 14px;
+  }
+}
+@media (max-width: 370px) {
+  .aim .to {
+    font-size: 16px;
+    gap: 4px;
+  }
+  .aim .to span {
+    grid-template-columns: 36px minmax(0, 1fr) 36px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
