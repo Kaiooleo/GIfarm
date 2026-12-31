@@ -1348,6 +1348,10 @@ textarea {
 .fam .ic {
   width: 100%;
 }
+/* a Mora passa de 7 algarismos */
+.fam .wide {
+  grid-column: span 2;
+}
 .fam .ic i {
   width: 64px;
   max-width: 100%;

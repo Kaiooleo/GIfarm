@@ -1114,7 +1114,7 @@
     const tile = (id) => {
       const m = DB.mats[id];
       const lack = sum.miss[id];
-      return `<div class="ic r${m.r}" title="${esc(m.n)}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
+      return `<div class="ic r${m.r}${+id === L.MORA ? " wide" : ""}" title="${esc(m.n)}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
     };
     const html = { many: "", one: {} };
     groups.forEach(({ ids, sec }, g) => {
