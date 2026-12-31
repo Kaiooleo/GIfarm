@@ -1261,6 +1261,23 @@ button:disabled {
 .tips .from {
   grid-column: 1 / -1;
 }
+.tips .calc {
+  display: grid;
+  gap: 8px;
+  min-height: 44px;
+  align-content: center;
+}
+.tips .calc .meter {
+  display: block;
+  height: 8px;
+}
+.tips .calc .meter::before {
+  content: "";
+  display: block;
+  width: var(--w);
+  height: 100%;
+  background: var(--el);
+}
 .tips .sheet > .subs {
   display: block;
 }

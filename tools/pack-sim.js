@@ -1,13 +1,15 @@
 /*
- * Junta o rascunho de build-sim.js em sim.js:
- *   node tools/pack-sim.js <pasta de rascunho>
+ * Junta o rascunho de build-sim.js em sim.js, e os times em calc/teams.json:
+ *   node tools/pack-sim.js <pasta de rascunho> <pasta do gcsim>
  * Por personagem: a mediana entre os times, com a melhor opção valendo 100.
  * Um time que destoa muito dos outros (rotação que trava) fica de fora.
  */
 const fs = require("fs");
 const path = require("path");
 const DB = require("../data.js");
-const dir = process.argv[2];
+const [, , dir, GC] = process.argv;
+
+const TIMES = path.join(__dirname, "gcsim/times");
 
 const median = (a) => {
   const b = [...a].sort((x, y) => x - y);
@@ -46,6 +48,7 @@ function odd(list) {
 }
 
 const res = {};
+const calc = { teams: {}, by: {} };
 for (const f of fs.readdirSync(dir).sort()) {
   if (f === "times.json" || !f.endsWith(".json")) continue;
   const r = JSON.parse(fs.readFileSync(path.join(dir, f)));
@@ -57,6 +60,20 @@ for (const f of fs.readdirSync(dir).sort()) {
     if (kept.length) ts = kept;
   }
   const idOf = (k) => DB.chars.find((c) => c.k === k.split(":")[0]).id;
+  calc.by[r.k] = {
+    metric: r.metric,
+    teams: ts.map((t) => {
+      const at = [path.join(GC, "scripts/golden/configs"), TIMES]
+        .map((d) => path.join(d, t.f))
+        .find(fs.existsSync);
+      const cfg = fs.readFileSync(at, "utf8");
+      calc.teams[t.f] = cfg
+        .replace(/[ \t]*(#|\/\/).*$/gm, "")
+        .replace(/\n\s*\n+/g, "\n");
+      const names = [...cfg.matchAll(/^([a-z]+)\s+char\s/gm)];
+      return [t.f, names[t.ks.indexOf(r.k)][1], t.ks.indexOf(r.k)];
+    }),
+  };
   res[r.k] = {
     by: r.metric,
     teams: ts.map((t) => t.ks.filter((k) => k && k !== r.k).map(idOf)),
@@ -74,5 +91,9 @@ fs.writeFileSync(
   else root.SIM = d;
 })(typeof self !== "undefined" ? self : this, ${JSON.stringify(res)});
 `,
+);
+fs.writeFileSync(
+  path.join(__dirname, "../calc/teams.json"),
+  JSON.stringify(calc),
 );
 console.log(Object.keys(res).length, "personagens");

@@ -6,6 +6,7 @@
   const ST = window.STATS;
   const TIPS = window.TIPS;
   const TALENTS = window.TALENTS;
+  const CALC = window.CALC;
   const SIM = window.SIM;
   const EK = window.ENKA;
   const KEY = "genshin-farm:data";
@@ -1381,11 +1382,146 @@
       cons: (acc().have[p.id] || {}).cons || 0,
     });
   }
+  // ---------- simulação com os artefatos da pessoa ----------
+  const MINE = "genshin-farm:calc";
+  let mineOn = true;
+  let busy = null; // { id, text, at }
+  const calcs = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(MINE)) || {};
+    } catch {
+      return {};
+    }
+  })();
+  const simKey = (id) => (CH[id].vars ? CH[id].k + ":" + elOf(id) : CH[id].k);
+  /** O que muda a conta: se algo aqui mudar, o resultado guardado não vale. */
+  function calcInput(p) {
+    const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
+    return {
+      key: simKey(p.id),
+      cons: (acc().have[p.id] || {}).cons || 0,
+      stats: L.artStats(ST, piecesOf(p)),
+      on: L.setsOn(piecesOf(p)),
+      wp: w ? [w.k, p.wp.ref || 1] : null,
+    };
+  }
+  const calcOf = (p) => {
+    const c = calcs[p.id];
+    return c && c.sig === JSON.stringify(calcInput(p)) ? c : null;
+  };
+  /** Armas: as melhores do padrão, as dos guias e as que a pessoa já tem. */
+  function calcWeapons(me) {
+    const own = {};
+    for (const q of acc().plans) {
+      const w = q.wp && q.wp.id && L.weaponOf(DB, q.wp);
+      if (w) own[w.k] = Math.max(own[w.k] || 1, q.wp.ref || 1);
+    }
+    const tip = TIPS[me.key];
+    const tested = SIM[me.key].wp.map((x) => x[0]);
+    const list = new Set([
+      ...(me.wp ? [me.wp[0]] : []),
+      ...tested.slice(0, 12),
+      ...(tip ? tip.wp.map((x) => x[0]) : []).filter((k) => tested.includes(k)),
+      ...tested.filter((k) => own[k]),
+    ]);
+    return [...list].map((k) => ({
+      id: k,
+      weapon: k,
+      ref:
+        me.wp && me.wp[0] === k
+          ? me.wp[1]
+          : own[k] || (DB.weapons.find((w) => w.k === k).r === 5 ? 1 : 5),
+    }));
+  }
+  const setArg = ([id, n]) => [CALC.good(setById(id).en), n];
+  /** Sets: os mesmos status, com o efeito de cada um. */
+  function calcSets(me, weapon) {
+    const four = me.on.find((x) => x[1] >= 4);
+    const now = (four ? [four] : me.on).map((x) => x[0]);
+    const tip = TIPS[me.key];
+    const id = (ids) => [...ids].sort((a, b) => a - b).join("+");
+    // só 2 peças de um set, ou nenhum: não é o mesmo que as 4 dele
+    const half = !four && now.length < 2;
+    const at = half ? "half" : id(now);
+    const list = new Map([[at, { ids: now, half, sets: me.on.map(setArg) }]]);
+    for (const [ids] of [
+      ...SIM[me.key].set.slice(0, 6),
+      ...(tip ? tip.set : []),
+    ])
+      if (!list.has(id(ids)))
+        list.set(id(ids), {
+          ids,
+          sets: ids.map((s) => setArg([s, ids.length > 1 ? 2 : 4])),
+        });
+    return {
+      now: at,
+      list,
+      opts: [...list].map(([k, o]) => ({ id: k, sets: o.sets, ...weapon })),
+    };
+  }
+  function step(text, at) {
+    Object.assign(busy, { text, at });
+    const el = document.querySelector(`[data-calc="${busy.id}"]`);
+    if (el) el.innerHTML = calcBar();
+  }
+  const calcBar = () =>
+    `<span>${busy.text}</span><i class="meter" style="--w:${Math.round(busy.at * 100)}%"></i>`;
+  async function calculate(id) {
+    if (busy) return;
+    const p = acc().plans[idx(id)];
+    const me = calcInput(p);
+    busy = { id, text: "Baixando o simulador", at: 0 };
+    draw();
+    try {
+      const { teams, pool } = await CALC.start("calc/", (x) =>
+        step(x < 1 ? "Baixando o simulador" : "Abrindo o simulador", x),
+      );
+      const by = teams.by[me.key];
+      const base = { cons: me.cons, stats: me.stats };
+      const go = async (opts, more, from, to) =>
+        CALC.rowsOf(
+          by,
+          await CALC.run(
+            pool,
+            CALC.jobsFor(teams.teams, by, { ...base, ...more }, opts, 15),
+            (x) => step("Calculando", from + x * (to - from)),
+          ),
+        );
+      const arms = calcWeapons(me);
+      const wp = CALC.rank(
+        await go(arms, { sets: me.on.map(setArg) }, 0, 0.75),
+        arms[0].id,
+      );
+      if (!wp.length) throw new Error("sem resultado");
+      const best = arms.find((x) => x.id === (me.wp ? me.wp[0] : wp[0][0]));
+      const { now, list, opts } = calcSets(me, {
+        weapon: best.weapon,
+        ref: best.ref,
+      });
+      const set = CALC.rank(await go(opts, {}, 0.75, 1), now);
+      calcs[id] = {
+        sig: JSON.stringify(me),
+        wp: wp.map(([k, v]) => [k, arms.find((x) => x.id === k).ref, v]),
+        set: set.map(([k, v]) => [list.get(k).ids, v, "", list.get(k).half]),
+      };
+      try {
+        localStorage.setItem(MINE, JSON.stringify(calcs));
+      } catch {
+        // sem espaço ou bloqueado: vale até fechar a página
+      }
+      mineOn = true;
+    } catch (e) {
+      console.error(e);
+      toast("A conta não terminou. Confira a internet e tente de novo.");
+    }
+    busy = null;
+    draw();
+  }
   /** Dicas: metas de status, armas e sets dos guias, ao lado do que ele usa. */
   function partTips(p) {
     const c = CH[p.id];
     // o Viajante tem um guia por elemento
-    const key = c.vars ? c.k + ":" + elOf(p.id) : c.k;
+    const key = simKey(p.id);
     const tip = TIPS[key];
     const sim = SIM[key];
     const lv = TALENTS.lv[key];
@@ -1457,16 +1593,21 @@
       });
     const on = L.setsOn(piecesOf(p));
     const sets = (all4) =>
-      all4.map(([ids, v, note]) => {
+      all4.map(([ids, v, note, half]) => {
         const all = ids.map(setById);
-        const need = ids.length > 1 ? 2 : 4;
+        // o que a pessoa usa pode ser só 2 peças, ou nenhum set
+        const has = (n) =>
+          ids.every((id) => on.some(([s, c]) => s === id && c >= n));
+        const need = ids.length > 1 || half ? 2 : 4;
         return {
           v,
-          mine: ids.every((id) => on.some(([s, c]) => s === id && c >= need)),
-          n: all.map((s) => s.n).join(" + "),
+          mine: has(need),
+          n: all.map((s) => s.n).join(" + ") || "Sem set",
           pic: `<div class="ics">${all.map((s) => setPic(s)).join("")}</div>`,
           sub: [
-            ids.length > 1 ? "2 + 2 peças" : "4 peças",
+            ids.length > 1
+              ? "2 + 2 peças"
+              : ids.length && (half ? "2 peças" : "4 peças"),
             note,
             // Selo da Insulação: 25% da Recarga vira Dano do Supremo, até 75%
             ids.length === 1 &&
@@ -1480,26 +1621,43 @@
     const box = (h, html, side) =>
       `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
     // simulado: 5 estrelas em R1, as outras em R5
+    const got = sim && any === 5 && calcOf(p);
+    const own = got && mineOn;
+    const label = [
+      own ? "Com os seus artefatos" : "Simulado",
+      sim && sim.by === "team" && "dano do time",
+    ]
+      .filter(Boolean)
+      .join(", ");
+    const flip = (on, n) =>
+      `<button type="button" data-do="mine" data-v="${on ? 1 : ""}" aria-pressed="${on === mineOn}">${n}</button>`;
+    const calc =
+      !sim || any < 5
+        ? ""
+        : busy && busy.id === p.id
+          ? `<div class="calc" data-calc="${p.id}" role="status">${calcBar()}</div>`
+          : got
+            ? `<div class="seg">${flip(true, "Meus artefatos")}${flip(false, "Padrão")}</div>`
+            : `<button type="button" class="btn" data-do="calc" data-v="${p.id}" ${busy ? "disabled" : ""}>Calcular com os meus artefatos</button>`;
     const tested = sim
-      ? box(
+      ? calc +
+        box(
           "Armas",
           list(
             arms(
-              sim.wp.map(([k, v]) => [
-                k,
-                DB.weapons.find((w) => w.k === k).r === 5 ? 1 : 5,
-                v,
-              ]),
+              own
+                ? got.wp
+                : sim.wp.map(([k, v]) => [
+                    k,
+                    DB.weapons.find((w) => w.k === k).r === 5 ? 1 : 5,
+                    v,
+                  ]),
             ),
             6,
           ),
-          sim.by === "team" ? "Simulado, dano do time" : "Simulado",
+          label,
         ) +
-        box(
-          "Sets",
-          list(sets(sim.set), 4),
-          sim.by === "team" ? "Simulado, dano do time" : "Simulado",
-        )
+        box("Sets", list(sets(own ? got.set : sim.set), 4), label)
       : "";
     const guide = sim ? " nos guias" : "";
     const guides = tip
@@ -1529,7 +1687,7 @@
           `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`,
       ),
       sim &&
-        `<a href="https://gcsim.app" target="_blank" rel="noopener">gcsim</a> com ${sim.teams.map((t) => t.map((id) => esc(CH[id].n)).join(", ")).join("; ")}`,
+        `<a href="https://gcsim.app" target="_blank" rel="noopener">gcsim</a> (<a href="https://github.com/Kaiooleo/GIfarm/tree/main/tools/gcsim" target="_blank" rel="noopener">código</a>) com ${sim.teams.map((t) => t.map((id) => esc(CH[id].n)).join(", ")).join("; ")}`,
     ].filter(Boolean);
     return `<div class="tips"><div class="side">${main}${sim && guides ? `<div class="side guides">${guides}</div>` : ""}</div><div class="side">${sim ? tested : guides}</div><p class="dim from">${from.join(" · ")}</p></div>`;
   }
@@ -2269,6 +2427,11 @@
       }, `${CH[+v].n} saiu da sua lista.`);
     },
     pick: openPick,
+    calc: (v) => calculate(+v),
+    mine: (v) => {
+      mineOn = !!v;
+      draw();
+    },
     part: (v) => {
       part = v;
       draw();

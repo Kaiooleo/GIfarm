@@ -1004,6 +1004,24 @@
         n.set(pieces[s].set, (n.get(pieces[s].set) || 0) + 1);
     return [...n].filter((x) => x[1] > 1).sort((x, y) => y[1] - x[1]);
   }
+  /** Tudo o que as peças somam, sem os efeitos de set. */
+  function artStats(ST, pieces) {
+    const t = {};
+    const plus = (k, v) => (t[k] = (t[k] || 0) + v);
+    for (const s in SLOTS) {
+      const x = pieces && pieces[s];
+      if (!x) continue;
+      plus(x.main, mainValue(ST, x));
+      for (const [i, [k, v]] of x.subs.entries())
+        plus(
+          k,
+          x.real
+            ? x.real[i].v
+            : (realSub(ST, k, v, x.r) ?? (isPct(k) ? v / 100 : v)),
+        );
+    }
+    return t;
+  }
   /**
    * A tela de atributos do jogo: personagem, arma (com o bônus fixo dela),
    * artefatos e efeitos de 2 peças. Efeitos com condição ficam de fora.
@@ -1040,18 +1058,8 @@
       const v = ST.weapons[wp.id].v;
       if (v) convs.push([v[0], v[1], v[2][ref], v[3], v[4] && v[4][ref]]);
     }
-    for (const s in SLOTS) {
-      const x = pieces && pieces[s];
-      if (!x) continue;
-      plus(x.main, mainValue(ST, x));
-      for (const [i, [k, v]] of x.subs.entries())
-        plus(
-          k,
-          x.real
-            ? x.real[i].v
-            : (realSub(ST, k, v, x.r) ?? (isPct(k) ? v / 100 : v)),
-        );
-    }
+    const art = artStats(ST, pieces);
+    for (const k in art) plus(k, art[k]);
     for (const [set] of setsOn(pieces)) if (ST.sets[set]) plus(...ST.sets[set]);
     // um atributo que vira outro: a Recarga antes, o que vem do ATQ por último
     const turn = (from) =>
@@ -1539,6 +1547,7 @@
     grow,
     weaponAt,
     setsOn,
+    artStats,
     setsOf,
     farmSet,
     detectSets,

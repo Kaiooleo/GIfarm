@@ -13,15 +13,9 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const DB = require("../data.js");
 const TIPS = require("../tips.js");
+const { PARAMS, good, line } = require("../calc/calc.js");
 const [, , GC, BIN, TMP] = process.argv;
 
-const good = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-// acúmulos que o jogador mantém em combate e o gcsim deixa em zero
-const PARAMS = {
-  serpentspine: "stacks=5",
-  lostprayertothesacredwinds: "stacks=4",
-  alleyhunter: "stacks=10",
-};
 // presas a outro jogo, sem efeito fora dele
 const SKIP = ["predator", "swordofdescension"];
 
@@ -86,13 +80,6 @@ function run(jobs) {
   return out;
 }
 
-const line = (cfg, name, what, text) => {
-  let k = 0;
-  return cfg.replace(
-    new RegExp(`^${name}\\s+add\\s+${what}[^\\n]*\\n?`, "gm"),
-    () => (k++ ? "" : text + "\n"),
-  );
-};
 const MAIN = {
   er: 0.518,
   "atk%": 0.466,

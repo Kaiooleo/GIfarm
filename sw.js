@@ -18,6 +18,7 @@ const CORE = [
   "talents.js",
   "sim.js",
   "logic.js",
+  "calc/calc.js",
   "app.js",
   "manifest.webmanifest",
   "icons/icon-192.png",

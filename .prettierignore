@@ -3,5 +3,7 @@ icons.js
 stats.js
 enka.js
 sim.js
+calc/teams.json
+calc/wasm_exec.js
 img/
 node_modules/
