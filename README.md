@@ -1,1 +1,46 @@
-# genshin-farm
+# Genshin Farm
+
+Planejador de farm de Genshin Impact: metas de personagens, talentos e armas, estoque de materiais, resina, dias e o que farmar hoje.
+
+Cada pessoa salva os dados **no próprio navegador**. Em **Ajustes** dá para baixar um backup e carregar em outro aparelho.
+
+O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper](https://gi-helper.vercel.app/).
+
+## Arquivos
+
+| Arquivo                   | O que tem                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------ |
+| `index.html`, `style.css` | Página e visual                                                                |
+| `app.js`                  | Telas e interação                                                              |
+| `logic.js`                | Cálculos: custos, conversão 3 para 1, resina, dia do servidor, leitura do GOOD |
+| `data.js`                 | Personagens, armas, materiais, domínios e chefes (gerado)                      |
+| `icons.js`, `img/`        | Ícones agrupados em folhas (gerado)                                            |
+| `tools/`                  | Geradores de `data.js` e dos ícones                                            |
+| `tests/`                  | Testes dos cálculos                                                            |
+
+## Como a resina é estimada
+
+- Médias por vez no nível mais alto, das tabelas da comunidade (paimon.moe e wiki), em `DROPS` no `logic.js`.
+- Linha Ley: 122.500 de EXP ou 60.000 de Mora por 20 de resina.
+- Chefes semanais: 30 de resina, contando com a conversão entre os três drops do mesmo chefe.
+- Pedras: desconta o que já deve cair nos chefes do plano.
+- Não conta a Mora da fabricação nem o que se ganha fora da resina.
+
+## Dados salvos
+
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "stock", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+
+## Atualizar para uma versão nova do jogo
+
+```sh
+npm install
+npm i genshin-db@latest
+npm run build:data
+git clone --depth 1 https://github.com/MadeBaruna/paimon-moe ../paimon-moe
+npm run build:icons -- ../paimon-moe
+npm test
+```
+
+## Créditos
+
+Dados: [genshin-db](https://github.com/theBowja/genshin-db). Ícones, tabelas de EXP e parte das taxas: [paimon.moe](https://github.com/MadeBaruna/paimon-moe). As imagens e os nomes do jogo pertencem à HoYoverse; este site não é oficial.

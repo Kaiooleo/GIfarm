@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+# dados pessoais: nunca vão para o repositório
+*.local.json
+backup*.json
+inventory*.json

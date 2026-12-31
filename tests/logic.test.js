@@ -1,0 +1,136 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const L = require("../logic.js");
+const DB = require("../data.js");
+
+const char = (k) => DB.chars.find((c) => c.k === k);
+const id = (k) => +Object.keys(DB.mats).find((i) => DB.mats[i].k === k);
+const plan = (k, extra) => ({ id: char(k).id, ...extra });
+
+test("Keqing 1 a 90 custa os totais conhecidos", () => {
+  const c = L.planCost(DB, plan("keqing", { lv: { from: 1, to: 90 } }));
+  assert.equal(c.cexp, 8362650);
+  assert.equal(c.need[id("corlapis")], 168);
+  assert.equal(c.need[id("lightningprism")], 46);
+  assert.equal(c.need[L.MORA], 420000 + 1672530);
+});
+
+test("um talento de 1 a 10", () => {
+  const c = L.planCost(DB, plan("keqing", { tal: [[1, 10]] }));
+  assert.equal(c.need[L.MORA], 1652500);
+  assert.equal(c.need[id("philosophiesofprosperity")], 38);
+  assert.equal(c.need[id("ringofboreas")], 6);
+  assert.equal(c.need[L.CROWN], 1);
+});
+
+test("nível 80 já elevado não cobra a elevação de novo", () => {
+  const a = L.planCost(DB, plan("keqing", { lv: { from: 80, to: 90 } }));
+  const b = L.planCost(
+    DB,
+    plan("keqing", { lv: { from: 80, up: true, to: 90 } }),
+  );
+  assert.equal(a.need[id("corlapis")], 60);
+  assert.equal(b.need[id("corlapis")], undefined);
+  assert.equal(a.cexp, b.cexp);
+});
+
+test("meta 80 só elevada quando marcada", () => {
+  const a = L.planCost(DB, plan("keqing", { lv: { from: 79, to: 80 } }));
+  const b = L.planCost(
+    DB,
+    plan("keqing", { lv: { from: 79, to: 80, toUp: true } }),
+  );
+  assert.equal(a.need[id("corlapis")], undefined);
+  assert.equal(b.need[id("corlapis")], 60);
+});
+
+const books = DB.fams[char("keqing").book].ids;
+test("sobras viram o nível seguinte, 3 para 1", () => {
+  const s = { [books[0]]: 9, [books[1]]: 0 };
+  assert.deepEqual(L.take(DB, s, { [books[2]]: 2 }), { [books[2]]: 1 });
+  assert.equal(s[books[0]], 0);
+});
+
+test("a conversão não usa o que o próprio plano precisa", () => {
+  const s = { [books[0]]: 5 };
+  assert.deepEqual(L.take(DB, s, { [books[0]]: 3, [books[1]]: 1 }), {
+    [books[1]]: 1,
+  });
+  assert.equal(s[books[0]], 2);
+});
+
+test("vezes no domínio cobrem a falta com a média", () => {
+  assert.equal(L.runsFor([0, 0, 0], L.DROPS.book), 0);
+  assert.equal(L.runsFor([22, 0, 0], L.DROPS.book), 10);
+  const n = L.runsFor([0, 0, 38], L.DROPS.book);
+  const purple = 0.22 + 1.98 / 3 + 2.2 / 9;
+  assert.equal(n, Math.ceil(38 / purple));
+});
+
+test("quem vem antes na lista usa o estoque primeiro", () => {
+  const p = plan("keqing", { tal: [[1, 2]] });
+  const acc = {
+    plans: [p, { ...p }],
+    stock: {
+      [L.MORA]: 12500,
+      [books[0]]: 3,
+      [DB.fams[char("keqing").common].ids[0]]: 6,
+    },
+  };
+  const [a, b] = L.byChar(DB, acc);
+  assert.ok(L.isReady(a));
+  assert.equal(b.miss[books[0]], 3);
+});
+
+test("resumo soma resina e desconta o estoque", () => {
+  const acc = {
+    plans: [plan("keqing", { lv: { from: 80, up: true, to: 90 } })],
+    stock: {},
+  };
+  const s = L.summary(DB, acc);
+  const by = Object.fromEntries(s.jobs.map((j) => [j.t, j.runs]));
+  assert.deepEqual(by, {
+    mora: Math.ceil(s.miss[L.MORA] / 60000),
+    cexp: Math.ceil(3423125 / 122500),
+  });
+  acc.stock = { 104003: 1000, [L.MORA]: 1e9 };
+  assert.equal(L.summary(DB, acc).resin, 0);
+});
+
+test("o dia vira às 4h no servidor", () => {
+  // quinta 31/12/2026, 08:59 e 09:00 UTC = 3:59 e 4:00 no servidor America
+  assert.equal(L.gameDay("america", Date.UTC(2026, 11, 31, 8, 59)), 3);
+  assert.equal(L.gameDay("america", Date.UTC(2026, 11, 31, 9, 0)), 4);
+});
+
+test("lê o formato GOOD e ignora o que não é usado", () => {
+  const r = L.readGood(DB, {
+    format: "GOOD",
+    materials: { HerosWit: 10, RingOfBoreas: 13, Carrot: 5, Mora: 7 },
+    characters: [
+      {
+        key: "Keqing",
+        level: 80,
+        ascension: 6,
+        talent: { auto: 1, skill: 6, burst: 8 },
+      },
+    ],
+  });
+  assert.equal(r.stock[id("ringofboreas")], 13);
+  assert.equal(r.stock[L.MORA], 7);
+  assert.equal(r.ignored, 1);
+  assert.deepEqual(r.chars[0], {
+    id: char("keqing").id,
+    lv: 80,
+    up: true,
+    tal: [1, 6, 8],
+  });
+  assert.equal(L.readGood(DB, { a: 1 }), null);
+});
+
+test("todo material de família aponta para a família certa", () => {
+  DB.fams.forEach((f, i) =>
+    f.ids.forEach((m) => assert.equal(DB.mats[m].f, i)),
+  );
+  DB.fams.filter((f) => f.days).forEach((f) => assert.equal(f.days.length, 3));
+});

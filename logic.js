@@ -1,0 +1,438 @@
+/*
+ * Regras e cálculos, sem tela. Usado pelo site, pelos testes e pelo gerador
+ * de dados. "DB" é o conteúdo de data.js; "need" e "stock" são { id: quantidade }.
+ */
+(function (root, make) {
+  if (typeof module !== "undefined") module.exports = make();
+  else root.Farm = make();
+})(typeof self !== "undefined" ? self : this, function () {
+  const MORA = 202;
+  const CROWN = 104319;
+  const CEXP = [
+    [104003, 20000],
+    [104002, 5000],
+    [104001, 1000],
+  ];
+  const WEXP = [
+    [104013, 10000],
+    [104012, 2000],
+    [104011, 400],
+  ];
+  const CAPS = [20, 40, 50, 60, 70, 80]; // níveis em que se eleva
+  const DAY = 180; // resina regenerada por dia
+
+  // ---------- Tabelas de custo ----------
+  // Personagem: [mora, [pedra, n], chefe, especialidade, [drop, n]]
+  const ASC = [
+    [20000, [0, 1], 0, 3, [0, 3]],
+    [40000, [1, 3], 2, 10, [0, 15]],
+    [60000, [1, 6], 4, 20, [1, 12]],
+    [80000, [2, 3], 8, 30, [1, 18]],
+    [100000, [2, 6], 12, 45, [2, 12]],
+    [120000, [3, 6], 20, 60, [2, 24]],
+  ];
+  // Talento 2 a 10: [mora, [livro, n], [drop, n], semanal, coroa]
+  const TAL = [
+    [12500, [0, 3], [0, 6], 0, 0],
+    [17500, [1, 2], [1, 3], 0, 0],
+    [25000, [1, 4], [1, 4], 0, 0],
+    [30000, [1, 6], [1, 6], 0, 0],
+    [37500, [1, 9], [1, 9], 0, 0],
+    [120000, [2, 4], [2, 4], 1, 0],
+    [260000, [2, 6], [2, 6], 1, 0],
+    [450000, [2, 12], [2, 9], 2, 0],
+    [700000, [2, 16], [2, 12], 2, 1],
+  ];
+  // Arma, por raridade: [mora, material, elite, comum]
+  const WTIER = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, 1, 1],
+    [2, 1, 1],
+    [2, 2, 2],
+    [3, 2, 2],
+  ];
+  const WASC = {
+    3: [
+      [5000, 2, 2, 1],
+      [10000, 2, 8, 5],
+      [15000, 4, 4, 4],
+      [20000, 2, 8, 6],
+      [25000, 4, 6, 4],
+      [30000, 3, 12, 8],
+    ],
+    4: [
+      [5000, 3, 3, 2],
+      [15000, 3, 12, 8],
+      [20000, 6, 6, 6],
+      [30000, 3, 12, 9],
+      [35000, 6, 9, 6],
+      [45000, 4, 18, 12],
+    ],
+    5: [
+      [10000, 5, 5, 3],
+      [20000, 5, 18, 12],
+      [30000, 9, 9, 9],
+      [45000, 5, 18, 14],
+      [55000, 9, 14, 9],
+      [65000, 6, 27, 18],
+    ],
+  };
+
+  const add = (o, id, n) => {
+    if (n) o[id] = (o[id] || 0) + n;
+    return o;
+  };
+  const merge = (o, x) => {
+    for (const id in x) add(o, id, x[id]);
+    return o;
+  };
+
+  function ascendCost(DB, ch, i) {
+    const [mora, gem, boss, local, drop] = ASC[i - 1];
+    const o = {};
+    add(o, MORA, mora);
+    add(o, DB.fams[ch.gem].ids[gem[0]], gem[1]);
+    add(o, ch.boss, boss);
+    add(o, ch.local, local);
+    return add(o, DB.fams[ch.common].ids[drop[0]], drop[1]);
+  }
+  function talentCost(DB, ch, level) {
+    const [mora, book, drop, week, crown] = TAL[level - 2];
+    const o = {};
+    add(o, MORA, mora);
+    add(o, DB.fams[ch.book].ids[book[0]], book[1]);
+    add(o, DB.fams[ch.common].ids[drop[0]], drop[1]);
+    add(o, ch.week, week);
+    return add(o, CROWN, crown);
+  }
+  function weaponAscendCost(DB, w, i) {
+    const [mora, a, b, c] = WASC[w.r][i - 1];
+    const t = WTIER[i - 1];
+    const o = {};
+    add(o, MORA, mora);
+    add(o, DB.fams[w.wmat].ids[t[0]], a);
+    add(o, DB.fams[w.elite].ids[t[1]], b);
+    return add(o, DB.fams[w.common].ids[t[2]], c);
+  }
+
+  // ---------- Necessidade ----------
+  /** Quantas elevações um nível já tem. `up`: já elevou no nível-limite. */
+  const ascensions = (lv, up) =>
+    CAPS.filter((c) => c < lv || (c === lv && up)).length;
+
+  /** Custo de um item do plano. EXP fica à parte: { need, cexp, wexp }. */
+  function planCost(DB, p) {
+    const ch = DB.chars.find((c) => c.id === p.id);
+    const need = {};
+    let cexp = 0;
+    let wexp = 0;
+    if (!ch) return { need, cexp, wexp };
+    const l = p.lv;
+    if (l) {
+      cexp = Math.max(0, DB.exp.char[l.to - 1] - DB.exp.char[l.from - 1]);
+      add(need, MORA, Math.ceil(cexp / 5));
+      for (
+        let i = ascensions(l.from, l.up) + 1;
+        i <= ascensions(l.to, l.toUp);
+        i++
+      )
+        merge(need, ascendCost(DB, ch, i));
+    }
+    for (const t of p.tal || [])
+      if (t)
+        for (let n = t[0] + 1; n <= t[1]; n++)
+          merge(need, talentCost(DB, ch, n));
+    const w = p.wp && weaponOf(DB, p.wp);
+    if (w) {
+      const table = DB.exp.weapon[w.r];
+      wexp = Math.max(0, table[p.wp.to - 1] - table[p.wp.from - 1]);
+      add(need, MORA, Math.ceil(wexp / 10));
+      for (
+        let i = ascensions(p.wp.from, p.wp.up) + 1;
+        i <= ascensions(p.wp.to, p.wp.toUp);
+        i++
+      )
+        merge(need, weaponAscendCost(DB, w, i));
+    }
+    return { need, cexp, wexp };
+  }
+  /** A arma do plano. Sem nome definido, vale `gen` (só raridade e materiais). */
+  const weaponOf = (DB, wp) =>
+    wp.id ? DB.weapons.find((w) => w.id === wp.id) : wp.gen || null;
+
+  // ---------- Estoque ----------
+  /**
+   * Tira `need` do estoque (alterando-o) e devolve o que faltou. Em cada
+   * família, a sobra de um nível vira o seguinte (3 para 1).
+   */
+  function take(DB, stock, need) {
+    const miss = {};
+    const fam = {};
+    for (const id in need) {
+      const f = DB.mats[id].f;
+      if (f !== undefined) (fam[f] = fam[f] || {})[id] = need[id];
+      else {
+        const have = stock[id] || 0;
+        const used = Math.min(have, need[id]);
+        stock[id] = have - used;
+        add(miss, id, need[id] - used);
+      }
+    }
+    for (const f in fam) {
+      const ids = DB.fams[f].ids;
+      const lack = ids.map((id) => {
+        const n = fam[f][id] || 0;
+        const used = Math.min(stock[id] || 0, n);
+        stock[id] = (stock[id] || 0) - used;
+        return n - used;
+      });
+      // completa cada nível com o que sobrou nos de baixo
+      for (let k = 1; k < ids.length; k++) {
+        while (lack[k] > 0 && craft(stock, ids, k)) {
+          stock[ids[k]]--;
+          lack[k]--;
+        }
+      }
+      ids.forEach((id, k) => add(miss, id, lack[k]));
+    }
+    return miss;
+  }
+  /** Fabrica 1 unidade do nível k, descendo os níveis se preciso. */
+  function craft(stock, ids, k) {
+    if (k === 0) return false;
+    let total = 0;
+    for (let j = 0; j < k; j++)
+      total = Math.floor(total / 3) + (stock[ids[j]] || 0);
+    if (total < 3) return false;
+    while ((stock[ids[k - 1]] || 0) < 3) craft(stock, ids, k - 1);
+    stock[ids[k - 1]] -= 3;
+    stock[ids[k]] = (stock[ids[k]] || 0) + 1;
+    return true;
+  }
+  const expIn = (stock, table) =>
+    table.reduce((s, [id, v]) => s + (stock[id] || 0) * v, 0);
+  /** Gasta EXP em livros/minérios (dos maiores aos menores); devolve o que faltou. */
+  function takeExp(stock, table, exp) {
+    for (const [id, v] of table) {
+      const n = Math.min(stock[id] || 0, Math.floor(exp / v));
+      stock[id] = (stock[id] || 0) - n;
+      exp -= n * v;
+    }
+    // resto menor que um livro: arredonda com o menor que houver
+    for (const [id, v] of [...table].reverse())
+      if (exp > 0 && exp <= v && stock[id] > 0) {
+        stock[id]--;
+        exp = 0;
+      }
+    return exp;
+  }
+  function takePlan(DB, stock, p) {
+    const c = planCost(DB, p);
+    return {
+      miss: take(DB, stock, c.need),
+      cexp: takeExp(stock, CEXP, c.cexp),
+      wexp: takeExp(stock, WEXP, c.wexp),
+    };
+  }
+
+  // ---------- Resina ----------
+  // Médias por vez no nível mais alto: tabelas da comunidade (paimon.moe e
+  // wiki). Linha Ley: 122.500 EXP ou 60.000 de Mora por 20 de resina.
+  const DROPS = {
+    book: [2.2, 1.98, 0.22],
+    wmat: [2.2, 2.41, 0.62, 0.06],
+    boss: { 8: 2.56, 9: 3 },
+    bossGem: [2.16, 1.6, 0.144, 0.014],
+    week: 2.4,
+    weekGem: [3.83, 2.04, 0.256, 0.025],
+    mora: 60000,
+    cexp: 122500,
+  };
+
+  /**
+   * Vezes necessárias para cobrir `lack` (falta por nível) com as médias `avg`,
+   * contando a conversão 3 para 1. `got` é o que já vem de outro lugar.
+   */
+  function runsFor(lack, avg, got) {
+    const ok = (n) => {
+      let carry = 0;
+      for (let k = 0; k < lack.length; k++) {
+        const left = carry + (got ? got[k] : 0) + n * avg[k] - lack[k];
+        if (left < -1e-9) return false;
+        carry = left / 3;
+      }
+      return true;
+    };
+    let n = 0;
+    while (!ok(n)) n++;
+    return n;
+  }
+
+  /** Tudo que falta para o plano inteiro e quanto custa em resina. */
+  function summary(DB, acc) {
+    const wl = (acc.opt && acc.opt.wl) || 8;
+    const stock = Object.assign({}, acc.stock);
+    const need = {};
+    let cexp = 0;
+    let wexp = 0;
+    const plans = acc.plans.filter((p) => !p.off);
+    for (const p of plans) {
+      const c = planCost(DB, p);
+      merge(need, c.need);
+      cexp += c.cexp;
+      wexp += c.wexp;
+    }
+    const haveC = expIn(stock, CEXP);
+    const haveW = expIn(stock, WEXP);
+    const miss = take(DB, stock, need);
+    const missC = Math.max(0, cexp - haveC);
+    const missW = Math.max(0, wexp - haveW);
+
+    const jobs = [];
+    const lackOf = (f) => DB.fams[f].ids.map((id) => miss[id] || 0);
+    const gemGot = {};
+    const addGem = (els, runs, avg) =>
+      els.forEach((el) => {
+        const o = (gemGot[el] = gemGot[el] || [0, 0, 0, 0]);
+        avg.forEach((a, k) => (o[k] += (a * runs) / els.length));
+      });
+    DB.fams.forEach((f, i) => {
+      if (f.t !== "book" && f.t !== "wmat") return;
+      const runs = runsFor(lackOf(i), DROPS[f.t]);
+      if (runs) jobs.push({ t: f.t, fam: i, runs, resin: runs * 20 });
+    });
+    const weeks = {};
+    for (const id in miss) {
+      const m = DB.mats[id];
+      if (m.t === "boss") {
+        const runs = Math.ceil(miss[id] / DROPS.boss[wl]);
+        jobs.push({ t: "boss", mat: +id, runs, resin: runs * 40 });
+        addGem(m.el, runs, DROPS.bossGem);
+      } else if (m.t === "week") {
+        const w = (weeks[m.bid] = weeks[m.bid] || {
+          t: "week",
+          boss: m.boss,
+          mats: [],
+          n: 0,
+          el: m.el,
+        });
+        w.mats.push(+id);
+        w.n += miss[id];
+      }
+    }
+    for (const b in weeks) {
+      const w = weeks[b];
+      w.runs = Math.ceil(w.n / DROPS.week);
+      w.resin = w.runs * 30;
+      addGem(w.el, w.runs, DROPS.weekGem);
+      jobs.push(w);
+    }
+    // pedras: desconta o que já deve cair nos chefes acima
+    DB.fams.forEach((f, i) => {
+      if (f.t !== "gem") return;
+      const el = (DB.chars.find((c) => c.gem === i) || {}).el;
+      const got = gemGot[el] || [0, 0, 0, 0];
+      const lack = lackOf(i);
+      if (!lack.some(Boolean)) return;
+      const runs = runsFor(lack, DROPS.bossGem, got);
+      if (runs) jobs.push({ t: "gem", fam: i, el, runs, resin: runs * 40 });
+    });
+    if (miss[MORA]) {
+      const runs = Math.ceil(miss[MORA] / DROPS.mora);
+      jobs.push({ t: "mora", runs, resin: runs * 20 });
+    }
+    if (missC) {
+      const runs = Math.ceil(missC / DROPS.cexp);
+      jobs.push({ t: "cexp", runs, resin: runs * 20 });
+    }
+    const resin = jobs.reduce((s, j) => s + j.resin, 0);
+    return {
+      need,
+      miss,
+      left: stock,
+      jobs,
+      resin,
+      days: resin / DAY,
+      weeks: Math.max(
+        0,
+        ...jobs.filter((j) => j.t === "week").map((j) => j.runs),
+        Math.ceil(
+          jobs.filter((j) => j.t === "week").reduce((s, j) => s + j.runs, 0) /
+            3,
+        ),
+      ),
+      exp: { cexp, wexp, haveC, haveW, missC, missW },
+    };
+  }
+  /** O que falta para cada personagem, na ordem de prioridade. */
+  function byChar(DB, acc) {
+    const stock = Object.assign({}, acc.stock);
+    return acc.plans.map((p) => (p.off ? null : takePlan(DB, stock, p)));
+  }
+  const isReady = (r) =>
+    !!r && !r.cexp && !r.wexp && !Object.keys(r.miss).length;
+
+  // ---------- Dia do jogo ----------
+  const SERVERS = { america: -5, europe: 1, asia: 8 };
+  /** Dia da semana no servidor (0 = domingo); o dia vira às 4h. */
+  const gameDay = (server, now) =>
+    new Date((now || Date.now()) + (SERVERS[server] - 4) * 36e5).getUTCDay();
+
+  // ---------- Importação ----------
+  const norm = (s) =>
+    String(s)
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  /** Lê um arquivo GOOD (GI Helper, Irminsul, Inventory Kamera). */
+  function readGood(DB, json) {
+    if (!json || json.format !== "GOOD") return null;
+    const ids = {};
+    for (const id in DB.mats) ids[DB.mats[id].k] = id;
+    const stock = {};
+    let ignored = 0;
+    for (const k in json.materials || {}) {
+      const n = Math.floor(Number(json.materials[k]));
+      const id = ids[norm(k)];
+      if (id && n >= 0) stock[id] = n;
+      else ignored++;
+    }
+    const chars = [];
+    for (const c of json.characters || []) {
+      const ch = DB.chars.find((x) => x.k === norm(c.key));
+      if (ch && c.level >= 1 && c.level <= 90 && c.talent)
+        chars.push({
+          id: ch.id,
+          lv: c.level,
+          up: ascensions(c.level, true) <= c.ascension,
+          tal: [c.talent.auto, c.talent.skill, c.talent.burst],
+        });
+    }
+    return { stock, chars, ignored, count: Object.keys(stock).length };
+  }
+
+  return {
+    MORA,
+    CROWN,
+    CEXP,
+    WEXP,
+    CAPS,
+    DAY,
+    DROPS,
+    SERVERS,
+    ascendCost,
+    talentCost,
+    weaponAscendCost,
+    ascensions,
+    planCost,
+    weaponOf,
+    take,
+    takePlan,
+    runsFor,
+    summary,
+    byChar,
+    isReady,
+    gameDay,
+    readGood,
+  };
+});

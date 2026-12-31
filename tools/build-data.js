@@ -1,0 +1,245 @@
+/*
+ * Gera data.js a partir da genshin-db (nomes em português, famílias de
+ * materiais, domínios e chefes). Rodar depois de cada versão do jogo:
+ *   npm i genshin-db@latest && npm run build:data && npm run build:icons
+ *
+ * Os custos seguem uma tabela fixa (logic.js). Aqui cada personagem e arma é
+ * conferido contra essa tabela; se algum fugir dela, o script para.
+ */
+const fs = require("fs");
+const path = require("path");
+const g = require("genshin-db");
+const L = require("../logic.js");
+const exp = require("./exp.json");
+
+const PT = { resultLanguage: "Portuguese", queryLanguages: ["English"] };
+const all = (fn) => fn("names", { matchCategories: true });
+const goodKey = (s) =>
+  s
+    .replace(/['’"“”]/g, "")
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join("")
+    .toLowerCase();
+const DAYS = {
+  Monday: 1,
+  Tuesday: 2,
+  Wednesday: 3,
+  Thursday: 4,
+  Friday: 5,
+  Saturday: 6,
+  Sunday: 0,
+};
+
+const byId = {};
+for (const name of all(g.materials)) {
+  const en = g.materials(name);
+  if (en && !byId[en.id]) byId[en.id] = { en, pt: g.materials(name, PT) || en };
+}
+
+const mats = {};
+const fams = [];
+const famByKey = {};
+function mat(id, extra) {
+  const m = byId[id];
+  if (!m) throw new Error("material sem dados: " + id);
+  if (!mats[id])
+    mats[id] = { n: m.pt.name, k: goodKey(m.en.name), r: m.en.rarity || 1 };
+  Object.assign(mats[id], extra);
+  return id;
+}
+function family(type, ids) {
+  const key = ids.join();
+  if (key in famByKey) return famByKey[key];
+  const f = { t: type, ids };
+  const top = byId[ids[0]];
+  if (type === "book" || type === "wmat") {
+    f.days = top.en.daysOfWeek.map((d) => DAYS[d]);
+    const dom = domainOf(ids[0]);
+    f.dom = dom.name;
+    f.place = dom.place;
+    f.reg = dom.reg;
+  }
+  const i = fams.push(f) - 1;
+  ids.forEach((id) => {
+    if (mats[id] && mats[id].f !== undefined && mats[id].f !== i)
+      throw new Error("material em duas famílias: " + mats[id].n);
+    mat(id, { f: i });
+  });
+  return (famByKey[key] = i);
+}
+
+const domains = all(g.domains)
+  .map((n) => g.domains(n, PT))
+  .filter(Boolean);
+function domainOf(id) {
+  const d = domains
+    .filter((x) => x.rewardPreview.some((r) => r.id === id))
+    .pop();
+  if (!d) throw new Error("sem domínio: " + byId[id].en.name);
+  return {
+    name: d.name.replace(/\s+[IVX]+$/, "").replace(/^[^:]+:\s*/, ""),
+    place: d.entranceName,
+    reg: d.regionName,
+  };
+}
+
+const GEMS = {
+  104111: "PYRO",
+  104121: "HYDRO",
+  104131: "DENDRO",
+  104141: "ELECTRO",
+  104151: "ANEMO",
+  104161: "CRYO",
+  104171: "GEO",
+};
+const enemies = all(g.enemies)
+  .map((n) => g.enemies(n, PT))
+  .filter((e) => e && e.rewardPreview);
+function bossOf(id) {
+  const e =
+    enemies.find(
+      (x) => x.enemyType === "BOSS" && x.rewardPreview.some((r) => r.id === id),
+    ) || enemies.find((x) => x.rewardPreview.some((r) => r.id === id));
+  return e
+    ? {
+        boss: e.name,
+        bid: e.id,
+        el: e.rewardPreview.map((r) => GEMS[r.id]).filter(Boolean),
+      }
+    : { boss: (byId[id].pt.sources || ["?"])[0], bid: id, el: [] };
+}
+
+const pick = (list, i) => list[i].id;
+const same = (a, b, what) => {
+  if (JSON.stringify(a) !== JSON.stringify(b))
+    throw new Error(what + " foge da tabela de custos");
+};
+const pairs = (list) =>
+  list.map((x) => [x.id, x.count]).sort((a, b) => a[0] - b[0]);
+const asPairs = (need) =>
+  Object.entries(need)
+    .map(([id, n]) => [+id, n])
+    .sort((a, b) => a[0] - b[0]);
+
+const chars = [];
+for (const name of all(g.characters)) {
+  const en = g.characters(name);
+  const t = g.talents(name);
+  if (!t) continue; // Viajante e Manequins: ficam para depois
+  const pt = g.characters(name, PT) || en;
+  const a = en.costs;
+  const c = t.costs;
+  const ch = {
+    id: en.id,
+    n: pt.name,
+    k: goodKey(en.name),
+    en: en.name,
+    el: en.elementType.replace("ELEMENT_", ""),
+    w: en.weaponType.replace("WEAPON_", ""),
+    r: en.rarity,
+    gem: family(
+      "gem",
+      [a.ascend1, a.ascend2, a.ascend4, a.ascend6].map((x) => pick(x, 1)),
+    ),
+    common: family("common", [
+      pick(a.ascend1, 3),
+      pick(a.ascend3, 4),
+      pick(a.ascend5, 4),
+    ]),
+    book: family(
+      "book",
+      [c.lvl2, c.lvl3, c.lvl7].map((x) => pick(x, 1)),
+    ),
+    local: mat(pick(a.ascend1, 2), {
+      t: "local",
+      reg: byId[pick(a.ascend1, 2)].pt.typeText,
+    }),
+    boss: mat(pick(a.ascend2, 2)),
+    week: mat(pick(c.lvl7, 3)),
+  };
+  Object.assign(mats[ch.boss], { t: "boss" }, bossOf(ch.boss));
+  Object.assign(mats[ch.week], { t: "week" }, bossOf(ch.week));
+  mat(pick(c.lvl10, 4), { t: "crown" });
+  for (let i = 1; i <= 6; i++)
+    same(
+      pairs(a["ascend" + i]),
+      asPairs(L.ascendCost({ fams }, ch, i)),
+      name + " ascensão " + i,
+    );
+  for (let l = 2; l <= 10; l++)
+    same(
+      pairs(c["lvl" + l]),
+      asPairs(L.talentCost({ fams }, ch, l)),
+      name + " talento " + l,
+    );
+  chars.push(ch);
+}
+
+const weapons = [];
+for (const name of all(g.weapons)) {
+  const en = g.weapons(name);
+  if (en.rarity < 3 || !en.costs.ascend1 || en.costs.ascend1.length < 4)
+    continue;
+  const pt = g.weapons(name, PT) || en;
+  const a = en.costs;
+  const w = {
+    id: en.id,
+    n: pt.name,
+    k: goodKey(en.name),
+    w: en.weaponType.replace("WEAPON_", ""),
+    r: en.rarity,
+    wmat: family(
+      "wmat",
+      [a.ascend1, a.ascend2, a.ascend4, a.ascend6].map((x) => pick(x, 1)),
+    ),
+    elite: family(
+      "elite",
+      [a.ascend1, a.ascend3, a.ascend5].map((x) => pick(x, 2)),
+    ),
+    common: family(
+      "common",
+      [a.ascend1, a.ascend3, a.ascend5].map((x) => pick(x, 3)),
+    ),
+  };
+  for (let i = 1; i <= 6; i++)
+    same(
+      pairs(a["ascend" + i]),
+      asPairs(L.weaponAscendCost({ fams }, w, i)),
+      name + " ascensão " + i,
+    );
+  weapons.push(w);
+}
+
+mat(202, { t: "mora" });
+[104001, 104002, 104003].forEach((id) => mat(id, { t: "cexp" }));
+[104011, 104012, 104013].forEach((id) => mat(id, { t: "wexp" }));
+
+const cmp = (a, b) => a.n.localeCompare(b.n, "pt");
+const data = {
+  chars: chars.sort(cmp),
+  weapons: weapons.sort(cmp),
+  fams,
+  mats,
+  exp,
+};
+fs.writeFileSync(
+  path.join(__dirname, "../data.js"),
+  "/* Gerado por tools/build-data.js (genshin-db " +
+    require("genshin-db/package.json").version +
+    "). Não editar à mão. */\n" +
+    "(function (d) {\n  if (typeof module !== 'undefined') module.exports = d;\n  else window.GENSHIN = d;\n})(" +
+    JSON.stringify(data) +
+    ");\n",
+);
+console.log(
+  chars.length,
+  "personagens,",
+  weapons.length,
+  "armas,",
+  Object.keys(mats).length,
+  "materiais,",
+  fams.length,
+  "famílias",
+);

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Genshin Farm</title>
+    <meta
+      name="claude:search"
+      content="Planejador de farm de Genshin Impact em português. Mostra o que farmar em cada dia, o que falta para as metas de personagens, talentos e armas, o custo em resina e dias, e o estoque de materiais, com importação de arquivo GOOD."
+    />
+    <meta
+      name="description"
+      content="Planejador de farm de Genshin Impact: metas, estoque, resina e o que farmar hoje."
+    />
+    <meta name="theme-color" content="#1c46c8" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap bar">
+        <strong class="brand">Genshin Farm</strong>
+        <nav id="nav" aria-label="Telas">
+          <a href="#hoje">Hoje</a>
+          <a href="#personagens">Personagens</a>
+          <a href="#falta">O que falta</a>
+          <a href="#estoque">Estoque</a>
+        </nav>
+        <button type="button" class="ghost" data-do="config">Ajustes</button>
+      </div>
+      <div class="wrap" id="hero"></div>
+    </header>
+    <main class="wrap" id="main"></main>
+    <dialog id="dlg"></dialog>
+    <div id="toast" role="status" hidden></div>
+    <input type="file" id="file" accept=".json,application/json" hidden />
+    <script src="data.js"></script>
+    <script src="icons.js"></script>
+    <script src="logic.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
