@@ -2901,5 +2901,24 @@
     scrollTo(0, y);
   }
   addEventListener("hashchange", moved);
+  // virada do dia no servidor com a página aberta (6h de Brasília na América)
+  let onDay = L.gameDate(acc().opt.server);
+  function newDay() {
+    const now = L.gameDate(acc().opt.server);
+    if (now === onDay) return;
+    // no meio de uma digitação ou de uma janela, espera a próxima checagem
+    const at = document.activeElement;
+    if (
+      dlg.open ||
+      (at && at.matches("input:not([type=checkbox]), select, textarea"))
+    )
+      return;
+    if (day === new Date(onDay + "T00:00Z").getUTCDay()) day = null;
+    onDay = now;
+    draw();
+  }
+  setInterval(newDay, 20000);
+  addEventListener("focus", newDay);
+  document.addEventListener("visibilitychange", newDay);
   draw();
 })();
