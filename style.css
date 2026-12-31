@@ -1015,3 +1015,8 @@ a.aslink {
   text-decoration: none;
   color: var(--ink);
 }
+
+.legal {
+  color: var(--dim);
+  font-size: 13px;
+}

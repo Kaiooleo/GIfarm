@@ -952,7 +952,8 @@
           o.wl,
         )}</select></label></fieldset>
       <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
-      <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div></div>`);
+      <div class="row"><button type="button" class="btn" data-do="copy">Copiar dados</button><button type="button" class="btn" data-do="paste">Colar dados</button></div>
+      <p class="legal">Site de fã, não oficial. Imagens e nomes do jogo: © HoYoverse.</p></div>`);
   }
 
   // ---------- Importar e backup ----------

@@ -14,7 +14,6 @@ const CORE = [
   "logic.js",
   "app.js",
   "manifest.webmanifest",
-  "icons/icon.svg",
   "icons/icon-192.png",
   "img/mats.webp",
   "img/chars.webp",
