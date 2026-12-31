@@ -62,12 +62,12 @@ Quatro abas: Resumo (status totais, talentos, constelações, passiva da arma e 
 
 ### Calcular com os meus artefatos
 
-O botão da aba Dicas roda o gcsim no próprio navegador, com os atributos das cinco peças, o set e a constelação do personagem. Nada sai do aparelho.
+O botão da aba Dicas roda o gcsim no próprio navegador, com os atributos das cinco peças, o set, a constelação e a meta de cada talento do personagem. Nada sai do aparelho.
 
 - **Arquivos (`calc/`):** `gcsim.wasm.gz` (8 MB, baixado só no primeiro uso), `worker.js` (até quatro em paralelo), `teams.json` (os times de `sim.js`) e `calc.js` (monta as tarefas e junta os resultados).
 - **O que é testado:** as 12 melhores armas do padrão, as dos guias e as que a pessoa tem, com o refinamento dela; depois os sets, com os mesmos status. São 15 lutas por time e as mesmas sementes.
-- **O que não muda:** nível 90, talentos e o resto do time.
-- **Resultado:** fica em `genshin-farm:calc`, fora do backup, e só vale enquanto peças, arma e constelação forem as mesmas.
+- **O que não muda:** nível 90 e o resto do time.
+- **Resultado:** fica em `genshin-farm:calc`, fora do backup, e só vale enquanto peças, arma, constelação e metas de talento forem as mesmas.
 - **Código do executável:** gcsim no commit `f5fcd806d62a716db6ea22f5fe4c5b8bdfa7e451`, com `tools/gcsim/kachina.patch` aplicado e os `.go` de `tools/gcsim` em `cmd/kaio` (AGPL-3.0). O comando está em `web.go`.
 
 ## Fases

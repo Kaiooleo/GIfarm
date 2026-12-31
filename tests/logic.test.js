@@ -1112,6 +1112,7 @@ test("conta com os artefatos: troca só o personagem e junta os times", () => {
     'navia char lvl=90/90 cons=0 talent=9,9,9;\nnavia add weapon="x" refine=1;\nnavia add set="y" count=4;\nnavia add stats hp=1;\nnavia add stats cr=0.1;\nbennett add stats hp=1;\n';
   const out = C.build(cfg, "navia", {
     cons: 2,
+    tal: [1, 9, 10],
     weapon: "serpentspine",
     ref: 3,
     sets: [["goldentroupe", 4]],
@@ -1119,7 +1120,7 @@ test("conta com os artefatos: troca só o personagem e junta os times", () => {
   });
   assert.equal(
     out,
-    'navia char lvl=90/90 cons=2 talent=9,9,9;\nnavia add weapon="serpentspine" refine=3 lvl=90/90 +params=[stacks=5];\nnavia add set="goldentroupe" count=4;\nnavia add stats cr=0.311 geo%=0.466 atk=311;\nbennett add stats hp=1;\n',
+    'navia char lvl=90/90 cons=2 talent=1,9,10;\nnavia add weapon="serpentspine" refine=3 lvl=90/90 +params=[stacks=5];\nnavia add set="goldentroupe" count=4;\nnavia add stats cr=0.311 geo%=0.466 atk=311;\nbennett add stats hp=1;\n',
   );
   const rows = [
     { a: 100, b: 50 },

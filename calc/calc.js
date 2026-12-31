@@ -45,7 +45,7 @@
       .join(" ");
 
   /** Um time com o personagem do jeito da pessoa. `sets`: [[nome, peças]] */
-  function build(cfg, name, { cons, weapon, ref, sets, stats }) {
+  function build(cfg, name, { cons, tal, weapon, ref, sets, stats }) {
     const params = PARAMS[weapon] ? ` +params=[${PARAMS[weapon]}]` : "";
     cfg = line(
       cfg,
@@ -61,13 +61,15 @@
     );
     cfg = line(cfg, name, "stats", `${name} add stats ${statsText(stats)};`);
     return cfg.replace(new RegExp(`^${name}\\s+char[^;\\n]*;`, "m"), (l) =>
-      l.replace(/cons=\d/, `cons=${cons}`),
+      l
+        .replace(/cons=\d/, `cons=${cons}`)
+        .replace(/talent=[\d, ]+\d/, `talent=${tal.join(",")}`),
     );
   }
 
   /**
    * As tarefas de um personagem: cada opção em cada time.
-   * `by`: { metric, teams: [[arquivo, nome, posição]] } · `me`: { cons, stats }
+   * `by`: { metric, teams: [[arquivo, nome, posição]] } · `me`: { cons, tal, stats }
    * `options`: [{ id, weapon, ref, sets }]
    */
   const jobsFor = (all, by, me, options, n) =>

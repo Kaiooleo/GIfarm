@@ -1400,6 +1400,8 @@
     return {
       key: simKey(p.id),
       cons: (acc().have[p.id] || {}).cons || 0,
+      // a meta de cada talento; as constelações entram pelo próprio gcsim
+      tal: [0, 1, 2].map((k) => Math.max(1, ...((p.tal && p.tal[k]) || [9]))),
       stats: L.artStats(ST, piecesOf(p)),
       on: L.setsOn(piecesOf(p)),
       wp: w ? [w.k, p.wp.ref || 1] : null,
@@ -1477,7 +1479,7 @@
         step(x < 1 ? "Baixando o simulador" : "Abrindo o simulador", x),
       );
       const by = teams.by[me.key];
-      const base = { cons: me.cons, stats: me.stats };
+      const base = { cons: me.cons, tal: me.tal, stats: me.stats };
       const go = async (opts, more, from, to) =>
         CALC.rowsOf(
           by,
