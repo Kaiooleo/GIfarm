@@ -1057,15 +1057,6 @@
     geo_dmg_: 45,
     cryo_dmg_: 46,
   };
-  // A tabela de rolls arredonda na 4ª casa, e o erro soma. Estes são os máximos
-  // que, vezes 70, 80, 90 e 100%, dão a tabela toda e os totais do jogo. Vida%
-  // e ATQ% ficam de fora: neles a própria tabela é que bate.
-  const TOP = {
-    critRate_: 0.03885,
-    critDMG_: 0.0777,
-    enerRech_: 0.06475,
-    def_: 0.072875,
-  };
   const SLOT_NO = {
     4: "flower",
     2: "plume",
@@ -1097,7 +1088,7 @@
         const mine = ids.filter((r) => r[0] === k);
         const sum = (i) => mine.reduce((t, r) => t + r[i], 0);
         const rv = sum(2);
-        return { n: mine.length, v: TOP[k] ? TOP[k] * rv : sum(1), rv };
+        return { n: mine.length, v: sum(1), rv };
       });
       if (real.every((r) => r.n)) x.real = real;
     }
@@ -1446,7 +1437,6 @@
     realSub,
     pieceError,
     readEnka,
-    TOP,
     panelDiff,
     nearSubs,
     rollsOf,

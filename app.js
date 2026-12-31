@@ -1091,7 +1091,8 @@
     goblet: ["Cálice de Eonothem", 1],
     circlet: ["Tiara de Logos", 3],
   };
-  const pct = (v) => (v * 100).toFixed(1).replace(".", ",") + "%";
+  // o empurrão evita que 190,95 vire 190,9 por erro de conta do computador
+  const pct = (v) => (v * 100 + 1e-6).toFixed(1).replace(".", ",") + "%";
   const statText = (k, v) => (L.isPct(k) ? pct(v) : num(v));
   /** Subatributo como foi digitado (11.3 → "11,3%"). */
   const subText = (k, v) =>
