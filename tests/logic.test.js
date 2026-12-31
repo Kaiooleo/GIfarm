@@ -807,8 +807,7 @@ test("a soma da tabela de rolls dá o total que o jogo mostra", () => {
     pieces: n.pieces,
     wp: { id: n.wp.id, from: 90, ref: 1 },
   });
-  // 190,95% exatos: a tela do jogo arredonda para cima
-  assert.equal((x.critDMG_ * 100 + 1e-6).toFixed(1), "191.0");
+  assert.equal((x.critDMG_ * 100).toFixed(1), "191.0");
   assert.equal((x.critRate_ * 100).toFixed(1), "97.8");
   assert.equal((x.enerRech_ * 100).toFixed(1), "135.0");
   assert.equal(Math.round(x.hp), 18609);

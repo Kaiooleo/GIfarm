@@ -1,6 +1,8 @@
 /*
  * Resposta de exemplo no formato documentado do Enka, montada a partir da ficha
  * real da Navia (os mesmos valores dos testes de status). Não é de ninguém.
+ * A ficha não mostra os rolls: aqui vai uma combinação que dá cada valor e o
+ * total do jogo. A tabela foi conferida com fichas reais do Enka (erro zero).
  */
 const EK = require("../enka.js");
 const DB = require("../data.js");
@@ -81,7 +83,7 @@ module.exports = {
           "hp",
           4780,
           ["critRate_", 11.3, 1, 1, 0.9],
-          ["critDMG_", 21, 0.9, 0.9, 0.9],
+          ["critDMG_", 21, 1, 0.9, 0.8],
           ["eleMas", 19, 0.8],
           ["def", 19, 0.8],
         ),
@@ -99,7 +101,7 @@ module.exports = {
           "atk_",
           46.6,
           ["critRate_", 10.5, 0.9, 0.9, 0.9],
-          ["critDMG_", 28, 0.9, 0.9, 0.9, 0.9],
+          ["critDMG_", 28, 1, 1, 0.8, 0.8],
           ["def", 16, 0.7],
           ["hp_", 4.7, 0.8],
         ),
@@ -119,7 +121,7 @@ module.exports = {
           ["def_", 7.3, 1],
           ["enerRech_", 18.1, 1, 0.9, 0.9],
           ["eleMas", 42, 0.9, 0.9],
-          ["critDMG_", 21, 0.9, 0.9, 0.9],
+          ["critDMG_", 21, 1, 0.9, 0.8],
         ),
         {
           itemId: 12512,
