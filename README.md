@@ -1,4 +1,4 @@
-# Genshin Farm
+# GIfarm
 
 Planejador de farm de Genshin Impact: metas de personagens, talentos e armas, estoque de materiais, resina, dias e o que farmar hoje.
 
