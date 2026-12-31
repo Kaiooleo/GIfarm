@@ -1011,6 +1011,18 @@ button:disabled {
 .piece .ic {
   width: 58px;
 }
+.dots {
+  margin-left: 5px;
+  color: var(--el);
+  font-style: normal;
+  letter-spacing: 1px;
+}
+.piece .of {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
 .piece .subs {
   display: grid;
   gap: 5px;

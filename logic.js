@@ -765,14 +765,17 @@
   ];
   const isPct = (k) => k.endsWith("_");
   /**
-   * O jogo arredonda o que mostra. Devolve o valor real de um subatributo de 5
-   * estrelas: a média das somas de 1 a 6 aumentos que dão o número mostrado, ou
-   * null se nenhuma der.
+   * O jogo arredonda o que mostra. Cada aumento de 5 estrelas sorteia 70, 80, 90
+   * ou 100% do máximo; aqui acham-se as somas de 1 a 6 aumentos que dão o número
+   * mostrado: { value: média real, min, max, by: { n: { ways, rv } } }, com as
+   * maneiras de chegar nele em n aumentos e a qualidade (1 = um aumento máximo).
    */
-  function realSub(ST, k, shown) {
+  const FACT = [1, 1, 2, 6, 24, 120, 720];
+  function rolls(ST, k, shown) {
     const scale = isPct(k) ? 1000 : 1;
     const want = Math.round(isPct(k) ? shown * 10 : shown);
     const [a, b, c, d] = ST.sub[k];
+    const by = {};
     let sum = 0;
     let n = 0;
     for (let i = 0; i <= 6; i++)
@@ -780,12 +783,98 @@
         for (let l = 0; i + j + l <= 6; l++)
           for (let m = 0; i + j + l + m <= 6; m++) {
             const v = a * i + b * j + c * l + d * m;
-            if (i + j + l + m && Math.round(v * scale + 1e-6) === want) {
-              sum += v;
-              n++;
-            }
+            const t = i + j + l + m;
+            if (!t || Math.round(v * scale + 1e-6) !== want) continue;
+            sum += v;
+            n++;
+            const ways = FACT[t] / (FACT[i] * FACT[j] * FACT[l] * FACT[m]);
+            const o = (by[t] = by[t] || { ways: 0, rv: 0 });
+            const rv = 0.7 * i + 0.8 * j + 0.9 * l + m;
+            o.rv = (o.rv * o.ways + rv * ways) / (o.ways + ways);
+            o.ways += ways;
           }
-    return n ? sum / n : null;
+    if (!n) return null;
+    const ts = Object.keys(by).map(Number);
+    return { value: sum / n, min: Math.min(...ts), max: Math.max(...ts), by };
+  }
+  /**
+   * Quantos aumentos cada subatributo levou. Alguns valores aceitam mais de uma
+   * conta; fica a mais provável entre as que fecham com o nível da peça.
+   * Devolve [{ n, rv }] na ordem de x.subs, ou null se a peça está incompleta.
+   */
+  function rollsOf(ST, x) {
+    if (x.subs.length < 4 && x.lv >= 4) return null;
+    if (x.subs.length < 3) return null;
+    const ups = Math.floor(x.lv / 4);
+    const list = x.subs.map(([k, v]) => rolls(ST, k, v));
+    if (list.some((r) => !r)) return null;
+    let best = null;
+    const go = (i, left, odds, picked) => {
+      if (i === list.length) {
+        if (left === 0 && (!best || odds > best.odds)) best = { odds, picked };
+        return;
+      }
+      for (const t in list[i].by) {
+        const n = +t;
+        if (n > left || n > 1 + ups) continue;
+        const o = list[i].by[t];
+        go(i + 1, left - n, (odds * o.ways) / 4 ** n, [
+          ...picked,
+          { n, rv: o.rv },
+        ]);
+      }
+    };
+    for (const start of x.subs.length < 4 ? [3] : [3, 4])
+      go(0, start + ups, 1, []);
+    return best && best.picked;
+  }
+  const realSub = (ST, k, shown) =>
+    (rolls(ST, k, shown) || { value: null }).value;
+  /**
+   * Regras da peça de 5 estrelas: nasce com 3 ou 4 subatributos, todos
+   * diferentes entre si e do principal, e ganha um aumento a cada 4 níveis (o
+   * primeiro completa os 4, se nasceu com 3). Devolve o erro ou null:
+   *   { t: "main" | "twice" | "value" | "high" | "total" | "few", k, max }
+   */
+  function pieceError(ST, x) {
+    const ups = Math.floor(x.lv / 4);
+    let min = 0;
+    let max = 0;
+    const seen = new Set();
+    for (const [k, v] of x.subs) {
+      if (k === x.main) return { t: "main", k };
+      if (seen.has(k)) return { t: "twice", k };
+      seen.add(k);
+      const top = subRange(ST, k, x.lv)[1];
+      if (v > top + 1e-9) return { t: "high", k, max: top };
+      const r = rolls(ST, k, v);
+      if (!r) return { t: "value", k };
+      if (r.min > 1 + ups) return { t: "high", k, max: top };
+      min += r.min;
+      max += r.max;
+    }
+    if (min > 4 + ups) return { t: "total" };
+    if (x.subs.length === 4 && max < 3 + ups) return { t: "few" };
+    return null;
+  }
+  /** Os valores possíveis logo abaixo e logo acima de `v` neste nível. */
+  function nearSubs(ST, k, v, lv) {
+    const one = isPct(k) ? 0.1 : 1;
+    const [lo, hi] = subRange(ST, k, lv);
+    const look = (d) => {
+      for (let i = 1; i < 60; i++) {
+        const x = Math.round((v + d * i * one) * 10) / 10;
+        const r = x >= lo && x <= hi && rolls(ST, k, x);
+        if (r && r.min <= 1 + Math.floor(lv / 4)) return x;
+      }
+      return null;
+    };
+    return [look(-1), look(1)].filter((x) => x !== null);
+  }
+  /** Menor e maior valor que um subatributo pode mostrar neste nível. */
+  function subRange(ST, k, lv) {
+    const show = (v) => (isPct(k) ? Math.round(v * 1000) / 10 : Math.round(v));
+    return [show(ST.sub[k][0]), show(ST.sub[k][3] * (1 + Math.floor(lv / 4)))];
   }
   const mainValue = (ST, piece) => ST.main[piece.main][piece.lv];
   function grow(ST, x, lv, up) {
@@ -1147,6 +1236,10 @@
     SUBS,
     isPct,
     realSub,
+    pieceError,
+    nearSubs,
+    rollsOf,
+    subRange,
     mainValue,
     grow,
     weaponAt,

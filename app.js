@@ -1141,8 +1141,10 @@
           return `<button type="button" class="piece none" data-do="piece" data-v="${v}">${L.farmSet(p) ? setPic(setById(L.farmSet(p)), n) : ""}<span>${name}</span><b aria-hidden="true">+</b></button>`;
         for (const [k, q] of x.subs) sum[k] = (sum[k] || 0) + q;
         const s = setById(x.set);
+        const r = L.rollsOf(ST, x);
+        const rv = r && Math.round(r.reduce((q, y) => q + y.rv, 0) * 100);
         return `<button type="button" class="piece" data-do="piece" data-v="${v}" aria-label="Editar ${name}"><span class="head">${setPic(s, n)}<span><small>${STAT[x.main].replace("Bônus de ", "")}</small><b>${statText(x.main, L.mainValue(ST, x))}</b><small>+${x.lv}</small></span></span>
-          <span class="subs">${x.subs.map(([k, q]) => `<span><small>${STAT[k]}</small><b>${subText(k, q)}</b></span>`).join("")}</span><small class="of">${esc(s.n)}</small></button>`;
+          <span class="subs">${x.subs.map(([k, q], i) => `<span><small>${STAT[k]}${r ? `<i class="dots" title="${plural(r[i].n, "roll", "rolls")}" aria-label="${plural(r[i].n, "roll", "rolls")}">${"•".repeat(r[i].n)}</i>` : ""}</small><b>${subText(k, q)}</b></span>`).join("")}</span><small class="of">${esc(s.n)}${r ? `<span>RV ${rv}%</span>` : ""}</small></button>`;
       })
       .join("");
     const total = L.SUBS.filter((k) => sum[k])
@@ -1177,6 +1179,7 @@
         .join("")}</fieldset>
       <p class="hot" id="err" role="alert" hidden></p>
       <div class="row"><button class="btn main">Salvar</button>${piecesOf(p)[slot] ? `<button type="button" class="btn push" data-do="droppiece">Tirar a peça</button>` : ""}</div></form>`);
+    fitSubs();
   }
   /** Passa o que está na tela para o rascunho; `strict` confere os valores. */
   function readPiece(strict) {
@@ -1192,14 +1195,56 @@
       if (strict) {
         if (!k) throw `Escolha o atributo do valor ${f["v" + i].value}.`;
         if (!(q > 0)) throw `${STAT[k]}: falta o valor.`;
-        if (k === x.main) throw `${STAT[k]} já é o atributo principal.`;
-        if (x.subs.some((s) => s[0] === k)) throw `${STAT[k]} está repetido.`;
-        if (L.realSub(ST, k, q) === null)
-          throw `${STAT[k]} ${subText(k, q)}: esse valor não existe em peça de 5 estrelas.`;
       }
       if (k) x.subs.push([k, q > 0 ? q : 0]);
     }
-    if (strict && !x.set) throw "Escolha o set da peça.";
+    if (!strict) return;
+    if (!x.set) throw "Escolha o set da peça.";
+    const e = L.pieceError(ST, x);
+    if (!e) return;
+    const v = e.k && x.subs.find((y) => y[0] === e.k)[1];
+    throw {
+      main: () => `${STAT[e.k]} já é o atributo principal.`,
+      twice: () => `${STAT[e.k]} está repetido.`,
+      value: () =>
+        `${STAT[e.k]} ${subText(e.k, v)} não existe no jogo. Tente ${L.nearSubs(
+          ST,
+          e.k,
+          v,
+          x.lv,
+        )
+          .map((n) => subText(e.k, n))
+          .join(" ou ")}.`,
+      high: () =>
+        `${STAT[e.k]} ${subText(e.k, v)}: no +${x.lv}, o máximo é ${subText(e.k, e.max)}.`,
+      total: () =>
+        `Os quatro valores juntos são altos demais para uma peça +${x.lv}.`,
+      few: () =>
+        `Os quatro valores juntos são baixos demais para uma peça +${x.lv}.`,
+    }[e.t]();
+  }
+  /** Tira das listas o principal e o que já foi usado; mostra os limites. */
+  function fitSubs() {
+    const f = $("piece").elements;
+    const boxes = [0, 1, 2, 3].map((i) => [f["k" + i], f["v" + i]]);
+    for (const [k, v] of boxes)
+      if (k.value === f.main.value) k.value = v.value = "";
+    for (const [k, v] of boxes) {
+      const used = boxes.map((b) => b[0]).filter((b) => b !== k);
+      k.querySelectorAll("option[value]").forEach((o) => {
+        const off =
+          !!o.value &&
+          (o.value === f.main.value || used.some((b) => b.value === o.value));
+        o.hidden = o.disabled = off;
+      });
+      v.disabled = !k.value;
+      if (!k.value) v.value = "";
+      v.placeholder = k.value
+        ? L.subRange(ST, k.value, +f.lv.value)
+            .map((n) => String(n).replace(".", ","))
+            .join(" a ")
+        : "";
+    }
   }
 
   // ---------- Escolha de arma e set ----------
@@ -1961,6 +2006,7 @@
   });
   document.addEventListener("change", (e) => {
     const t = e.target;
+    if (t.form && t.form.id === "piece") return fitSubs();
     if (t.matches(".lvl select")) {
       const other = t.value === "x";
       $(t.id + "n").hidden = !other;

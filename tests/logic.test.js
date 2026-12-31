@@ -664,3 +664,94 @@ test("os sets são identificados pelas peças", () => {
   assert.equal(f(1, 2), null);
   assert.equal(f(), null);
 });
+
+test("regras da peça: principal, repetidos, valores e nível", () => {
+  const e = (lv, main, ...subs) =>
+    (L.pieceError(ST, { lv, main, subs }) || {}).t;
+  assert.equal(e(20, "critRate_", ["critRate_", 3.9]), "main");
+  assert.equal(e(20, "hp", ["critRate_", 3.9], ["critRate_", 3.5]), "twice");
+  assert.equal(e(20, "hp", ["hp_", 4.7]), undefined); // Vida fixa e % são outras
+  assert.equal(e(20, "hp", ["critRate_", 1.2]), "value");
+  assert.equal(e(0, "hp", ["critRate_", 7.8]), "high");
+  assert.equal(e(4, "hp", ["critRate_", 7.8]), undefined);
+  assert.equal(e(20, "hp", ["critRate_", 23.3]), undefined);
+  assert.equal(e(20, "hp", ["critRate_", 23.3], ["critDMG_", 46.6]), "total");
+  const one = [
+    ["critRate_", 3.9],
+    ["critDMG_", 7.8],
+    ["atk_", 5.8],
+    ["def", 23],
+  ];
+  assert.equal(e(20, "hp", ...one), "few");
+  assert.equal(e(0, "hp", ...one), undefined);
+});
+
+test("as peças reais da Navia passam nas regras", () => {
+  const ok = (main, ...subs) =>
+    assert.equal(L.pieceError(ST, { lv: 20, main, subs }), null);
+  ok("hp", ["critRate_", 11.3], ["critDMG_", 21], ["eleMas", 19], ["def", 19]);
+  ok(
+    "atk",
+    ["hp_", 4.7],
+    ["enerRech_", 10.4],
+    ["critRate_", 8.9],
+    ["critDMG_", 13.2],
+  );
+  ok("atk_", ["critRate_", 10.5], ["critDMG_", 28], ["def", 16], ["hp_", 4.7]);
+  ok(
+    "geo_dmg_",
+    ["def", 44],
+    ["critDMG_", 19.4],
+    ["enerRech_", 6.5],
+    ["critRate_", 8.9],
+  );
+  ok(
+    "critRate_",
+    ["def_", 7.3],
+    ["enerRech_", 18.1],
+    ["eleMas", 42],
+    ["critDMG_", 21],
+  );
+});
+
+test("aumentos e qualidade batem com a ficha real da Navia", () => {
+  const f = (...subs) => {
+    const r = L.rollsOf(ST, { lv: 20, main: "x", subs });
+    // o site do print soma só o que serve para ela: crítico e Recarga
+    const good = r.filter((x, i) => /crit|enerRech/.test(subs[i][0]));
+    return [
+      r.map((x) => x.n),
+      Math.round(good.reduce((s, x) => s + x.rv, 0) * 100),
+    ];
+  };
+  assert.deepEqual(
+    f(["critRate_", 11.3], ["critDMG_", 21], ["eleMas", 19], ["def", 19]),
+    [[3, 3, 1, 1], 560],
+  );
+  assert.deepEqual(
+    f(
+      ["hp_", 4.7],
+      ["enerRech_", 10.4],
+      ["critRate_", 8.9],
+      ["critDMG_", 13.2],
+    ),
+    [[1, 2, 3, 2], 560],
+  );
+  assert.deepEqual(
+    f(["critRate_", 10.5], ["critDMG_", 28], ["def", 16], ["hp_", 4.7]),
+    [[3, 4, 1, 1], 630],
+  );
+  assert.deepEqual(
+    f(["def", 44], ["critDMG_", 19.4], ["enerRech_", 6.5], ["critRate_", 8.9]),
+    [[2, 3, 1, 3], 580],
+  );
+  assert.deepEqual(
+    f(["def_", 7.3], ["enerRech_", 18.1], ["eleMas", 42], ["critDMG_", 21]),
+    [[1, 3, 2, 3], 550],
+  );
+});
+
+test("sugere os valores possíveis mais próximos", () => {
+  assert.deepEqual(L.nearSubs(ST, "critRate_", 9.0, 20), [8.9, 9.3]);
+  assert.deepEqual(L.nearSubs(ST, "critRate_", 3, 0), [2.7, 3.1]);
+});
