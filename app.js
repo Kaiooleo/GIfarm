@@ -1463,7 +1463,7 @@
     });
     const box = (h, html, side) =>
       `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
-    return `<div class="tips"><div class="side">${box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(arms(tip.wp), 5), tip.team)}${tip.wp2 ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team) : ""}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
+    return `<div class="tips"><div class="side">${goals ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "") : ""}${box("Atributos principais", mains + `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`)}</div><div class="side">${box("Armas", list(arms(tip.wp), 5), tip.team)}${tip.wp2 ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team) : ""}${box("Sets", list(sets, 3))}</div><p class="dim from">${tip.src.map(([n, url, v]) => `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`).join(" · ")}</p></div>`;
   }
 
   function partSum(p) {
