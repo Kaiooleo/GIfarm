@@ -74,6 +74,7 @@
     week: "boss",
     boss: "boss",
     local: "local",
+    solvent: "boss",
     gem: "gem",
     book: "book",
     common: "drop",
@@ -232,13 +233,22 @@
   // ---------- Peças das telas ----------
   let sum = null;
   let each = null;
+  let when = []; // previsão de cada personagem (logic.js, forecast)
   const idx = (id) => acc().plans.findIndex((p) => p.id === id);
   const section = (h, html, right) =>
     html
       ? `<section><div class="row"><h2>${h}</h2>${right || ""}</div>${html}</section>`
       : "";
+  /** "34" ou "34 a 37": o provável e o que basta com 90% de chance. */
+  const range = (a, b) => (a === b ? num(a) : `${num(a)} a ${num(b)}`);
+  const times = (j) =>
+    range(j.runs, j.safe) + (j.safe === 1 ? " vez" : " vezes");
   const cost = (j) =>
-    `<div class="cost">${num(j.resin)}<small>${plural(j.runs, "vez", "vezes")}</small></div>`;
+    `<div class="cost">${num(j.resin)}<small>${times(j)}</small></div>`;
+  const MONTHS = "jan fev mar abr mai jun jul ago set out nov dez".split(" ");
+  const dayMonth = (d) => `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]}`;
+  const dates = ([a, b]) =>
+    a === b ? dayMonth(a) : `${dayMonth(a)} a ${dayMonth(b)}`;
   const jobTitle = (j) => {
     if (j.t === "book" || j.t === "wmat")
       return [
@@ -295,7 +305,8 @@
     if (r.ready) return "Pronto para upar";
     if (!r.open) return "Metas prontas";
     if (!r.resin) return "Falta coletar";
-    return `${Math.floor(r.progress * 100)}% · ${plural(Math.ceil(r.resin / L.DAY), "dia", "dias")}`;
+    const w = when[idx(p.id)];
+    return `${Math.floor(r.progress * 100)}%${w ? " · " + plural(w.days[0], "dia", "dias") : ""}`;
   }
   function hero(id, buttons, side) {
     const c = CH[id];
@@ -303,12 +314,12 @@
     const p = acc().plans[i];
     const r = each[i];
     const art = ART.find(([k]) => k === (p.art ? p.art.s : "no"))[1];
-    const days = Math.ceil(r.resin / L.DAY);
+    const w = when[i];
     const set = setOf(p);
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}">${back(id)}<div class="info">
       <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div></div>
       ${r.open ? meter(r.progress) : ""}
-      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${num(days)}</b> ${days === 1 ? "dia" : "dias"} de resina</span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set.n)}</b></span>` : ""}</div>
+      <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set.n)}</b></span>` : ""}</div>
       <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
   const charCard = (id) => {
@@ -512,7 +523,13 @@
         "Artefatos",
         `<div class="seg">${ART.map(([k, n]) => `<button type="button" data-do="art" data-v="${id}:${k}" aria-pressed="${k === art.s}">${n}</button>`).join("")}</div><select id="set" data-id="${id}" aria-label="Set de artefatos"><option value="">Escolha o set</option>${DB.sets.map((s) => `<option value="${s.id}" ${s.id === art.set ? "selected" : ""}>${esc(s.n)}</option>`).join("")}</select>`,
       ) +
-      section("Com resina", jobs && `<div class="cards">${jobs}</div>`) +
+      section(
+        "Com resina",
+        jobs && `<div class="cards">${jobs}</div>`,
+        when[i] && when[i].days[0] > r.resin / L.DAY + 3
+          ? `<span class="dim push">Mais demorado: ${esc(jobTitle(when[i].last)[0])}</span>`
+          : "",
+      ) +
       section("Pelo mundo", world && `<div class="ics">${world}</div>`) +
       `<section class="row"><button type="button" class="btn" data-do="move" data-v="${id}:-1" ${near(id, -1) < 0 ? "disabled" : ""}>Subir na prioridade</button><button type="button" class="btn" data-do="move" data-v="${id}:1" ${near(id, 1) < 0 ? "disabled" : ""}>Descer</button>${p.off ? "" : `<button type="button" class="btn push" data-do="later" data-v="${id}">Deixar para algum dia</button>`}<button type="button" class="btn${p.off ? " push" : ""}" data-do="remove" data-v="${id}">Apagar metas</button></section></div>`
     );
@@ -569,21 +586,57 @@
       !need || (!miss && !showAll)
         ? ""
         : `<div class="line">${icon(id)}<div>${esc(DB.mats[id].n)}<br /><span class="dim">${short(have)} de ${short(need)}</span></div><b class="${miss ? "hot" : "ok"}">${miss ? short(miss) : "ok"}</b></div>`;
+    /** Uma fonte: o que falta dela, onde e quanto custa. */
+    const source = (j) => {
+      const [place, sub] = jobTitle(j);
+      const ids =
+        j.t === "cexp" ? [104003] : j.mats.filter((id) => sum.miss[id]);
+      const lack = (id) =>
+        j.t === "cexp" ? Math.ceil(e.missC / 20000) : sum.miss[id];
+      const have = (id) =>
+        j.t === "cexp" ? Math.floor(e.haveC / 20000) : acc().stock[id] || 0;
+      const need = (id) =>
+        j.t === "cexp" ? Math.ceil(e.cexp / 20000) : sum.need[id];
+      const names = ids
+        .map(
+          (id) =>
+            `<li>${esc(DB.mats[id].n)} <span class="dim">${short(have(id))} de ${short(need(id))}</span></li>`,
+        )
+        .join("");
+      return `<article class="src"><div class="ics">${ids.map((id) => icon(id, short(lack(id)))).join("")}</div>
+        <div><ul>${names}</ul><p class="dim">${esc([place, sub, daysOf(j)].filter(Boolean).join(" · "))}</p></div>${cost(j)}</article>`;
+    };
+    const TAB_JOBS = {
+      base: ["mora", "cexp"],
+      book: ["book"],
+      boss: ["week", "boss"],
+      gem: ["gem"],
+      wmat: ["wmat"],
+    };
     const groups = TABS.map(([t, name]) => {
-      const rows =
+      const jobs = sum.jobs
+        .filter((j) => (TAB_JOBS[t] || []).includes(j.t))
+        .sort((x, y) => y.resin - x.resin);
+      const shownIds = new Set(jobs.flatMap((j) => j.mats.map(String)));
+      // o que não gasta resina ou já está completo
+      const rest =
         t === "base"
-          ? row(
-              L.MORA,
-              sum.need[L.MORA],
-              acc().stock[L.MORA] || 0,
-              sum.miss[L.MORA],
-            ) +
-            row(
-              104003,
-              Math.ceil(e.cexp / 20000),
-              Math.floor(e.haveC / 20000),
-              Math.ceil(e.missC / 20000),
-            ) +
+          ? (shownIds.has(String(L.MORA))
+              ? ""
+              : row(
+                  L.MORA,
+                  sum.need[L.MORA],
+                  acc().stock[L.MORA] || 0,
+                  sum.miss[L.MORA],
+                )) +
+            (e.missC
+              ? ""
+              : row(
+                  104003,
+                  Math.ceil(e.cexp / 20000),
+                  Math.floor(e.haveC / 20000),
+                  0,
+                )) +
             row(
               104013,
               Math.ceil(e.wexp / 10000),
@@ -591,14 +644,27 @@
               Math.ceil(e.missW / 10000),
             )
           : matsOf(t)
+              .filter((id) => !shownIds.has(id) || !sum.miss[id])
               .map((id) =>
                 row(id, sum.need[id], acc().stock[id] || 0, sum.miss[id]),
               )
               .join("");
-      return section(name, rows && `<div class="grid">${rows}</div>`);
+      const total = jobs.reduce((n, j) => n + j.resin, 0);
+      return section(
+        name,
+        (jobs.length
+          ? `<div class="srcs">${jobs.map(source).join("")}</div>`
+          : "") + (rest ? `<div class="grid">${rest}</div>` : ""),
+        total ? `<span class="dim push">${num(total)} de resina</span>` : "",
+      );
     }).join("");
+    const active = when.filter((w, i) => w && !acc().plans[i].off);
+    const end = [0, 1].map((k) =>
+      active.reduce((m, w) => (w.date[k] > m ? w.date[k] : m), ""),
+    );
+    const far = [0, 1].map((k) => Math.max(0, ...active.map((w) => w.days[k])));
     return (
-      `<section class="figs"><div><b>${num(sum.resin)}</b>de resina</div><div><b>${num(Math.ceil(sum.days))}</b>dias</div>${sum.weeks ? `<div><b>${num(sum.weeks)}</b>${sum.weeks === 1 ? "semana" : "semanas"} de chefes semanais</div>` : ""}</section>` +
+      `<section class="figs"><div><b>${range(...sum.range)}</b>de resina</div>${active.length ? `<div><b>${range(...far)}</b>dias</div><div><b>${dates(end)}</b>tudo pronto</div>` : ""}</section>` +
       section(
         "Para onde vai a resina",
         bars.length &&
@@ -952,6 +1018,11 @@
   function compute() {
     sum = L.summary(DB, acc());
     each = L.byChar(DB, acc());
+    when = L.forecast(DB, acc(), each);
+    // "algum dia": como se fosse o único upando
+    acc().plans.forEach((p, i) => {
+      if (p.off) when[i] = L.forecastAlone(DB, acc(), each, i);
+    });
   }
   function draw() {
     compute();

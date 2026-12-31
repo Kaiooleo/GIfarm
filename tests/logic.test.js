@@ -59,12 +59,121 @@ test("a conversão não usa o que o próprio plano precisa", () => {
   assert.equal(s[books[0]], 2);
 });
 
-test("vezes no domínio cobrem a falta com a média", () => {
-  assert.equal(L.runsFor([0, 0, 0], L.DROPS.book), 0);
-  assert.equal(L.runsFor([22, 0, 0], L.DROPS.book), 10);
-  const n = L.runsFor([0, 0, 38], L.DROPS.book);
-  const purple = 0.22 + 1.98 / 3 + 2.2 / 9;
-  assert.equal(n, Math.ceil(38 / purple));
+// Sorteio de verdade, item por item, para conferir a fórmula. Semente fixa.
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const roll = (m, rnd) => Math.floor(m) + (rnd() < m % 1 ? 1 : 0);
+/** Chance de `n` vezes bastarem, com a conversão 3 para 1 arredondada. */
+function chance(lack, src, n, tries = 4000) {
+  const rnd = rng(7);
+  let ok = 0;
+  for (let t = 0; t < tries; t++) {
+    const got = lack.map(() => 0);
+    for (let i = 0; i < n; i++) {
+      src.base.forEach((m, k) => (got[k] += roll(m, rnd)));
+      for (let q = roll(src.packs, rnd); q > 0; q--) {
+        let x = rnd();
+        let k = 0;
+        while (k < src.odds.length - 1 && x >= src.odds[k]) x -= src.odds[k++];
+        got[k]++;
+      }
+    }
+    let carry = 0;
+    ok += lack.every((l, k) => {
+      const left = got[k] + carry - l;
+      carry = Math.floor(left / 3);
+      return left >= 0;
+    });
+  }
+  return ok / tries;
+}
+
+test("a fórmula acerta o sorteio simulado", () => {
+  const cases = [
+    ["book", [0, 0, 38]],
+    ["book", [0, 21, 34]],
+    ["book", [3, 0, 6]],
+    ["wmat", [0, 0, 9, 4]],
+    ["wmat", [0, 9, 9, 4]],
+    ["bossGem", [0, 9, 9, 6]],
+  ];
+  for (const [t, lack] of cases) {
+    const src = L.SOURCES[t];
+    const { runs, safe } = L.runsFor(lack, src);
+    const likely = chance(lack, src, runs);
+    const sure = chance(lack, src, safe);
+    const msg = `${t} ${lack}: ${runs} (${likely}) a ${safe} (${sure})`;
+    if (process.env.SHOW) console.log(msg);
+    assert.ok(likely > 0.35 && likely < 0.8, msg);
+    assert.ok(sure > 0.84, msg);
+    // e não exagera: com duas vezes a menos já não seriam 90%
+    assert.ok(safe < 3 || chance(lack, src, safe - 2) < 0.9, msg);
+  }
+});
+
+test("chefe semanal: só um terço serve, e o Solvente troca o resto", () => {
+  for (const need of [2, 6, 12]) {
+    const { runs, safe } = L.weekRuns(need, 1);
+    const sim = (n) => {
+      const rnd = rng(11);
+      let ok = 0;
+      for (let t = 0; t < 4000; t++) {
+        let hit = 0;
+        let other = 0;
+        let solvent = 0;
+        for (let i = 0; i < n; i++) {
+          for (let q = roll(2.4, rnd); q > 0; q--)
+            rnd() < 1 / 3 ? hit++ : other++;
+          if (rnd() < 0.33) solvent++;
+        }
+        ok += hit + Math.min(other, solvent) >= need;
+      }
+      return ok / 4000;
+    };
+    const msg = `${need}: ${runs} (${sim(runs)}) a ${safe} (${sim(safe)})`;
+    if (process.env.SHOW) console.log("semanal", msg);
+    assert.ok(sim(runs) > 0.35 && sim(safe) > 0.84, msg);
+  }
+});
+
+test("Solvente dos Sonhos em estoque troca drops do mesmo chefe", () => {
+  const [ring, tail] = [id("ringofboreas"), id("tailofboreas")];
+  const s = { [ring]: 5, [id("dreamsolvent")]: 2 };
+  assert.deepEqual(L.take(DB, s, { [tail]: 3 }), { [tail]: 1 });
+  assert.equal(s[ring], 3);
+});
+
+test("a previsão respeita os dias do domínio e um chefe por semana", () => {
+  const acc = {
+    plans: [plan("keqing", { tal: [[1, 9]] })],
+    stock: {},
+    opt: {},
+  };
+  const each = L.byChar(DB, acc);
+  const [f] = L.forecast(DB, acc, each, Date.UTC(2026, 11, 31, 15));
+  const week = each[0].jobs.find((j) => j.t === "week");
+  assert.ok(f.days[0] > (week.runs - 1) * 7 - 7);
+  assert.ok(f.days[1] >= f.days[0]);
+  // com resina de sobra, o tempo vem do calendário e não da resina
+  assert.ok(f.days[0] > each[0].resin / L.DAY);
+});
+
+test("nada a fazer: sem previsão, e o foco em artefatos segura a fila", () => {
+  const set = DB.sets.find((s) => s.dom);
+  const art = plan("hutao", { art: { s: "farm", set: set.id } });
+  const acc = {
+    plans: [art, plan("keqing", { tal: [[1, 9]] })],
+    stock: {},
+    focus: [art.id],
+    opt: {},
+  };
+  assert.deepEqual(L.forecast(DB, acc, L.byChar(DB, acc)), [null, null]);
 });
 
 test("quem vem antes na lista usa o estoque primeiro", () => {

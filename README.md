@@ -18,13 +18,21 @@ O estoque pode ser importado de um arquivo GOOD (`.json`), como o do [GI Helper]
 | `tools/`                  | Geradores de `data.js` e dos ícones                                            |
 | `tests/`                  | Testes dos cálculos                                                            |
 
-## Como a resina é estimada
+## Como resina e tempo são estimados
 
-- Médias por vez no nível mais alto, das tabelas da comunidade (paimon.moe e wiki), em `DROPS` no `logic.js`.
-- Linha Ley: 122.500 de EXP ou 60.000 de Mora por 20 de resina.
-- Chefes semanais: 30 de resina, contando com a conversão entre os três drops do mesmo chefe.
-- Pedras: desconta o que já deve cair nos chefes do plano.
-- Não conta a Mora da fabricação nem o que se ganha fora da resina.
+**Sorteio.** Cada fonte é descrita como o jogo sorteia (`SOURCES`, no `logic.js`), e não só pela média. Um domínio de talento, por exemplo, dá 2,2 livros verdes e mais 2,2 sorteios, com 90% de azul e 10% de roxo. As taxas vêm da wiki ([Material Drop Distribution](https://genshin-impact.fandom.com/wiki/Loot_System/Material_Drop_Distribution)), são dados da comunidade e não são oficiais.
+
+**Vezes.** Tudo é contado em unidades do nível mais baixo (3 viram 1 do seguinte). Para juntar `t`, com média `m` e variância `v` por vez, o número de vezes `n` resolve `n·m − z·√(n·v) = t`. O site mostra dois valores: o provável (`z = 0`) e o que basta com 90% de chance (`z = 1,28`). Os testes comparam a fórmula com milhares de sorteios simulados.
+
+**Tempo.** `forecast()` simula os próximos dias: 200 de resina, dias de cada domínio, um chefe semanal por semana (três com desconto) e a ordem de prioridade.
+
+Detalhes:
+
+- Chefe semanal: 2,4 drops, um terço de cada tipo; o Solvente dos Sonhos (33%) troca um tipo por outro.
+- Pedras: desconta as que já devem cair nos chefes do plano.
+- Mora: desconta a dos domínios de talento e arma e dos chefes normais.
+- Nível de Mundo 9: conta só os 3 drops garantidos do chefe normal.
+- Não conta bônus de fabricação, eventos, missões nem lojas.
 
 ## Fases
 

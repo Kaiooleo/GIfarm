@@ -8,6 +8,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   const MORA = 202;
   const CROWN = 104319;
+  const SOLVENT_ID = 113021;
   const CEXP = [
     [104003, 20000],
     [104002, 5000],
@@ -210,6 +211,24 @@
       }
       ids.forEach((id, k) => add(miss, id, lack[k]));
     }
+    // chefe semanal: um Solvente troca um drop sobrando por outro do mesmo chefe
+    for (const id in miss) {
+      const m = DB.mats[id];
+      if (m.t !== "week") continue;
+      for (const o in DB.mats) {
+        if (o === id || DB.mats[o].bid !== m.bid || DB.mats[o].t !== "week")
+          continue;
+        const n = Math.min(
+          miss[id] || 0,
+          stock[o] || 0,
+          stock[SOLVENT_ID] || 0,
+        );
+        if (!n) continue;
+        stock[o] -= n;
+        stock[SOLVENT_ID] -= n;
+        if (!(miss[id] -= n)) delete miss[id];
+      }
+    }
     return miss;
   }
   /** Fabrica 1 unidade do nível k, descendo os níveis se preciso. */
@@ -251,36 +270,129 @@
   }
 
   // ---------- Resina ----------
-  // Médias por vez no nível mais alto: tabelas da comunidade (paimon.moe e
-  // wiki). Linha Ley: 122.500 EXP ou 60.000 de Mora por 20 de resina.
-  const DROPS = {
-    book: [2.2, 1.98, 0.22],
-    wmat: [2.2, 2.41, 0.62, 0.06],
-    boss: { 8: 2.56, 9: 3 },
-    bossGem: [2.16, 1.6, 0.144, 0.014],
-    week: 2.4,
-    weekGem: [3.83, 2.04, 0.256, 0.025],
-    mora: 60000,
-    cexp: 122500,
-  };
-
-  /**
-   * Vezes necessárias para cobrir `lack` (falta por nível) com as médias `avg`,
-   * contando a conversão 3 para 1. `got` é o que já vem de outro lugar.
+  /*
+   * Como o jogo sorteia cada fonte, no nível mais alto (wiki, "Material Drop
+   * Distribution"; dados da comunidade, não oficiais). Cada vez dá:
+   *   - `base`: itens certos por nível. 2,2 = sempre 2, e 20% de chance do 3º;
+   *   - `packs`: tantos sorteios extras, cada um com a raridade de `odds`.
+   * `mora`: a que vem junto, já sem o que se gasta para converter os itens.
    */
-  function runsFor(lack, avg, got) {
-    const ok = (n) => {
-      let carry = 0;
-      for (let k = 0; k < lack.length; k++) {
-        const left = carry + (got ? got[k] : 0) + n * avg[k] - lack[k];
-        if (left < -1e-9) return false;
-        carry = left / 3;
-      }
-      return true;
+  const SOURCES = {
+    book: {
+      each: 20,
+      base: [2.2, 0, 0],
+      packs: 2.2,
+      odds: [0, 0.9, 0.1],
+      mora: 1750,
+    },
+    wmat: {
+      each: 20,
+      base: [2.2, 0, 0, 0],
+      packs: 3.1,
+      odds: [0, 0.78, 0.2, 0.02],
+      mora: 1150,
+    },
+    bossGem: {
+      each: 40,
+      base: [0, 1.02, 0, 0],
+      packs: 2.895,
+      odds: [0.746, 0.199, 0.05, 0.005],
+      mora: 6000,
+    },
+    weekGem: {
+      each: 30,
+      base: [0, 1.02, 0, 0],
+      packs: 5.1372,
+      odds: [0.746, 0.199, 0.05, 0.005],
+      mora: 0,
+    },
+  };
+  // Drop do chefe normal por Nível de Mundo: 2 + 55,56% no 8. No 9 o jogo
+  // garante 3; a chance do 4º não é conhecida e fica de fora.
+  const BOSS_DROP = { 8: 2.5556, 9: 3 };
+  // Chefe semanal: 2 + 40%, um terço de cada tipo; Solvente dos Sonhos em 33%.
+  const WEEK_DROP = 2.4;
+  const SOLVENT = 0.33;
+  // Linha Ley: 4 ou 5 livros roxos e 6 ou 7 azuis (média de 122.500 EXP), ou
+  // 60.000 de Mora fixos.
+  const LEY = {
+    exp: 122500,
+    expVar: (20000 ** 2 + 5000 ** 2) / 4,
+    mora: 60000,
+  };
+  const SAFE = 1.2816; // 90% de chance
+
+  const fracVar = (m) => (m % 1) * (1 - (m % 1));
+  /**
+   * Média e variância, por vez, do que se acumula até cada nível, contado em
+   * unidades do nível mais baixo (cada nível vale 3 do anterior).
+   */
+  function moments(src) {
+    return src.odds.map((_, k) => {
+      const val = (i) => (i <= k ? 3 ** i : 0);
+      let mean = 0;
+      let vari = 0;
+      src.base.forEach((m, i) => {
+        mean += m * val(i);
+        vari += fracVar(m) * val(i) ** 2;
+      });
+      const e = src.odds.reduce((s, p, i) => s + p * val(i), 0);
+      const e2 = src.odds.reduce((s, p, i) => s + p * val(i) ** 2, 0);
+      return {
+        mean: mean + src.packs * e,
+        vari: vari + src.packs * (e2 - e * e) + fracVar(src.packs) * e * e,
+      };
+    });
+  }
+  /**
+   * Quantas vezes até juntar `t` com folga de `z` desvios. Vem de resolver
+   *   n · média − z · √(n · variância) = t
+   */
+  function times(t, m, z) {
+    if (t <= 0) return 0;
+    const b = z * Math.sqrt(m.vari);
+    return ((b + Math.sqrt(b * b + 4 * m.mean * t)) / (2 * m.mean)) ** 2;
+  }
+  /**
+   * Estimativa de uma fonte. `goals`: lista de [falta, momentos]; todas têm de
+   * ser cumpridas, então vale a mais demorada.
+   *   runs: provável (metade das vezes basta) · safe: com 90% de chance
+   */
+  function estimate(goals) {
+    const at = (z) => Math.max(0, ...goals.map(([t, m]) => times(t, m, z)));
+    const runs = Math.ceil(at(0) - 1e-9);
+    return {
+      runs,
+      safe: Math.max(runs, Math.ceil(at(SAFE) - 1e-9)),
+      sd: at(1) - at(0),
     };
-    let n = 0;
-    while (!ok(n)) n++;
-    return n;
+  }
+  /** Falta por nível -> metas acumuladas. `got`: o que já vem de outra fonte. */
+  function tierGoals(lack, src, got) {
+    const m = moments(src);
+    let sum = 0;
+    return lack.map((n, k) => {
+      sum += (n - (got ? got[k] : 0)) * 3 ** k;
+      return [sum, m[k]];
+    });
+  }
+  const runsFor = (lack, src, got) => estimate(tierGoals(lack, src, got));
+  /** Chefe semanal: `kinds` = quantos dos três tipos servem. */
+  function weekRuns(n, kinds) {
+    const p = Math.min(1, kinds / 3);
+    const solvent = p < 1 ? SOLVENT : 0;
+    return estimate([
+      [
+        n,
+        {
+          mean: WEEK_DROP * p + solvent,
+          vari:
+            WEEK_DROP * p * (1 - p) +
+            fracVar(WEEK_DROP) * p * p +
+            solvent * (1 - solvent),
+        },
+      ],
+    ]);
   }
 
   /**
@@ -289,94 +401,104 @@
    */
   function jobsFor(DB, miss, missC, wl) {
     const jobs = [];
-    const lackOf = (f) => DB.fams[f].ids.map((id) => miss[id] || 0);
     const gemGot = {};
-    const addGem = (els, runs, avg) =>
+    let mora = 0;
+    const push = (j, est, each, moraEach) => {
+      if (!est.runs) return;
+      jobs.push(
+        Object.assign(j, est, {
+          each,
+          resin: est.runs * each,
+          safeResin: est.safe * each,
+        }),
+      );
+      mora += est.runs * (moraEach || 0);
+    };
+    // pedras que caem junto, divididas entre os elementos que o chefe dá
+    const addGem = (els, runs, src) => {
+      const avg = src.odds.map((p, k) => src.base[k] + src.packs * p);
       els.forEach((el) => {
         const o = (gemGot[el] = gemGot[el] || [0, 0, 0, 0]);
         avg.forEach((a, k) => (o[k] += (a * runs) / els.length));
       });
-    const push = (j, each) => {
-      if (j.runs) jobs.push(Object.assign(j, { each, resin: j.runs * each }));
     };
-    const fams = new Set(Object.keys(miss).map((id) => DB.mats[id].f));
+    const lackOf = (f) => DB.fams[f].ids.map((id) => miss[id] || 0);
+    const fams = new Set(
+      Object.keys(miss)
+        .map((id) => DB.mats[id].f)
+        .filter((f) => f !== undefined),
+    );
     const weeks = {};
     for (const id in miss) {
       const m = DB.mats[id];
       if (m.t === "boss") {
-        const runs = Math.ceil(miss[id] / DROPS.boss[wl]);
-        push({ t: "boss", key: "boss" + id, mat: +id, mats: [+id], runs }, 40);
-        addGem(m.el, runs, DROPS.bossGem);
+        const drop = BOSS_DROP[wl];
+        const est = estimate([[miss[id], { mean: drop, vari: fracVar(drop) }]]);
+        push(
+          { t: "boss", key: "boss" + id, mat: +id, mats: [+id] },
+          est,
+          40,
+          SOURCES.bossGem.mora,
+        );
+        addGem(m.el, est.runs, SOURCES.bossGem);
       } else if (m.t === "week") {
         const w = (weeks[m.bid] = weeks[m.bid] || {
-          t: "week",
-          key: "week" + m.bid,
           bid: m.bid,
           boss: m.boss,
+          el: m.el,
           mats: [],
           n: 0,
-          el: m.el,
         });
         w.mats.push(+id);
         w.n += miss[id];
       }
     }
     for (const b in weeks) {
-      const w = weeks[b];
-      w.runs = Math.ceil(w.n / DROPS.week);
-      addGem(w.el, w.runs, DROPS.weekGem);
-      push(w, 30);
+      const { n, ...w } = weeks[b];
+      const est = weekRuns(n, w.mats.length);
+      push({ t: "week", key: "week" + w.bid, ...w }, est, 30);
+      addGem(w.el, est.runs, SOURCES.weekGem);
     }
     fams.forEach((i) => {
-      if (i === undefined) return;
       const f = DB.fams[i];
-      if (f.t === "book" || f.t === "wmat")
+      const src = SOURCES[f.t];
+      if (src)
         push(
-          {
-            t: f.t,
-            key: f.t + i,
-            fam: i,
-            mats: f.ids,
-            runs: runsFor(lackOf(i), DROPS[f.t]),
-          },
-          20,
+          { t: f.t, key: f.t + i, fam: i, mats: f.ids },
+          runsFor(lackOf(i), src),
+          src.each,
+          src.mora,
         );
       // pedras: desconta o que já deve cair nos chefes acima
       if (f.t === "gem") {
         const el = DB.chars.find((c) => c.gem === i).gemEl;
         if (!el) return; // Diamante Brilhante não cai em chefe
         push(
-          {
-            t: "gem",
-            key: "gem" + i,
-            fam: i,
-            mats: f.ids,
-            el,
-            runs: runsFor(lackOf(i), DROPS.bossGem, gemGot[el]),
-          },
+          { t: "gem", key: "gem" + i, fam: i, mats: f.ids, el },
+          runsFor(lackOf(i), SOURCES.bossGem, gemGot[el]),
           40,
+          SOURCES.bossGem.mora,
         );
       }
     });
     push(
-      {
-        t: "mora",
-        key: "mora",
-        mats: [MORA],
-        runs: Math.ceil((miss[MORA] || 0) / DROPS.mora),
-      },
+      { t: "cexp", key: "cexp", mats: [104003] },
+      estimate([[missC, { mean: LEY.exp, vari: LEY.expVar }]]),
       20,
     );
+    // Mora: desconta a que vem dos domínios e chefes acima
     push(
-      {
-        t: "cexp",
-        key: "cexp",
-        mats: [104003],
-        runs: Math.ceil(missC / DROPS.cexp),
-      },
+      { t: "mora", key: "mora", mats: [MORA] },
+      estimate([[(miss[MORA] || 0) - mora, { mean: LEY.mora, vari: 0 }]]),
       20,
     );
     return jobs;
+  }
+  /** Resina provável e com 90% de chance (os azares não acontecem todos juntos). */
+  function resinRange(jobs) {
+    const likely = resinOf(jobs);
+    const vari = jobs.reduce((s, j) => s + (j.sd * j.each) ** 2, 0);
+    return [likely, Math.round((likely + SAFE * Math.sqrt(vari)) / 10) * 10];
   }
   const worldLevel = (acc) => (acc.opt && acc.opt.wl) || 8;
   const resinOf = (jobs) => jobs.reduce((s, j) => s + j.resin, 0);
@@ -401,18 +523,12 @@
     const missW = Math.max(0, wexp - haveW);
     const jobs = jobsFor(DB, miss, missC, worldLevel(acc));
     const resin = resinOf(jobs);
-    const weekRuns = jobs.filter((j) => j.t === "week").map((j) => j.runs);
     return {
       need,
       miss,
       jobs,
       resin,
-      days: resin / DAY,
-      weeks: Math.max(
-        0,
-        ...weekRuns,
-        Math.ceil(weekRuns.reduce((s, n) => s + n, 0) / 3),
-      ),
+      range: resinRange(jobs),
       exp: { cexp, wexp, haveC, haveW, missC, missW },
     };
   }
@@ -458,6 +574,7 @@
       r.open = c.cexp > 0 || c.wexp > 0 || Object.keys(c.need).length > 0;
       r.jobs = jobsFor(DB, r.miss, r.cexp, wl);
       r.resin = resinOf(r.jobs);
+      r.range = resinRange(r.jobs);
       r.ready = r.open && isReady(r);
       const total = resinOf(jobsFor(DB, c.need, c.cexp, wl));
       // sem custo em resina, vale a quantidade; nunca 100% enquanto faltar algo
@@ -476,85 +593,176 @@
     !!r && !r.cexp && !r.wexp && !Object.keys(r.miss).length;
 
   // ---------- Plano do dia ----------
+  const RANK = { week: 0, book: 1, wmat: 2, boss: 3, gem: 4, cexp: 5, mora: 6 };
+  const opensOn = (DB, j, weekday) => {
+    const f = DB.fams[j.fam];
+    return !f || !f.days || f.days.includes(weekday);
+  };
   /**
-   * Distribui a resina do dia. O foco vem primeiro; só passa ao próximo quando
-   * não há mais nada dele para fazer hoje. Quem está farmando artefatos fica
-   * com o que sobrar depois dos próprios materiais.
+   * Distribui a resina de um dia. O foco vem primeiro; só passa ao próximo
+   * quando não há mais nada dele para fazer no dia. Artefatos vêm depois dos
+   * materiais do próprio personagem (foco e fila) ou, nos outros, só no fim.
+   *   jobsOf(i): fontes que faltam · grant(i, fonte, vezes): o que foi feito
    */
-  function dayPlan(DB, acc, each, now) {
-    const date = gameDate(acc.opt && acc.opt.server, now);
-    const weekday = new Date(date + "T00:00Z").getUTCDay();
-    const week = weekOf(date);
-    const killed = (acc.week && acc.week.key === week && acc.week.done) || {};
-    const RANK = {
-      week: 0,
-      book: 1,
-      wmat: 2,
-      boss: 3,
-      gem: 4,
-      cexp: 5,
-      mora: 6,
-    };
-    let left = DAY;
-    let slots = 3 - Object.values(killed).filter((d) => d !== date).length;
-    const tasks = [];
-    const put = (j, runs, id) => {
-      const old = tasks.find((t) => t.key === j.key);
-      if (old) {
-        old.runs += runs;
-        old.resin += runs * j.each;
-        if (!old.who.includes(id)) old.who.push(id);
-      } else
-        tasks.push(
-          Object.assign({}, j, { runs, resin: runs * j.each, who: [id] }),
-        );
-      left -= runs * j.each;
-    };
-    const artifacts = (p) => {
+  function spend(DB, acc, day, jobsOf, grant) {
+    let left = day.budget;
+    let slots = day.slots;
+    const seen = new Set();
+    const artifacts = (i) => {
+      const p = acc.plans[i];
       const set =
         p.art && p.art.s === "farm" && DB.sets.find((x) => x.id === p.art.set);
-      if (set && set.dom && left >= 20)
-        put(
-          {
-            t: "art",
-            key: "art" + set.id,
-            set: set.id,
-            mats: [],
-            each: 20,
-          },
-          Math.floor(left / 20),
-          p.id,
-        );
+      if (!set || !set.dom || left < 20) return;
+      const n = Math.floor(left / 20);
+      grant(
+        i,
+        { t: "art", key: "art" + set.id, set: set.id, mats: [], each: 20 },
+        n,
+      );
+      left -= n * 20;
     };
-    for (const i of order(acc)) {
-      const p = acc.plans[i];
-      const r = each[i];
-      if (p.off || left < 20) continue;
-      const jobs = r.jobs
-        .filter(
-          (j) =>
-            !DB.fams[j.fam] ||
-            !DB.fams[j.fam].days ||
-            DB.fams[j.fam].days.includes(weekday),
-        )
+    const list = order(acc).filter((i) => !acc.plans[i].off);
+    for (const i of list) {
+      const jobs = jobsOf(i)
+        .filter((j) => opensOn(DB, j, day.weekday))
         .sort((a, b) => RANK[a.t] - RANK[b.t]);
       for (const j of jobs) {
-        let max = Math.min(j.runs, Math.floor(left / j.each));
+        let n = Math.min(j.runs, Math.floor(left / j.each));
         if (j.t === "week") {
-          // uma vez por semana cada chefe, três com desconto
-          const has = tasks.some((t) => t.key === j.key);
-          if (has || slots < 1 || (killed[j.bid] && killed[j.bid] !== date))
-            continue;
-          max = Math.min(max, 1);
-          if (max) slots--;
+          // cada chefe uma vez por semana, três com desconto
+          if (seen.has(j.bid) || slots < 1 || day.killed(j.bid)) continue;
+          n = Math.min(n, 1);
+          if (n) {
+            slots--;
+            seen.add(j.bid);
+          }
         }
-        if (max > 0) put(j, max, p.id);
+        if (n < 1) continue;
+        grant(i, j, n);
+        left -= n * j.each;
       }
-      // artefatos: no foco, logo depois dos materiais; nos outros, só no fim
-      if ((acc.focus || []).includes(p.id)) artifacts(p);
+      if ((acc.focus || []).includes(acc.plans[i].id)) artifacts(i);
     }
-    for (const i of order(acc)) if (!acc.plans[i].off) artifacts(acc.plans[i]);
+    list.forEach(artifacts);
+    return left;
+  }
+
+  function dayPlan(DB, acc, each, now) {
+    const date = gameDate(acc.opt && acc.opt.server, now);
+    const week = weekOf(date);
+    const done = (acc.week && acc.week.key === week && acc.week.done) || {};
+    const weekday = dayOf(date);
+    const tasks = [];
+    const left = spend(
+      DB,
+      acc,
+      {
+        weekday,
+        budget: DAY,
+        slots: 3 - Object.values(done).filter((d) => d !== date).length,
+        killed: (bid) => done[bid] && done[bid] !== date,
+      },
+      (i) => each[i].jobs,
+      (i, j, n) => {
+        const id = acc.plans[i].id;
+        let t = tasks.find((x) => x.key === j.key);
+        if (!t)
+          tasks.push(
+            (t = Object.assign({}, j, { runs: 0, resin: 0, who: [] })),
+          );
+        t.runs += n;
+        t.resin += n * j.each;
+        if (!t.who.includes(id)) t.who.push(id);
+      },
+    );
     return { date, week, weekday, tasks, left };
+  }
+
+  /**
+   * Simula os próximos dias (resina, dias dos domínios, chefes semanais) e diz
+   * quando cada personagem termina de juntar o que gasta resina:
+   *   out[i] = { days: [provável, com 90%], date: [..], last: fonte } ou null
+   */
+  function forecast(DB, acc, each, now) {
+    const start = gameDate(acc.opt && acc.opt.server, now);
+    const active = acc.plans
+      .map((p, i) => i)
+      .filter((i) => !acc.plans[i].off && each[i].jobs.length);
+    const out = acc.plans.map(() => null);
+    const run = (runsOf, slot) => {
+      const todo = {};
+      active.forEach((i) => (todo[i] = runsOf(each[i].jobs)));
+      const done = {};
+      let week = weekOf(start);
+      if (acc.week && acc.week.key === week) Object.assign(done, acc.week.done);
+      let open = active.length;
+      let idle = 0;
+      let carry = 0;
+      for (let d = 0; open && idle < 8 && d < 1000; d++) {
+        const date = addDays(start, d);
+        if (weekOf(date) !== week) {
+          week = weekOf(date);
+          for (const b in done) delete done[b];
+        }
+        idle++;
+        const left = spend(
+          DB,
+          acc,
+          {
+            weekday: dayOf(date),
+            budget: DAY + carry,
+            slots: 3 - Object.keys(done).length,
+            killed: (b) => done[b],
+          },
+          (i) => todo[i] || [],
+          (i, j, n) => {
+            if (j.t === "art") return;
+            idle = 0;
+            j.runs -= n;
+            if (j.t === "week") done[j.bid] = date;
+          },
+        );
+        carry = left < 40 ? left : 0;
+        for (const i of active) {
+          if (!todo[i]) continue;
+          const last = todo[i];
+          todo[i] = todo[i].filter((j) => j.runs > 0);
+          if (todo[i].length) continue;
+          delete todo[i];
+          open--;
+          out[i] = out[i] || { days: [], date: [] };
+          if (!slot) out[i].last = last.sort((a, b) => a.runs - b.runs).pop();
+          out[i].days[slot] = d + 1;
+          out[i].date[slot] = date;
+        }
+      }
+    };
+    run((jobs) => jobs.map((j) => Object.assign({}, j)), 0);
+    // no cenário de 90%, o azar é repartido conforme a incerteza de cada fonte
+    run((jobs) => {
+      const total = Math.sqrt(
+        jobs.reduce((s, j) => s + (j.sd * j.each) ** 2, 0),
+      );
+      return jobs.map((j) =>
+        Object.assign({}, j, {
+          runs:
+            j.runs +
+            (total ? Math.ceil((SAFE * j.sd ** 2 * j.each) / total) : 0),
+        }),
+      );
+    }, 1);
+    return out.map((o) => (o && o.days[0] && o.days[1] ? o : null));
+  }
+  /** Previsão de um personagem como se só ele estivesse upando. */
+  function forecastAlone(DB, acc, each, i, now) {
+    const p = Object.assign({}, acc.plans[i]);
+    delete p.off;
+    return forecast(
+      DB,
+      Object.assign({}, acc, { plans: [p], focus: [] }),
+      [each[i]],
+      now,
+    )[0];
   }
 
   // ---------- Dia do jogo ----------
@@ -562,6 +770,11 @@
   /** Data no servidor (AAAA-MM-DD); o dia vira às 4h. */
   const gameDate = (server, now) =>
     new Date((now || Date.now()) + ((SERVERS[server] ?? -5) - 4) * 36e5)
+      .toISOString()
+      .slice(0, 10);
+  const dayOf = (date) => new Date(date + "T00:00Z").getUTCDay();
+  const addDays = (date, n) =>
+    new Date(Date.parse(date + "T00:00Z") + n * 864e5)
       .toISOString()
       .slice(0, 10);
   const gameDay = (server, now) =>
@@ -619,7 +832,10 @@
     WEXP,
     CAPS,
     DAY,
-    DROPS,
+    SOURCES,
+    weekRuns,
+    forecast,
+    forecastAlone,
     SERVERS,
     charOf,
     ascendCost,

@@ -290,6 +290,7 @@ for (const name of all(g.artifacts)) {
 }
 
 mat(202, { t: "mora" });
+mat(113021, { t: "solvent" }); // Solvente dos Sonhos: troca drops do mesmo chefe semanal
 [104001, 104002, 104003].forEach((id) => mat(id, { t: "cexp" }));
 [104011, 104012, 104013].forEach((id) => mat(id, { t: "wexp" }));
 
