@@ -1016,6 +1016,9 @@
       <div class="list">${list}<p class="dim" id="nofind" hidden>Nada com esse filtro.</p></div>
       <div class="look" id="look"></div></div>`);
     dlg.classList.add("wide");
+    // sem nada escolhido, já mostra os detalhes do primeiro
+    if (!dlg.querySelector('.tiles [aria-pressed="true"]'))
+      choice.at = +dlg.querySelector(".tiles button").dataset.v;
     look();
     const on = dlg.querySelector('.tiles [aria-pressed="true"]');
     if (on) on.scrollIntoView({ block: "center" });
@@ -1060,6 +1063,14 @@
       total += n;
     });
     $("nofind").hidden = !!total;
+    // o marcado saiu da lista: passa para o primeiro que ficou
+    const left = [...dlg.querySelectorAll(".tiles button")].filter(
+      (b) => !b.hidden,
+    );
+    if (left.length && !left.some((b) => +b.dataset.v === choice.at)) {
+      choice.at = +left[0].dataset.v;
+      look();
+    }
   }
   let editing = null; // { i, p } — i = -1 para um novo
   function openEdit(i, p) {
