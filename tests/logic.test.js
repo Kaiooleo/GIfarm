@@ -872,3 +872,19 @@ test("bônus que o jogo soma e o Enka mostra: Viajante, Xiphos, Neblina", () => 
   };
   assert.deepEqual(L.panelDiff(DB, ST, c), []);
 });
+
+test("com arma ou artefato fora do site, não compara com o jogo", () => {
+  const read = (fn) => {
+    const j = structuredClone(sample);
+    fn(j.avatarInfoList[0]);
+    return L.readEnka(DB, EK, j).chars[0];
+  };
+  const wp = read((a) => (a.equipList[5].itemId = 12101)); // espadão inicial
+  assert.deepEqual([wp.noWp, wp.wp, wp.panel], [true, undefined, undefined]);
+  assert.equal(Object.keys(wp.pieces).length, 5);
+  const four = read((a) => (a.equipList[0].flat.rankLevel = 4));
+  assert.deepEqual([four.odd, four.panel], [1, undefined]);
+  const lv95 = read((a) => (a.propMap[4001].val = "95"));
+  assert.deepEqual([lv95.lv, lv95.panel], [90, undefined]);
+  assert.deepEqual(L.panelDiff(DB, ST, wp), []);
+});

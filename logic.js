@@ -1140,7 +1140,10 @@
       }
       for (const e of a.equipList || []) {
         if (e.weapon) {
-          if (!DB.weapons.some((w) => w.id === e.itemId)) continue;
+          if (!DB.weapons.some((w) => w.id === e.itemId)) {
+            c.noWp = true; // 1 e 2 estrelas não estão na base
+            continue;
+          }
           const l = Math.min(90, e.weapon.level);
           c.wp = {
             id: e.itemId,
@@ -1156,7 +1159,8 @@
           else c.odd++;
         }
       }
-      if (a.fightPropMap) {
+      // só dá para comparar com o jogo quando tudo o que está equipado é conhecido
+      if (a.fightPropMap && !c.odd && !c.noWp && lv <= 90) {
         c.panel = {};
         for (const k in PANEL)
           if (a.fightPropMap[PANEL[k]] !== undefined)

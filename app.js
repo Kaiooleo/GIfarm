@@ -1575,7 +1575,7 @@
         const w = c.wp && DB.weapons.find((x) => x.id === c.wp.id);
         const n = Object.keys(c.pieces).length;
         const diff = L.panelDiff(DB, ST, c);
-        return `<label class="pickrow"><input type="checkbox" data-pick="${i}" checked />${face(c.id)}<span><strong>${esc(CH[c.id].n)}</strong><small>${lvText(c.lv, c.up)} · C${c.cons} · ${c.tal.join("/")}</small><small>${w ? `${esc(w.n)} R${c.wp.ref} · ` : ""}${n} de 5 artefatos${c.odd ? ` (${c.odd} fora: não ${c.odd > 1 ? "são" : "é"} 5 estrelas)` : ""}</small>${
+        return `<label class="pickrow"><input type="checkbox" data-pick="${i}" checked />${face(c.id)}<span><strong>${esc(CH[c.id].n)}</strong><small>${lvText(c.lv, c.up)} · C${c.cons} · ${c.tal.join("/")}</small><small>${w ? `${esc(w.n)} R${c.wp.ref} · ` : c.noWp ? "Arma fora do site · " : ""}${n} de 5 artefatos${c.odd ? ` (${c.odd} fora: não ${c.odd > 1 ? "são" : "é"} 5 estrelas)` : ""}</small>${
           diff.length
             ? `<small class="hot">Diferente do jogo: ${diff.map(([k, a, b]) => `${STAT[k]} ${statText(k, a)} (jogo ${statText(k, b)})`).join(", ")}</small>`
             : c.panel
