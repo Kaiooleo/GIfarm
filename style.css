@@ -609,6 +609,7 @@ button:disabled {
   width: 66px;
 }
 .tally .ic i {
+  max-width: 100%;
   width: 54px;
   margin: auto;
 }
