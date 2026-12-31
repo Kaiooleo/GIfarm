@@ -514,6 +514,36 @@ button.char {
 }
 
 /* ficha */
+.walk {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.walk .btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  justify-self: start;
+  padding: 0 14px;
+}
+.walk .btn:last-child {
+  justify-self: end;
+}
+.walk .av {
+  width: 30px;
+}
+.walk span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.walk i {
+  font-style: normal;
+}
+
 .hero.slim {
   min-height: 0;
   padding: 16px 18px;

@@ -439,8 +439,42 @@
     ["none", "Não tenho"],
   ];
   let group = null;
-  /** Os personagens de cada aba, já filtrados e na ordem de exibição. */
-  function groups() {
+  // Ordem para passar de um personagem a outro: a do Início, aba por aba. Fica
+  // parada enquanto a pessoa passa, mesmo que as edições mudem a ordem lá.
+  let walk = null;
+  function walkList(id) {
+    const all = () =>
+      Object.entries(groups(true))
+        .filter(([k]) => k !== "none")
+        .flatMap((x) => x[1]);
+    const list = all();
+    if (list.includes(id)) return list;
+    // aberto por outro caminho, fora do filtro do Início: vale a lista inteira
+    const keep = [seek, element];
+    seek = element = "";
+    const full = all();
+    [seek, element] = keep;
+    return full;
+  }
+  /** Personagem anterior e o próximo, no topo da página. */
+  function walkBar(id) {
+    walk = walk || walkList(id);
+    const a = acc();
+    const list = walk.filter((x) => a.have[x] || idx(x) >= 0);
+    const i = list.indexOf(id);
+    const to = (x, prev) =>
+      x
+        ? `<button type="button" class="btn" data-do="walk" data-v="${x}" aria-label="${prev ? "Anterior" : "Próximo"}: ${esc(CH[x].n)}">${prev ? "<i>←</i>" : ""}${face(x)}<span>${esc(CH[x].n)}</span>${prev ? "" : "<i>→</i>"}</button>`
+        : "<span></span>";
+    return i < 0
+      ? ""
+      : `<div class="walk" role="navigation" aria-label="Personagens">${to(list[i - 1], true)}${to(list[i + 1])}</div>`;
+  }
+  /**
+   * Os personagens de cada aba, já filtrados e na ordem de exibição; com `ids`,
+   * só os códigos.
+   */
+  function groups(ids) {
     const a = acc();
     const out = { up: [], art: [], later: [], done: [], none: [] };
     const plans = L.order(a).filter((i) => shown(CH[a.plans[i].id]));
@@ -450,12 +484,15 @@
       plans.sort((x, y) =>
         CH[a.plans[x].id].n.localeCompare(CH[a.plans[y].id].n, "pt"),
       );
-    plans.forEach((i) => out[phaseOf(i)].push(charCard(a.plans[i].id)));
+    plans.forEach((i) =>
+      out[phaseOf(i)].push(ids ? a.plans[i].id : charCard(a.plans[i].id)),
+    );
     DB.chars
       .filter((c) => idx(c.id) < 0 && shown(c))
       .sort(byRarity)
       .forEach((c) => {
         const own = a.have[c.id];
+        if (ids) return own && out.later.push(c.id);
         const top = `${back(c.id)}${face(c.id)}<h3>${esc(c.n)}</h3>`;
         if (own)
           out.later.push(
@@ -800,6 +837,7 @@
     const p = acc().plans[i];
     return (
       `<div class="page ${elOf(id)}">` +
+      walkBar(id) +
       hero(
         id,
         (acc().focus[0] === id
@@ -1749,6 +1787,24 @@
   }
   let fresh = null; // página aberta com metas sugeridas, ainda sem mudança
   let firstPart = "sum";
+  /** Metas sugeridas para quem não tem; se nada mudar, elas somem ao sair. */
+  function suggest(id) {
+    const a = acc();
+    const h = a.have[id] || {};
+    const t = (k) => {
+      const n = (h.tal && h.tal[k]) || 1;
+      return [n, k ? Math.max(n, 9) : n];
+    };
+    const p = {
+      id,
+      off: true,
+      lv: levels({ n: h.lv || 1, up: h.up, ask: h.ask }, { n: 90 }),
+      tal: [t(0), t(1), t(2)],
+    };
+    if (h.el) p.el = h.el;
+    a.plans.push(p);
+    fresh = { id, was: JSON.stringify(p) };
+  }
   /** Saiu da página sem mexer nas metas sugeridas: não ficam guardadas. */
   function dropFresh() {
     if (!fresh || location.hash === "#p-" + fresh.id) return;
@@ -1791,25 +1847,19 @@
     day: (v) => ((day = +v), draw()),
     config: openConfig,
     close: () => dlg.close(),
-    // abre a página já com metas sugeridas; se nada mudar, elas somem ao sair
     new: (v) => {
-      const a = acc();
-      const h = a.have[+v] || {};
-      const t = (k) => {
-        const n = (h.tal && h.tal[k]) || 1;
-        return [n, k ? Math.max(n, 9) : n];
-      };
-      const p = {
-        id: +v,
-        off: true,
-        lv: levels({ n: h.lv || 1, up: h.up, ask: h.ask }, { n: 90 }),
-        tal: [t(0), t(1), t(2)],
-      };
-      if (h.el) p.el = h.el;
-      a.plans.push(p);
-      fresh = { id: +v, was: JSON.stringify(p) };
+      walk = walkList(+v);
+      suggest(+v);
       firstPart = "farm";
       location.hash = "p-" + v;
+    },
+    // troca de personagem sem encher o histórico: o Voltar vai direto ao Início
+    walk: (v) => {
+      const { from } = history.state || {};
+      history.replaceState({ i: ++navN, from }, "", "#p-" + v);
+      dropFresh();
+      if (idx(+v) < 0) suggest(+v);
+      moved();
     },
     got: (v) =>
       change((a) => (a.have[+v] = {}), `${CH[+v].n} entrou na sua lista.`),
@@ -2258,7 +2308,7 @@
   // app instalável; dentro de outra página (prévia) não registra
   if ("serviceWorker" in navigator && self === top)
     navigator.serviceWorker.register("sw.js").catch(() => {});
-  addEventListener("hashchange", () => {
+  function moved() {
     if (dlg.open) dlg.close();
     const known = !!(history.state && history.state.i);
     if (!known)
@@ -2269,8 +2319,10 @@
     if (!known) part = firstPart;
     firstPart = "sum";
     dropFresh();
+    if (!location.hash.startsWith("#p-")) walk = null;
     draw();
     scrollTo(0, y);
-  });
+  }
+  addEventListener("hashchange", moved);
   draw();
 })();
