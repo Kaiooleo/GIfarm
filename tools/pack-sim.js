@@ -96,4 +96,44 @@ fs.writeFileSync(
   path.join(__dirname, "../calc/teams.json"),
   JSON.stringify(calc),
 );
+// todos os times prontos do gcsim, um por quarteto: o de maior dano
+const clean = (s) =>
+  s
+    .replace(/[ \t]*(#|\/\/).*$/gm, "")
+    .replace(/\n\s*\n+/g, "\n")
+    // um inimigo só, para os times poderem ser comparados
+    .replace(/^\s*target\s[^;]*;[ \t]*\n?/gm, (l, at, all) =>
+      at === all.search(/^\s*target\s/m) ? l : "",
+    );
+const runs = {};
+const first = JSON.parse(fs.readFileSync(path.join(dir, "times.json")));
+for (const id in first) {
+  const [f, k] = id.split("|");
+  if (first[id].err || !(first[id].team > 0)) continue;
+  (runs[f] = runs[f] || { dps: first[id].team, ks: [] }).ks.push(k);
+}
+const best = {};
+for (const [f, { dps, ks }] of Object.entries(runs)) {
+  const key = [...ks].sort().join();
+  if (ks.length === 4 && !(best[key] && best[key].dps >= dps))
+    best[key] = { f, dps };
+}
+const all = {};
+const ready = Object.entries(best)
+  .sort((a, b) => b[1].dps - a[1].dps)
+  .map(([key, { f, dps }]) => {
+    const at = [path.join(GC, "scripts/golden/configs"), TIMES]
+      .map((d) => path.join(d, f))
+      .find(fs.existsSync);
+    const cfg = clean(fs.readFileSync(at, "utf8"));
+    const names = [...cfg.matchAll(/^([a-z]+)\s+char\s/gm)].map((m) => m[1]);
+    // os nomes do arquivo na ordem de `key`
+    all[key] = { cfg, names, ks: runs[f].ks };
+    return [key, Math.round(dps)];
+  });
+fs.writeFileSync(path.join(__dirname, "../calc/all.json"), JSON.stringify(all));
+fs.writeFileSync(
+  path.join(__dirname, "../calc/ready.js"),
+  `/* Gerado por tools/pack-sim.js: times prontos do gcsim e o dano com o build deles. */\n(function (root, d) {\n  if (typeof module === "object" && module.exports) module.exports = d;\n  else root.READY = d;\n})(typeof self !== "undefined" ? self : this, ${JSON.stringify(ready)});\n`,
+);
 console.log(Object.keys(res).length, "personagens");

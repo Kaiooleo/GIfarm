@@ -2275,3 +2275,143 @@ dialog ol {
 .changes h3 {
   margin-top: 6px;
 }
+
+/* Times e comparação de resina */
+.tips.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+.tips.teams {
+  align-items: start;
+}
+.sheet > .slots,
+.slotlist {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.sheet.team > .slots:not(.row) {
+  display: grid;
+  align-items: stretch;
+  padding-top: 0;
+  border: 0;
+}
+.slotlist {
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+}
+.slot {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.slot[hidden] {
+  display: none;
+}
+.slot.none {
+  align-content: center;
+  border-style: dashed;
+  color: var(--dim);
+}
+.slot.none b {
+  font-size: 24px;
+}
+.ready {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 10px;
+}
+.pickteam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pickteam > span {
+  display: flex;
+  gap: 6px;
+}
+.pickteam small {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--dim);
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.note span {
+  margin-right: auto;
+}
+.tips .sheet label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tips .sheet label input {
+  width: 92px;
+  text-align: right;
+}
+.tip strong small {
+  display: block;
+  color: var(--dim);
+  font-weight: 400;
+}
+.tips.teams {
+  margin-top: 16px;
+}
+.tips.teams + section {
+  margin-top: 40px;
+}
+.ready,
+.tips.one {
+  margin-top: 12px;
+}
+.sheet > a.tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  text-decoration: none;
+}
+.sheet > a.tip:first-child {
+  border: 0;
+}
+.sheet > a.tip > div:not(.av) {
+  flex: 1;
+  min-width: 0;
+}
+.sheet > a.tip strong {
+  flex: none;
+  text-align: right;
+}
+nav a {
+  white-space: nowrap;
+}
+@media (max-width: 720px) {
+  nav a {
+    padding-inline: 7px;
+  }
+}

@@ -1132,3 +1132,48 @@ test("conta com os artefatos: troca só o personagem e junta os times", () => {
     ["b", 80],
   ]);
 });
+
+const TIPS_ = require("../tips.js");
+const mate = (k, cons = 0, wp = 0) => {
+  const c = DB.chars.find((x) => x.k === k);
+  return { k, el: c.el, cons, wp: wp && DB.weapons.find((w) => w.k === wp).id };
+};
+const erOf = (k, ...team) => {
+  const all = team.map((x) => mate(...[x].flat()));
+  const me = all.find((x) => x.k === k);
+  const hit = L.goalFor(DB, TIPS_[k].goal, "enerRech_", me, all);
+  return [hit.goal[1], hit.sure];
+};
+test("a meta de Recarga muda com o time", () => {
+  assert.deepEqual(erOf("bennett", "bennett", "xiangling", "xingqiu"), [
+    150,
+    true,
+  ]);
+  assert.deepEqual(erOf("bennett", "bennett", "xingqiu", "sucrose"), [
+    220,
+    true,
+  ]);
+  assert.deepEqual(erOf("furina", "furina", "yelan", "hutao"), [140, true]);
+  assert.deepEqual(erOf("diluc", ["diluc", 1], "bennett", "xingqiu"), [
+    100,
+    true,
+  ]);
+});
+test("só a constelação e os talentos mudam em quem não tem o build", () => {
+  const CALC = require("../calc/calc.js");
+  const all = require("../calc/all.json");
+  const ready = require("../calc/ready.js");
+  for (const [key] of ready) {
+    const { cfg, names, ks } = all[key];
+    assert.equal(names.length, 4, key);
+    assert.deepEqual([...ks].sort().join(), key);
+    assert.equal((cfg.match(/^\s*target\s/gm) || []).length, 1, key);
+  }
+  const { cfg, names } = all[ready[0][0]];
+  const out = CALC.build(cfg, names[0], { cons: 2, tal: [1, 9, 9] });
+  assert.match(out, /cons=2/);
+  assert.equal(
+    (out.match(/add weapon/g) || []).length,
+    (cfg.match(/add weapon/g) || []).length,
+  );
+});

@@ -1004,6 +1004,114 @@
         n.set(pieces[s].set, (n.get(pieces[s].set) || 0) + 1);
     return [...n].filter((x) => x[1] > 1).sort((x, y) => y[1] - x[1]);
   }
+  const ELS = ["pyro", "hydro", "anemo", "electro", "dendro", "cryo", "geo"];
+  const NATLAN =
+    "mualani kinich kachina xilonen chasca ororon citlali mavuika iansan varesa ifa".split(
+      " ",
+    );
+  /**
+   * Quanto o "quando" de uma meta combina com um time: -1 se contradiz, ou
+   * quantas condições batem. O que não dá para saber pelo time é ignorado.
+   * `me` e `team` (com ele): { k, el, cons, wp (id da arma) }
+   */
+  function fitGoal(DB, when, me, team, arms = []) {
+    let t = when || "";
+    let n = 0;
+    let bad = false;
+    const check = (ok) => (ok ? n++ : (bad = true));
+    const count = (el) => team.filter((x) => x.el.toLowerCase() === el).length;
+    const own = me.el.toLowerCase();
+    // armas citadas; "outra arma" é qualquer uma fora as citadas nas irmãs
+    const wps = DB.weapons.filter((w) => t.includes(w.n));
+    if (wps.length) check(wps.some((w) => w.id === me.wp));
+    for (const w of wps) t = t.replace(w.n, "");
+    if (/outra arma/.test(t)) check(!arms.includes(me.wp));
+    if (/a arma dela/.test(t)) bad = true;
+    // personagens citados, às vezes com a constelação
+    const named = [];
+    for (const c of DB.chars) {
+      const short = [c.n, c.n.split(" ")[0]].find(
+        (s) => s.length > 3 && new RegExp(`(^|[ ,])${s}($|[ ,])`).test(t),
+      );
+      if (!short) continue;
+      const m = t.match(new RegExp(`${short}(?: C(\\d)(?: a C(\\d))?)?`));
+      const x = team.find((y) => y.k === c.k && y !== me);
+      const fits =
+        !!x &&
+        (!m[1] ||
+          (m[2] ? x.cons >= +m[1] && x.cons <= +m[2] : x.cons >= +m[1]));
+      named.push({ fits, no: t.includes("sem " + short) });
+      t = t.replace(m[0], "");
+    }
+    for (const x of named.filter((x) => x.no)) check(!x.fits);
+    const yes = named.filter((x) => !x.no);
+    if (yes.length)
+      check(
+        / ou /.test(when) ? yes.some((x) => x.fits) : yes.every((x) => x.fits),
+      );
+    if (/Natlan/.test(t))
+      check(
+        team.filter((x) => x !== me && NATLAN.includes(x.k)).length >
+          (/outro de/.test(t) ? 1 : 0),
+      );
+    const c = t.match(/C(\d)(?: (?:a|e) C(\d))?/);
+    if (c)
+      check(
+        c[2]
+          ? me.cons >= +c[1] && me.cons <= +c[2]
+          : +c[1]
+            ? me.cons >= +c[1]
+            : me.cons === 0,
+      );
+    if (/únic[oa]/.test(t)) check(count(own) === 1);
+    for (const el of ELS) {
+      const E = el[0].toUpperCase() + el.slice(1);
+      const m = t.match(
+        new RegExp(
+          `(com |e |sem )?(outro|um só|um|dois ou três|dois ou mais|dois|três) ${E}`,
+        ),
+      );
+      if (!m) continue;
+      const more = el === own ? 1 : 0;
+      const have = count(el);
+      if (m[1] === "sem ") check(have <= more + yes.length);
+      else if (m[2] === "outro")
+        check(have >= 1 + more + (m[1] === "e " ? 1 : 0));
+      else if (m[2] === "um só") check(have === 1);
+      else if (m[2] === "um") check(have - more === 1);
+      else if (m[2] === "dois ou três") check(have >= 2 + more);
+      else if (m[2] === "dois ou mais") check(have >= 2);
+      else {
+        const q = m[2] === "dois" ? 2 : 3;
+        // "com dois Pyro" são outros dois; "dois Pyro" conta ele
+        check(
+          m[1] === "com " ? have >= q + more : q === 3 ? have >= 3 : have === q,
+        );
+      }
+    }
+    return bad ? -1 : n;
+  }
+  /** A meta de `stat` que mais combina com o time; sem nenhuma, a principal. */
+  function goalFor(DB, goals, stat, me, team) {
+    const all = goals.filter((g) => g[0] === stat);
+    const arms = DB.weapons
+      .filter((w) => all.some((g) => (g[3] || "").includes(w.n)))
+      .map((w) => w.id);
+    let best = null;
+    for (const g of all) {
+      const q = fitGoal(DB, g[3], me, team, arms) + (g[4] ? 0 : 0.5);
+      if (q >= 0 && (!best || q > best.q)) best = { q, g };
+    }
+    return best
+      ? { goal: best.g, sure: true }
+      : all.length
+        ? { goal: all.find((g) => !g[4]) || all[0], sure: false }
+        : null;
+  }
+  /** O aumento médio de um subatributo de 5 estrelas. */
+  const avgRoll = (ST, k) => subTable(ST, 5)[k].reduce((s, v) => s + v, 0) / 4;
+  /** O atributo principal de uma peça de 5 estrelas no nível 20. */
+  const maxMain = (ST, k) => mainValue(ST, { r: 5, lv: 20, main: k });
   /** Tudo o que as peças somam, sem os efeitos de set. */
   function artStats(ST, pieces) {
     const t = {};
@@ -1548,6 +1656,10 @@
     weaponAt,
     setsOn,
     artStats,
+    avgRoll,
+    fitGoal,
+    goalFor,
+    maxMain,
     setsOf,
     farmSet,
     detectSets,

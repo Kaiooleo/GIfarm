@@ -72,6 +72,20 @@ O botão da aba Dicas roda o gcsim no próprio navegador, com os atributos das c
 - **Resultado:** fica em `genshin-farm:calc`, fora do backup, e só vale enquanto peças, arma, constelação e metas de talento forem as mesmas.
 - **Código do executável:** gcsim no commit `f5fcd806d62a716db6ea22f5fe4c5b8bdfa7e451`, com `tools/gcsim/kachina.patch` aplicado e os `.go` de `tools/gcsim` em `cmd/kaio` (AGPL-3.0). O comando está em `web.go`.
 
+- **Qual peça trocar primeiro:** só em quem é medido pelo próprio dano. O simulador mede quanto rende um aumento médio de cada subatributo; com isso, testa em cada posição uma peça com o mesmo atributo principal e subatributos bons, e os outros principais possíveis. O número é o melhor ganho da posição ("até").
+- **Metas batidas:** soma aos artefatos o que falta para cada meta principal e refaz a conta das armas.
+- **Metas editadas:** ficam em `plans[].goal` (`{ atributo: valor }`) e entram no lugar das do guia.
+
+### Onde a resina rende mais
+
+Na tela Farm. Para quem está em Upando, com arma, cinco peças e dano próprio, compara o dano no nível de agora com o de cada meta aberta, em até dois times, e divide pela resina que falta. As que não pedem resina vêm antes.
+
+### Times
+
+Ficam em `teams` (listas de ids). A Recarga mostrada é a meta do guia cuja condição combina com o time (`goalFor`, em `logic.js`, lê o texto da condição: elementos, personagens, constelação e arma). Em branco, sem verde nem vermelho, quando nenhuma condição combina.
+
+`calc/ready.js` lista os times prontos do gcsim, um por quarteto, e `calc/all.json` tem a rotação de cada um, sempre contra um inimigo; os dois vêm de `tools/pack-sim.js`. Quem não tem arma e cinco peças entra com o build padrão do arquivo e não aparece na ordenação por dano.
+
 ## Fases
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.
@@ -91,7 +105,9 @@ Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock
 
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "have", "artFocus", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "teams", "have", "artFocus", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+
+A data do último backup fica em `genshin-farm:backup`; depois de 14 dias, o Início lembra de salvar outro.
 
 ## Atualizar para uma versão nova do jogo
 
@@ -112,6 +128,8 @@ npm test
 ## Busca pelo UID
 
 `readEnka` lê a vitrine de personagens do jogo pelo [Enka.Network](https://github.com/EnkaNetwork/API-docs): nível, elevação, talentos, constelações, arma e artefatos, com os rolls exatos. O UID fica nos Ajustes, e o botão abre os dados em outra aba para copiar e colar, porque o Enka não deixa outros sites lerem a resposta direto. Importar soma aos personagens que já existem e não mexe nas metas. A resposta traz os status do jogo, e `panelDiff` compara com os calculados aqui. Os bônus permanentes que o Viajante ganha em missões contam como feitos. O UID fica só no navegador. `enka.js` sai de `npm run build:enka -- ../enka`.
+
+A busca automática é opcional: `tools/enka-relay/worker.js` é um Cloudflare Worker que só aceita UID e só responde a este site. O endereço dele vai em **Ajustes** (`opt.relay`).
 
 ## Versões do jogo
 

@@ -19,6 +19,7 @@ const CORE = [
   "sim.js",
   "logic.js",
   "calc/calc.js",
+  "calc/ready.js",
   "app.js",
   "manifest.webmanifest",
   "icons/icon-192.png",

@@ -4,6 +4,8 @@ stats.js
 enka.js
 sim.js
 calc/teams.json
+calc/all.json
+calc/ready.js
 calc/wasm_exec.js
 img/
 node_modules/

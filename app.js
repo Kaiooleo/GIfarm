@@ -7,6 +7,7 @@
   const TIPS = window.TIPS;
   const TALENTS = window.TALENTS;
   const CALC = window.CALC;
+  const READY = window.READY;
   const SIM = window.SIM;
   const EK = window.ENKA;
   const KEY = "genshin-farm:data";
@@ -232,6 +233,10 @@
       oneOrder(a);
       checkFocus(a);
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
+      const have = new Set(a.plans.map((p) => p.id));
+      a.teams = (Array.isArray(a.teams) ? a.teams : []).map((t) =>
+        t.filter((id) => have.has(id)).slice(0, 4),
+      );
       a.log = (Array.isArray(a.log) ? a.log : []).filter((x) => x && x.stock);
     }
     d.cur = d.accounts[d.cur] ? d.cur : 0;
@@ -647,6 +652,31 @@
       );
     return `<div class="seg tabs">${GROUPS.map(([k, n]) => `<button type="button" data-do="group" data-v="${k}" aria-pressed="${k === cur}">${n} <small>${g[k].length}</small></button>`).join("")}</div>${cur === "up" && queue().length > 3 ? '<div class="row sortup"><button type="button" class="btn" data-do="sortup">Mudar a ordem</button></div>' : ""}${g[cur].length ? (cur === "up" ? `<div class="ups">${g.up.join("")}</div>` : grid(g[cur])) : '<p class="dim">Ninguém aqui.</p>'}`;
   }
+  // ---------- lembrete de backup ----------
+  const SAVED = "genshin-farm:backup";
+  const saved = () => {
+    try {
+      return JSON.parse(localStorage.getItem(SAVED)) || null;
+    } catch {
+      return null;
+    }
+  };
+  const setSaved = (v) => {
+    try {
+      localStorage.setItem(SAVED, JSON.stringify(v));
+    } catch {
+      // sem armazenamento, sem lembrete
+    }
+  };
+  function backupNote() {
+    if (!acc().plans.length) return "";
+    const s = saved();
+    // a contagem começa na primeira visita com personagens
+    if (!s) return (setSaved({ at: 0, from: Date.now() }), "");
+    const days = Math.floor((Date.now() - (s.at || s.from)) / 864e5);
+    if (days < 14 || (s.wait || 0) > Date.now()) return "";
+    return `<div class="note"><span>${s.at ? `Último backup há ${days} dias` : "Você ainda não salvou um backup"}</span><button type="button" class="btn" data-do="backup">Salvar backup</button><button type="button" class="btn" data-do="later7">Depois</button></div>`;
+  }
   function viewHome() {
     const a = acc();
     const main = focusId();
@@ -667,6 +697,7 @@
         )
         .join("");
     return (
+      backupNote() +
       `<div class="home">${top}</div>` +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
@@ -998,7 +1029,8 @@
       cards("Materiais de arma", list(["wmat"], true)) +
       cards("Chefes semanais", list(["week"])) +
       cards("Chefes normais", list(["boss", "gem"])) +
-      cards("Linhas Ley", list(["mora", "cexp"]))
+      cards("Linhas Ley", list(["mora", "cexp"])) +
+      gainBox()
     );
   }
 
@@ -1384,7 +1416,7 @@
   }
   // ---------- simulação com os artefatos da pessoa ----------
   const MINE = "genshin-farm:calc";
-  let mineOn = true;
+  let mode = "own"; // "own", "goal" (metas batidas) ou "std"
   let busy = null; // { id, text, at }
   const calcs = (() => {
     try {
@@ -1405,8 +1437,58 @@
       stats: L.artStats(ST, piecesOf(p)),
       on: L.setsOn(piecesOf(p)),
       wp: w ? [w.k, p.wp.ref || 1] : null,
+      v: 2,
     };
   }
+  const keep = () => {
+    try {
+      localStorage.setItem(MINE, JSON.stringify(calcs));
+    } catch {
+      // sem espaço ou bloqueado: vale até fechar a página
+    }
+  };
+  /** As metas do guia com as que a pessoa mudou por cima. */
+  function goalsOf(p) {
+    const tip = TIPS[simKey(p.id)];
+    const mine = p.goal || {};
+    return [
+      ...Object.keys(mine).map((k) => [k, mine[k], 0, "sua meta"]),
+      ...(tip ? tip.goal : []).filter(([k]) => !(k in mine)),
+    ];
+  }
+  /** O que falta, em atributos, para bater as metas principais. */
+  function toGoals(p, stats) {
+    const { total } = sheetOf(p);
+    const more = {};
+    for (const [k, a, , , extra] of goalsOf(p)) {
+      if (extra) continue;
+      const lack = (L.isPct(k) ? a / 100 : a) - (total[k] || 0);
+      if (lack > 0) more[k] = Math.max(more[k] || 0, lack);
+    }
+    return CALC.plus(stats, more);
+  }
+  const avg = Object.fromEntries(CALC.USEFUL.map((k) => [k, L.avgRoll(ST, k)]));
+  const mains = Object.fromEntries(
+    Object.entries(L.SLOTS).map(([x, l]) => [
+      x,
+      l.map((k) => [k, L.maxMain(ST, k)]),
+    ]),
+  );
+  /** Cada peça com o principal separado dos subatributos. */
+  const partsOf = (p) =>
+    Object.fromEntries(
+      Object.entries(piecesOf(p)).map(([x, piece]) => {
+        const value = L.mainValue(ST, piece);
+        const subs = L.artStats(ST, { [x]: piece });
+        subs[piece.main] -= value;
+        return [x, { main: piece.main, value, subs }];
+      }),
+    );
+  const loadSim = () =>
+    CALC.start("calc/", (x) =>
+      step(x < 1 ? "Baixando o simulador" : "Abrindo o simulador", x),
+    );
+  let goalEdit = 0; // de quem as metas estão em edição
   const calcOf = (p) => {
     const c = calcs[p.id];
     return c && c.sig === JSON.stringify(calcInput(p)) ? c : null;
@@ -1463,23 +1545,37 @@
   }
   function step(text, at) {
     Object.assign(busy, { text, at });
-    const el = document.querySelector(`[data-calc="${busy.id}"]`);
-    if (el) el.innerHTML = calcBar();
+    document
+      .querySelectorAll(`[data-calc="${busy.id}"]`)
+      .forEach((el) => (el.innerHTML = calcBar()));
   }
   const calcBar = () =>
     `<span>${busy.text}</span><i class="meter" style="--w:${Math.round(busy.at * 100)}%"></i>`;
-  async function calculate(id) {
+  /** Roda `work` com a barra de progresso em `id`; um de cada vez. */
+  async function working(id, work) {
     if (busy) return;
-    const p = acc().plans[idx(id)];
-    const me = calcInput(p);
     busy = { id, text: "Baixando o simulador", at: 0 };
     draw();
     try {
-      const { teams, pool } = await CALC.start("calc/", (x) =>
-        step(x < 1 ? "Baixando o simulador" : "Abrindo o simulador", x),
-      );
+      await work(await loadSim());
+    } catch (e) {
+      console.error(e);
+      toast("A conta não terminou. Confira a internet e tente de novo.");
+    }
+    busy = null;
+    draw();
+  }
+  const calculate = (id, goal) =>
+    working(id, async ({ teams, pool }) => {
+      const p = acc().plans[idx(id)];
+      const me = calcInput(p);
+      const sig = JSON.stringify(me);
       const by = teams.by[me.key];
-      const base = { cons: me.cons, tal: me.tal, stats: me.stats };
+      const base = {
+        cons: me.cons,
+        tal: me.tal,
+        stats: goal ? toGoals(p, me.stats) : me.stats,
+      };
       const go = async (opts, more, from, to) =>
         CALC.rowsOf(
           by,
@@ -1489,35 +1585,383 @@
             (x) => step("Calculando", from + x * (to - from)),
           ),
         );
+      const equip = { sets: me.on.map(setArg) };
       const arms = calcWeapons(me);
       const wp = CALC.rank(
-        await go(arms, { sets: me.on.map(setArg) }, 0, 0.75),
+        await go(arms, equip, 0, goal ? 0.9 : 0.55),
         arms[0].id,
       );
       if (!wp.length) throw new Error("sem resultado");
+      const wps = wp.map(([k, v]) => [k, arms.find((x) => x.id === k).ref, v]);
+      const asked = JSON.stringify(goalsOf(p));
+      if (goal) {
+        // quanto bater as metas muda, com a arma de agora
+        const best = arms.find((x) => x.id === (me.wp ? me.wp[0] : wp[0][0]));
+        const pair = await go(
+          [
+            { id: "base", stats: me.stats },
+            { id: "goal", stats: base.stats },
+          ],
+          { ...equip, weapon: best.weapon, ref: best.ref },
+          0.9,
+          1,
+        );
+        const gain = CALC.gains(pair, "base").goal;
+        calcs[id] = { ...calcs[id], goal: { asked, wp: wps, gain } };
+        mode = "goal";
+        return keep();
+      }
       const best = arms.find((x) => x.id === (me.wp ? me.wp[0] : wp[0][0]));
-      const { now, list, opts } = calcSets(me, {
-        weapon: best.weapon,
-        ref: best.ref,
-      });
-      const set = CALC.rank(await go(opts, {}, 0.75, 1), now);
-      calcs[id] = {
-        sig: JSON.stringify(me),
-        wp: wp.map(([k, v]) => [k, arms.find((x) => x.id === k).ref, v]),
+      const hand = { weapon: best.weapon, ref: best.ref };
+      const { now, list, opts } = calcSets(me, hand);
+      const set = CALC.rank(await go(opts, {}, 0.55, 0.72), now);
+      const out = {
+        sig,
+        wp: wps,
         set: set.map(([k, v]) => [list.get(k).ids, v, "", list.get(k).half]),
       };
-      try {
-        localStorage.setItem(MINE, JSON.stringify(calcs));
-      } catch {
-        // sem espaço ou bloqueado: vale até fechar a página
+      // em quem só ajuda o time, o dano dele não diz qual peça é pior
+      if (by.metric === "char") {
+        const on = { ...equip, ...hand };
+        out.worth = CALC.gains(
+          await go(CALC.rollOptions(me.stats, avg), on, 0.72, 0.84),
+          "base",
+        );
+        const parts = partsOf(p);
+        const el = elOf(id).toLowerCase() + "_dmg_";
+        const swaps = CALC.pieceOptions(
+          me.stats,
+          parts,
+          out.worth,
+          mains,
+          avg,
+          el,
+        );
+        const got = CALC.gains(
+          await go([{ id: "base", stats: me.stats }, ...swaps], on, 0.84, 1),
+          "base",
+        );
+        delete got.base;
+        const top = {};
+        for (const k in got) {
+          const [slot, main] = k.split(":");
+          if (!top[slot] || got[k] > top[slot][1])
+            top[slot] = [slot, got[k], main];
+        }
+        out.swap = Object.values(top).sort((a, b) => b[1] - a[1]);
       }
-      mineOn = true;
-    } catch (e) {
-      console.error(e);
-      toast("A conta não terminou. Confira a internet e tente de novo.");
-    }
-    busy = null;
-    draw();
+      calcs[id] = out;
+      mode = "own";
+      keep();
+    });
+  // ---------- onde a resina rende mais ----------
+  const gainKey = "resina";
+  /** As metas abertas de quem está upando, com o dano que cada uma dá. */
+  const openGoals = (p, r) =>
+    L.goalsOf(DB, p, r, acc().opt.wl).filter((g) => g.step);
+  const goalAt = (p, k) =>
+    k[0] === "t"
+      ? p.tal[+k[1]].join()
+      : [p[k].from, !!p[k].up, p[k].to, !!p[k].toUp].join();
+  const lvOf = (n, up) => `${n}/${capOf(n, up)}`;
+  const weigh = () =>
+    working(gainKey, async ({ teams, pool }) => {
+      const jobs = [];
+      const own = [];
+      acc().plans.forEach((p, i) => {
+        const by = teams.by[simKey(p.id)];
+        if (p.off || !by || by.metric !== "char") return;
+        const me = calcInput(p);
+        if (!me.wp || Object.keys(piecesOf(p)).length < 5) return;
+        const goals = openGoals(p, each[i]);
+        if (!goals.length) return;
+        const tal = [0, 1, 2].map((k) => (p.tal && p.tal[k] ? p.tal[k][0] : 9));
+        const base = {
+          cons: me.cons,
+          stats: me.stats,
+          weapon: me.wp[0],
+          ref: me.wp[1],
+          sets: me.on.map(setArg),
+          tal,
+          lv: p.lv ? lvOf(p.lv.from, p.lv.up) : "90/90",
+          wlv: p.wp.from ? lvOf(p.wp.from, p.wp.up) : "90/90",
+        };
+        const opts = goals.map(({ k }) => {
+          if (k === "lv") return { id: k, lv: lvOf(p.lv.to, p.lv.toUp) };
+          if (k === "wp") return { id: k, wlv: lvOf(p.wp.to, p.wp.toUp) };
+          return {
+            id: k,
+            tal: tal.map((n, t) => (t === +k[1] ? p.tal[t][1] : n)),
+          };
+        });
+        const two = { ...by, teams: by.teams.slice(0, 2) };
+        own.push({ p, by: two, goals });
+        for (const j of CALC.jobsFor(
+          teams.teams,
+          two,
+          base,
+          [{ id: "base" }, ...opts],
+          10,
+        ))
+          jobs.push({ ...j, id: p.id + "#" + j.id });
+      });
+      const out = await CALC.run(pool, jobs, (x) => step("Calculando", x));
+      const rows = [];
+      for (const { p, by, goals } of own) {
+        const mine = {};
+        for (const id in out)
+          if (id.startsWith(p.id + "#"))
+            mine[id.slice(String(p.id).length + 1)] = out[id];
+        const g = CALC.gains(CALC.rowsOf(by, mine), "base");
+        for (const { k } of goals)
+          if (g[k] !== undefined) rows.push([p.id, k, goalAt(p, k), g[k]]);
+      }
+      calcs[gainKey] = rows;
+      keep();
+    });
+  function gainBox() {
+    const a = acc();
+    const rows = (calcs[gainKey] || [])
+      .map(([id, k, at, gain]) => {
+        const i = idx(id);
+        const p = a.plans[i];
+        const o = p && (k[0] === "t" ? p.tal && p.tal[+k[1]] : p[k]);
+        // subiu ou mudou a meta depois da conta: some da lista
+        if (!o || p.off || goalAt(p, k) !== at) return null;
+        const g = openGoals(p, each[i]).find((x) => x.k === k);
+        return g && { p, k, o, gain, resin: Math.round(g.resin) };
+      })
+      .filter((x) => x && x.gain >= 0.05)
+      .map((x) => ({
+        ...x,
+        per: x.resin ? (x.gain / x.resin) * 100 : Infinity,
+      }))
+      .sort((x, y) => y.per - x.per || y.gain - x.gain)
+      .slice(0, 12);
+    const top = Math.max(0, ...rows.map((x) => (x.resin ? x.per : 0)));
+    const pc = (v) => v.toFixed(1).replace(".", ",") + "%";
+    const list = rows
+      .map(({ p, k, o, gain, resin, per }) => {
+        const [from, to] =
+          k[0] === "t"
+            ? o
+            : [lvText(o.from, o.up, o.ask), lvText(o.to, o.toUp)];
+        const what = k === "lv" ? "Nível" : k === "wp" ? "Arma" : TAL[+k[1]];
+        return `<a class="tip" href="#p-${p.id}">${face(p.id)}<div><p><b>${esc(CH[p.id].n)}</b></p><small>${what} ${from} → ${to} · ${resin ? num(resin) + " de resina" : "sem resina"}</small><i class="meter" style="--w:${resin ? Math.round((per / top) * 100) : 100}%"></i></div><strong>+${pc(gain)}${resin ? `<small>${pc(per)} a cada 100</small>` : ""}</strong></a>`;
+      })
+      .join("");
+    const act =
+      busy && busy.id === gainKey
+        ? `<div class="calc" data-calc="${gainKey}" role="status">${calcBar()}</div>`
+        : `<button type="button" class="btn" data-do="weigh" ${busy ? "disabled" : ""}>${calcs[gainKey] ? "Calcular de novo" : "Calcular"}</button>`;
+    return section(
+      "Onde a resina rende mais",
+      `<div class="tips one">${act}${list ? `<article class="sheet">${list}</article>` : calcs[gainKey] && !busy ? '<p class="dim">Nada para comparar agora.</p>' : ""}</div>`,
+    );
+  }
+  // ---------- times ----------
+  const teamsOf = () => (acc().teams = acc().teams || []);
+  /** As pessoas de um time com o que a escolha da meta precisa. */
+  const crew = (ids) =>
+    ids
+      .filter((id) => idx(id) >= 0)
+      .map((id) => {
+        const p = acc().plans[idx(id)];
+        return {
+          id,
+          p,
+          k: CH[id].k,
+          el: elOf(id),
+          cons: (acc().have[id] || {}).cons || 0,
+          wp: p.wp && p.wp.id,
+        };
+      });
+  const keyOf = (ids) => ids.map(simKey).sort().join();
+  const readyAt = new Map(READY);
+  const fullSet = (p) =>
+    Object.keys(piecesOf(p)).length === 5 && !!calcInput(p).wp;
+  const teamSig = (ids) =>
+    JSON.stringify(ids.map((id) => calcInput(acc().plans[idx(id)])));
+  /** O build da pessoa; sem as cinco peças, só constelação e talentos. */
+  function ownBuild(p) {
+    const me = calcInput(p);
+    const some = { cons: me.cons, tal: me.tal };
+    return fullSet(p)
+      ? {
+          ...some,
+          stats: me.stats,
+          weapon: me.wp[0],
+          ref: me.wp[1],
+          sets: me.on.map(setArg),
+        }
+      : some;
+  }
+  const rankKey = "times";
+  /** Todos os times prontos em que os quatro já têm arma e cinco peças. */
+  const rankTeams = () =>
+    working(rankKey, async ({ pool }) => {
+      const all = await loadTeams();
+      const has = new Map(
+        acc()
+          .plans.filter(fullSet)
+          .map((p) => [simKey(p.id), ownBuild(p)]),
+      );
+      const jobs = READY.filter(([key]) =>
+        key.split(",").every((k) => has.has(k)),
+      ).map(([key]) => {
+        const { cfg, names, ks } = all[key];
+        return {
+          id: key,
+          cfg: ks.reduce((c, k, i) => CALC.build(c, names[i], has.get(k)), cfg),
+          char: 0,
+          n: 5,
+        };
+      });
+      const out = await CALC.run(pool, jobs, (x) => step("Calculando", x));
+      calcs[rankKey] = Object.fromEntries(
+        Object.entries(out)
+          .filter(([, x]) => !x.err && x.team > 0)
+          .map(([key, x]) => [key, Math.round(x.team)]),
+      );
+      keep();
+    });
+  const simTeam = (n) =>
+    working("time" + n, async ({ pool }) => {
+      const ids = teamsOf()[n];
+      const all = await loadTeams();
+      const { cfg: raw, names, ks } = all[keyOf(ids)];
+      let cfg = raw;
+      const mine = [];
+      for (const id of ids) {
+        const p = acc().plans[idx(id)];
+        cfg = CALC.build(cfg, names[ks.indexOf(simKey(id))], ownBuild(p));
+        if (fullSet(p)) mine.push(id);
+      }
+      const jobs = ids.map((id) => ({
+        id: String(id),
+        cfg,
+        char: ks.indexOf(simKey(id)),
+        n: 40,
+      }));
+      const out = await CALC.run(pool, jobs, (x) => step("Calculando", x));
+      if (ids.some((id) => out[id].err)) throw new Error(out[ids[0]].err);
+      calcs["time:" + keyOf(ids)] = {
+        sig: teamSig(ids),
+        team: out[ids[0]].team,
+        by: ids.map((id) => [id, out[id].char]),
+        mine,
+      };
+      keep();
+    });
+  let allTeams = null;
+  const loadTeams = () =>
+    (allTeams =
+      allTeams ||
+      fetch("calc/all.json")
+        .then((x) => x.json())
+        .catch((e) => {
+          allTeams = null;
+          throw e;
+        }));
+  function teamCard(ids, n) {
+    const team = crew(ids);
+    const slots = [0, 1, 2, 3]
+      .map((i) => {
+        const x = team[i];
+        return x
+          ? `<button type="button" class="slot" data-do="slot" data-v="${n}:${i}" aria-label="Trocar ${esc(CH[x.id].n)}">${face(x.id)}<span>${esc(CH[x.id].n)}</span></button>`
+          : `<button type="button" class="slot none" data-do="slot" data-v="${n}:${i}"><b aria-hidden="true">+</b><span>Escolher</span></button>`;
+      })
+      .join("");
+    const rows = team
+      .map((me) => {
+        const v = sheetOf(me.p).total.enerRech_ || 1;
+        const hit = L.goalFor(DB, goalsOf(me.p), "enerRech_", me, team);
+        if (!hit)
+          return `<div><span>${esc(CH[me.id].n)}<small>${TIPS[simKey(me.id)] ? "sem meta de Recarga" : "ainda sem guia"}</small></span><b>${statText("enerRech_", v)}</b></div>`;
+        const [, a, b, when] = hit.goal;
+        const ok = Math.round(v * 1000) / 10 >= a;
+        return `<div><span>${esc(CH[me.id].n)}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${hit.sure ? (ok ? "yes" : "not") : ""}">${statText("enerRech_", v)}</em> / ${num(a)}${b ? " a " + num(b) : ""}%</b></div>`;
+      })
+      .join("");
+    const full = team.length === 4;
+    const can = full && readyAt.has(keyOf(ids));
+    const old = full && calcs["time:" + keyOf(ids)];
+    const res = old && old.sig === teamSig(ids) ? old : null;
+    const act = !can
+      ? full
+        ? '<p class="dim">Sem rotação pronta para simular</p>'
+        : ""
+      : busy && busy.id === "time" + n
+        ? `<div class="calc" data-calc="time${n}" role="status">${calcBar()}</div>`
+        : res
+          ? ""
+          : `<button type="button" class="btn" data-do="simteam" data-v="${n}" ${busy ? "disabled" : ""}>Simular o dano</button>`;
+    const bars =
+      res &&
+      `<h3>${num(res.team)} de dano por segundo</h3>` +
+        [...res.by]
+          .sort((a, b) => b[1] - a[1])
+          .map(
+            ([id, d]) =>
+              `<div class="tip">${face(id)}<div><p><b>${esc(CH[id].n)}</b></p>${res.mine.includes(id) ? "" : "<small>build padrão</small>"}<i class="meter" style="--w:${Math.round((d / res.team) * 100)}%"></i></div><strong>${Math.round((d / res.team) * 100)}%</strong></div>`,
+          )
+          .join("");
+    return `<article class="sheet team"><div class="slots">${slots}</div>${rows ? `<h3>Recarga de Energia</h3>${rows}` : ""}${act}${bars || ""}<div class="row"><button type="button" class="btn push" data-do="dropteam" data-v="${n}">Remover</button></div></article>`;
+  }
+  function viewTimes() {
+    const list = teamsOf();
+    const open = list.find((t) => t.length && t.length < 4) || [];
+    const need = open.map(simKey);
+    const have = new Map(acc().plans.map((p) => [simKey(p.id), p.id]));
+    const made = new Set(list.map(keyOf));
+    const mine = calcs[rankKey];
+    const ready = READY.filter(([key]) => {
+      const ks = key.split(",");
+      return (
+        !made.has(key) &&
+        ks.every((k) => have.has(k)) &&
+        need.every((k) => ks.includes(k))
+      );
+    })
+      .sort(([a], [b]) => (mine ? (mine[b] || 0) - (mine[a] || 0) : 0))
+      .slice(0, 12)
+      .map(([key]) => {
+        const dps = mine && mine[key];
+        const ids = key.split(",").map((k) => have.get(k));
+        return `<button type="button" class="pickteam" data-do="addteam" data-v="${ids.join()}"><span>${ids.map(face).join("")}</span><small>${ids.map((id) => esc(CH[id].n)).join(", ")}</small>${dps ? `<b>${num(dps)}</b>` : ""}</button>`;
+      })
+      .join("");
+    return (
+      `<div class="row"><h1>Times</h1><button type="button" class="btn main push" data-do="newteam">Novo time</button></div>` +
+      (list.length
+        ? `<div class="tips teams">${list.map(teamCard).join("")}</div>`
+        : "") +
+      section(
+        need.length
+          ? "Times prontos com quem você escolheu"
+          : "Times prontos com os seus personagens",
+        ready
+          ? `${
+              busy && busy.id === rankKey
+                ? `<div class="sheet"><div class="calc" data-calc="${rankKey}" role="status">${calcBar()}</div></div>`
+                : ""
+            }<div class="ready">${ready}</div>`
+          : '<p class="dim">Nenhum com esse grupo.</p>',
+        `<button type="button" class="btn push" data-do="rankteams" ${busy ? "disabled" : ""}>${mine ? "Calcular de novo" : "Ordenar pelo dano dos meus builds"}</button>`,
+      )
+    );
+  }
+  function openSlot(v) {
+    const [n, i] = v.split(":").map(Number);
+    const ids = teamsOf()[n];
+    const list = acc()
+      .plans.map((p) => p.id)
+      .filter((id) => !ids.includes(id))
+      .sort((a, b) => CH[a].n.localeCompare(CH[b].n, "pt"));
+    open(`<div class="stack"><div class="row"><h2>Escolher personagem</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <input id="seekslot" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" />
+      <div class="slotlist">${ids[i] ? `<button type="button" class="slot none" data-do="putslot" data-v="${n}:${i}:0"><b aria-hidden="true">−</b><span>Deixar vazio</span></button>` : ""}${list.map((id) => `<button type="button" class="slot" data-do="putslot" data-v="${n}:${i}:${id}" data-n="${esc(plain(CH[id].n))}">${face(id)}<span>${esc(CH[id].n)}</span></button>`).join("")}</div></div>`);
   }
   /** Dicas: metas de status, armas e sets dos guias, ao lado do que ele usa. */
   function partTips(p) {
@@ -1531,8 +1975,10 @@
     const { total } = sheetOf(p);
     const any = Object.keys(piecesOf(p)).length;
     // mínimo: Recarga, Taxa Crítica e limites do kit; o resto é referência
+    const edit = goalEdit === p.id;
+    const asks = goalsOf(p);
     const goalRows = (min) =>
-      (tip ? tip.goal : [])
+      asks
         .filter(([k, , , , , cap]) => min === (cap || /^(ener|critR)/.test(k)))
         .map(([k, a, b, when, extra]) => {
           const v = total[k] || 0;
@@ -1540,6 +1986,8 @@
           // a ficha mostra uma casa: 109,96% já aparece como 110%
           const ok = Math.round(v * (unit ? 1000 : 10)) / 10 >= a;
           const goal = num(a) + (b ? " a " + num(b) : "") + unit;
+          if (edit && !extra)
+            return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><label><input type="number" min="0" step="1" value="${a}" data-goal="${p.id}:${k}" aria-label="Meta de ${STAT[k]}" />${unit}</label></div>`;
           return `<div><span>${STAT[k]}${when ? `<small>${esc(when)}</small>` : ""}</span><b><em class="${ok ? "yes" : extra || !min ? "" : "not"}">${statText(k, v)}</em> / ${goal}</b></div>`;
         })
         .join("");
@@ -1547,6 +1995,14 @@
     const goals =
       (least && `<h3>Mínimo</h3>${least}`) +
       (more && `<h3>Referência</h3>${more}`);
+    const free = Object.keys(STAT).filter(
+      (k) =>
+        /^(hp|atk|def|eleMas|enerRech_|critRate_|critDMG_)$/.test(k) &&
+        !asks.some((g) => g[0] === k && !g[4]),
+    );
+    const tools = edit
+      ? `<div class="row">${free.length ? `<select data-addgoal="${p.id}" aria-label="Adicionar meta"><option value="">Adicionar meta</option>${free.map((k) => `<option value="${k}">${STAT[k]}</option>`).join("")}</select>` : ""}${p.goal ? `<button type="button" class="btn" data-do="resetgoal" data-v="${p.id}">Voltar às do guia</button>` : ""}<button type="button" class="btn main push" data-do="editgoal" data-v="0">Pronto</button></div>`
+      : `<div class="row"><button type="button" class="btn push" data-do="editgoal" data-v="${p.id}">${goals ? "Editar metas" : "Adicionar metas"}</button></div>`;
     const mains = (tip ? ["Areia", "Cálice", "Tiara"] : [])
       .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
       .join("");
@@ -1631,31 +2087,68 @@
       `<article class="sheet"><div class="row"><h2>${h}</h2>${side ? `<span class="dim push">${esc(side)}</span>` : ""}</div>${html}</article>`;
     // simulado: 5 estrelas em R1, as outras em R5
     const got = sim && any === 5 && calcOf(p);
-    const own = got && mineOn;
+    const hit =
+      got && got.goal && got.goal.asked === JSON.stringify(asks) && got.goal;
+    const aim = mode === "goal" && hit;
+    const own = got && mode !== "std" && !aim;
     const label = [
-      own ? "Com os seus artefatos" : "Simulado",
+      own ? "Com os seus artefatos" : aim ? "Com as metas batidas" : "Simulado",
       sim && sim.by === "team" && "dano do time",
     ]
       .filter(Boolean)
       .join(", ");
-    const flip = (on, n) =>
-      `<button type="button" data-do="mine" data-v="${on ? 1 : ""}" aria-pressed="${on === mineOn}">${n}</button>`;
+    const now = own ? "own" : aim ? "goal" : "std";
+    const flip = (m, n) =>
+      `<button type="button" data-do="mine" data-v="${m}:${p.id}" aria-pressed="${m === now}">${n}</button>`;
     const calc =
       !sim || any < 5
         ? ""
         : busy && busy.id === p.id
           ? `<div class="calc" data-calc="${p.id}" role="status">${calcBar()}</div>`
           : got
-            ? `<div class="seg">${flip(true, "Meus artefatos")}${flip(false, "Padrão")}</div>`
+            ? `<div class="seg">${flip("own", "Meus artefatos")}${asks.some((g) => !g[4]) ? flip("goal", "Metas batidas") : ""}${flip("std", "Padrão")}</div>`
             : `<button type="button" class="btn" data-do="calc" data-v="${p.id}" ${busy ? "disabled" : ""}>Calcular com os meus artefatos</button>`;
+    const swap =
+      own && got.swap
+        ? box(
+            "Qual peça trocar primeiro",
+            got.swap
+              .map(([slot, gain, main]) => {
+                const x = piecesOf(p)[slot];
+                const good = gain < 1.5;
+                return `<div class="tip">${setPic(setById(x.set), SLOT[slot][1], x.r)}<div><p><b>${SLOT[slot][0]}</b></p><small>${good ? "já está boa" : main === x.main ? `${STAT[main].replace("Bônus de ", "")}, com subatributos melhores` : `trocar ${STAT[x.main].replace("Bônus de ", "")} por ${STAT[main].replace("Bônus de ", "")}`}</small></div><strong>${good ? "" : `até +${Math.round(gain)}%`}</strong></div>`;
+              })
+              .join(""),
+          ) +
+          box(
+            "Subatributos que mais rendem",
+            Object.entries(got.worth)
+              .filter(([k, v]) => k !== "base" && v / 2 >= 0.15)
+              .sort((a, b) => b[1] - a[1])
+              .slice(0, 4)
+              .map(
+                ([k, v]) =>
+                  `<div><span>${STAT[k]}</span><b>+${(v / 2).toFixed(1).replace(".", ",")}%</b></div>`,
+              )
+              .join(""),
+            "Por aumento",
+          )
+        : "";
     const tested = sim
       ? calc +
+        (aim && aim.gain !== undefined
+          ? box(
+              "Dano",
+              `<div><span>Com as metas batidas</span><b>${aim.gain < 0 ? "−" : "+"}${Math.round(Math.abs(aim.gain))}%</b></div>`,
+            )
+          : "") +
+        swap +
         box(
           "Armas",
           list(
             arms(
-              own
-                ? got.wp
+              own || aim
+                ? (aim || got).wp
                 : sim.wp.map(([k, v]) => [
                     k,
                     DB.weapons.find((w) => w.k === k).r === 5 ? 1 : 5,
@@ -1666,7 +2159,7 @@
           ),
           label,
         ) +
-        box("Sets", list(sets(own ? got.set : sim.set), 4), label)
+        (aim ? "" : box("Sets", list(sets(own ? got.set : sim.set), 4), label))
       : "";
     const guide = sim ? " nos guias" : "";
     const guides = tip
@@ -1679,9 +2172,7 @@
         box("Sets" + guide, list(sets(tip.set), 3))
       : "";
     const main =
-      (goals
-        ? box("Metas", goals, any < 5 ? `${any} de 5 artefatos` : "")
-        : "") +
+      box("Metas", goals + tools, any < 5 ? `${any} de 5 artefatos` : "") +
       (tals ? box("Talentos", tals) : "") +
       (tip
         ? box(
@@ -2052,7 +2543,8 @@
             [9, "9"],
           ],
           o.wl,
-        )}</select></label></fieldset>
+        )}</select></label>
+        <label class="full">Endereço da busca automática<input id="crelay" type="url" autocomplete="off" placeholder="https://" value="${esc(o.relay || "")}" /></label></fieldset>
       <div class="row"><button type="button" class="btn main" data-do="import">Importar arquivo</button><button type="button" class="btn" data-do="backup">Baixar backup</button></div>
       <div class="row"><button type="button" class="btn" data-do="uid">Buscar personagens</button></div>
       <p class="legal">Site de fã, não oficial. Imagens e nomes do jogo: © HoYoverse.</p></div>`);
@@ -2165,8 +2657,33 @@
       $("uiderr").hidden = false;
       return $("cuid").focus();
     }
+    const relay = acc().opt.relay;
+    if (relay) return fetchUid(relay, v);
     window.open(enkaUrl(), "_blank", "noopener,noreferrer");
     openEnka();
+  }
+  /** Busca pelo serviço da pessoa; se falhar, sobra copiar e colar. */
+  async function fetchUid(relay, uid) {
+    open(
+      `<div class="stack"><div class="row"><h2>Buscar</h2><button type="button" class="btn push" data-do="close">Fechar</button></div><p role="status">Buscando no Enka…</p></div>`,
+    );
+    let msg = "A busca automática não respondeu.";
+    try {
+      const res = await fetch(`${relay}/${uid}`);
+      if (res.ok) {
+        const text = await res.text();
+        return dlg.open ? importText(text) : undefined;
+      }
+      msg =
+        {
+          404: "O Enka não achou esse UID.",
+          424: "O jogo está em manutenção ou acabou de atualizar.",
+          429: "Muitas buscas seguidas. Espere um minuto.",
+        }[res.status] || msg;
+    } catch {
+      // sem rede ou endereço errado
+    }
+    if (dlg.open) openEnka(msg);
   }
   function openEnka(msg) {
     open(`<div class="stack"><div class="row"><h2>Buscar</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
@@ -2276,12 +2793,15 @@
     a.download = `gifarm-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setSaved({ at: Date.now() });
+    if (!dlg.open) draw();
   }
 
   // ---------- Desenho ----------
   const VIEWS = {
     inicio: viewHome,
     farm: viewFarm,
+    times: viewTimes,
     falta: viewMissing,
     estoque: viewStock,
   };
@@ -2438,7 +2958,49 @@
     pick: openPick,
     calc: (v) => calculate(+v),
     mine: (v) => {
-      mineOn = !!v;
+      const [m, id] = v.split(":");
+      const c = calcs[id];
+      const asked = JSON.stringify(goalsOf(acc().plans[idx(+id)]));
+      if (m === "goal" && !(c.goal && c.goal.asked === asked))
+        return calculate(+id, true);
+      mode = m;
+      draw();
+    },
+    weigh: () => weigh(),
+    editgoal: (v) => {
+      goalEdit = +v;
+      draw();
+    },
+    resetgoal: (v) => change((a) => delete a.plans[idx(+v)].goal),
+    newteam: () => change((a) => (a.teams = [[], ...(a.teams || [])])),
+    addteam: (v) =>
+      change((a) => {
+        const ids = v.split(",").map(Number);
+        const list = a.teams || [];
+        const at = list.findIndex((t) => t.length && t.length < 4);
+        if (at >= 0 && list[at].every((id) => ids.includes(id)))
+          list[at] = [
+            ...list[at],
+            ...ids.filter((id) => !list[at].includes(id)),
+          ];
+        else list.unshift(ids);
+        a.teams = list;
+      }),
+    dropteam: (v) => change((a) => a.teams.splice(+v, 1), "Time removido"),
+    simteam: (v) => simTeam(+v),
+    rankteams: () => rankTeams(),
+    slot: (v) => openSlot(v),
+    putslot: (v) => {
+      const [n, i, id] = v.split(":").map(Number);
+      dlg.close();
+      change((a) => {
+        const t = a.teams[n];
+        if (id) t[Math.min(i, t.length)] = id;
+        else t.splice(i, 1);
+      });
+    },
+    later7: () => {
+      setSaved({ ...saved(), wait: Date.now() + 7 * 864e5 });
       draw();
     },
     part: (v) => {
@@ -2793,6 +3355,11 @@
         .forEach((b) =>
           b.setAttribute("aria-pressed", b.dataset.v === tab && !find.trim()),
         );
+    } else if (t.id === "seekslot") {
+      const q = plain(t.value.trim());
+      dlg
+        .querySelectorAll("[data-n]")
+        .forEach((b) => (b.hidden = !b.dataset.n.includes(q)));
     } else if (t.id === "findw") {
       filterChoice();
     } else if (t.id === "seek") {
@@ -2813,6 +3380,21 @@
         (x) => +x.value,
       );
       return openChanges(a, Math.max(b, a + 1));
+    }
+    if (t.dataset.goal || t.dataset.addgoal) {
+      const [id, k] = (
+        t.dataset.goal || t.dataset.addgoal + ":" + t.value
+      ).split(":");
+      const first = { enerRech_: 100, critRate_: 60, critDMG_: 120 };
+      const n = t.dataset.goal ? Math.round(+t.value) : first[k] || 1000;
+      return change((a) => {
+        const p = a.plans[idx(+id)];
+        const now = { ...p.goal };
+        if (n > 0) now[k] = n;
+        else delete now[k];
+        if (Object.keys(now).length) p.goal = now;
+        else delete p.goal;
+      });
     }
     if (t.dataset.cat) return setCategory(+t.dataset.cat, t.value);
     if (t.dataset.set) return setLevel(t.dataset.set, t.value);
@@ -2866,6 +3448,19 @@
       day = null;
       change((a) => (a.opt.server = t.value));
     } else if (t.id === "cwl") change((a) => (a.opt.wl = +t.value));
+    else if (t.id === "crelay") {
+      const at = t.value.trim();
+      let url = "";
+      try {
+        const u = new URL(at);
+        if (u.protocol === "https:") url = u.origin;
+      } catch {
+        // vazio ou não é endereço: fica sem busca automática
+      }
+      if (at && !url) toast("O endereço precisa começar com https://");
+      t.value = url;
+      change((a) => (a.opt.relay = url));
+    }
   });
 
   // ---------- Voltar ----------

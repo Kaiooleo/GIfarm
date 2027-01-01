@@ -45,23 +45,29 @@
       .join(" ");
 
   /** Um time com o personagem do jeito da pessoa. `sets`: [[nome, peças]] */
-  function build(cfg, name, { cons, tal, weapon, ref, sets, stats }) {
+  function build(cfg, name, o) {
+    const { cons, tal, weapon, ref, sets, stats, lv, wlv } = o;
     const params = PARAMS[weapon] ? ` +params=[${PARAMS[weapon]}]` : "";
-    cfg = line(
-      cfg,
-      name,
-      "weapon",
-      `${name} add weapon="${weapon}" refine=${ref} lvl=90/90${params};`,
-    );
-    cfg = line(
-      cfg,
-      name,
-      "set",
-      sets.map(([s, n]) => `${name} add set="${s}" count=${n};`).join("\n"),
-    );
-    cfg = line(cfg, name, "stats", `${name} add stats ${statsText(stats)};`);
+    // sem peças completas, só constelação e talentos mudam
+    if (weapon)
+      cfg = line(
+        cfg,
+        name,
+        "weapon",
+        `${name} add weapon="${weapon}" refine=${ref} lvl=${wlv || "90/90"}${params};`,
+      );
+    if (sets)
+      cfg = line(
+        cfg,
+        name,
+        "set",
+        sets.map(([s, n]) => `${name} add set="${s}" count=${n};`).join("\n"),
+      );
+    if (stats)
+      cfg = line(cfg, name, "stats", `${name} add stats ${statsText(stats)};`);
     return cfg.replace(new RegExp(`^${name}\\s+char[^;\\n]*;`, "m"), (l) =>
       l
+        .replace(/lvl=\d+\/\d+/, `lvl=${lv || "90/90"}`)
         .replace(/cons=\d/, `cons=${cons}`)
         .replace(/talent=[\d, ]+\d/, `talent=${tal.join(",")}`),
     );
@@ -108,6 +114,67 @@
     const v = ids.map((id) => [id, median(rows.map((r) => r[id] / r[ref]))]);
     v.sort((a, b) => b[1] - a[1]);
     return v.map(([id, x]) => [id, Math.round((x / v[0][1]) * 1000) / 10]);
+  }
+
+  /** Quanto cada opção rende a mais que `ref`, em % (mediana dos times). */
+  const gains = (rows, ref) =>
+    Object.fromEntries(
+      Object.keys(rows[0] || {})
+        .filter((id) => rows.every((r) => r[id] > 0 && r[ref] > 0))
+        .map((id) => [id, (median(rows.map((r) => r[id] / r[ref])) - 1) * 100]),
+    );
+  const plus = (a, b, q = 1) => {
+    const t = { ...a };
+    for (const k in b) t[k] = Math.max(0, (t[k] || 0) + q * b[k]);
+    return t;
+  };
+
+  // ---------- qual peça trocar ----------
+  const USEFUL = [
+    "critRate_",
+    "critDMG_",
+    "atk_",
+    "enerRech_",
+    "eleMas",
+    "hp_",
+    "def_",
+  ];
+  /** Primeiro: dois aumentos médios de cada subatributo. `avg`: { k: valor } */
+  const rollOptions = (stats, avg) => [
+    { id: "base", stats },
+    ...USEFUL.map((k) => ({ id: k, stats: plus(stats, { [k]: avg[k] * 2 }) })),
+  ];
+  /**
+   * Depois: cada peça trocada por uma boa, do mesmo set, no nível máximo: seis
+   * aumentos úteis (3, 2 e 1) nos subatributos que mais rendem, com o mesmo
+   * atributo principal ou com o melhor dos outros.
+   * `parts`: { slot: { main, value, subs: { k: valor } } } · `worth`: { k: % }
+   * `mains`: { slot: [[k, valor no máximo]] } · `el`: bônus do elemento
+   */
+  function pieceOptions(stats, parts, worth, mains, avg, el) {
+    const order = [...USEFUL].sort((a, b) => worth[b] - worth[a]);
+    const out = [];
+    for (const slot in parts) {
+      const x = parts[slot];
+      const rest = plus(plus(stats, { [x.main]: x.value }, -1), x.subs, -1);
+      const others = mains[slot]
+        .filter(([k]) => k !== x.main && (k in worth || k === el))
+        .sort(
+          ([a, va], [b, vb]) =>
+            (b === el) - (a === el) ||
+            (worth[b] * vb) / avg[b] - (worth[a] * va) / avg[a],
+        );
+      const same = mains[slot].find(([k]) => k === x.main);
+      for (const [k, v] of [same, others[0]].filter(Boolean)) {
+        const t = plus(rest, { [k]: v });
+        order
+          .filter((s) => s !== k)
+          .slice(0, 3)
+          .forEach((s, i) => (t[s] = (t[s] || 0) + avg[s] * (3 - i)));
+        out.push({ id: slot + ":" + k, stats: t });
+      }
+    }
+    return out;
   }
 
   // ---------- navegador ----------
@@ -178,5 +245,20 @@
     });
   }
 
-  return { PARAMS, good, line, build, jobsFor, rowsOf, rank, start, run };
+  return {
+    PARAMS,
+    USEFUL,
+    good,
+    line,
+    build,
+    jobsFor,
+    rowsOf,
+    rank,
+    gains,
+    plus,
+    rollOptions,
+    pieceOptions,
+    start,
+    run,
+  };
 });
