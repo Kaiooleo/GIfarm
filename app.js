@@ -1774,6 +1774,8 @@
           el: elOf(id),
           cons: (acc().have[id] || {}).cons || 0,
           wp: p.wp && p.wp.id,
+          crit: sheetOf(p).total.critRate_,
+          set: (L.setsOn(piecesOf(p)).find(([, n]) => n >= 4) || [])[0],
         };
       });
   const keyOf = (ids) => ids.map(simKey).sort().join();
@@ -1863,6 +1865,65 @@
           allTeams = null;
           throw e;
         }));
+  const RESON = {
+    PYRO: "ATQ +25%",
+    HYDRO: "Vida +25%",
+    CRYO: "Taxa Crítica +15% em inimigos congelados ou afetados por Cryo",
+    ELECTRO: "partículas Electro nas reações",
+    GEO: "com escudo, Dano +15% e RES Geo do inimigo −20%",
+    ANEMO: "recarga das Habilidades −5%",
+    DENDRO: "Proficiência +50, e até +50 nas reações",
+    ALL: "RES Elemental e Física +15%",
+  };
+  /** O que a ressonância soma a um atributo do painel. */
+  const resonOn = (k, base, on) =>
+    k === "hp" && on.includes("HYDRO")
+      ? base.hp * 0.25
+      : k === "atk" && on.includes("PYRO")
+        ? base.atk * 0.25
+        : k === "eleMas" && on.includes("DENDRO")
+          ? 50
+          : 0;
+  /** Taxa Crítica e os atributos com teto, com o que o time soma. */
+  function teamStats(me, team, on) {
+    const { total, base } = sheetOf(me.p);
+    const line = (k, v, goal, max, notes) =>
+      `<div><span>${esc(CH[me.id].n)}<small>${notes.filter(Boolean).join(" · ")}</small></span><b><em class="${Math.round(v * (L.isPct(k) ? 1000 : 1)) / (L.isPct(k) ? 10 : 1) >= goal ? "yes" : "not"}">${statText(k, v)}</em> / ${num(goal)}${max ? " a " + num(max) : ""}${L.isPct(k) ? "%" : ""}</b></div>`;
+    const rows = { crit: "", cap: "" };
+    const hit = L.goalFor(DB, goalsOf(me.p), "critRate_", me, team);
+    if (hit) {
+      const bonus = L.teamBonus(me, team);
+      const [, a, b] = hit.goal;
+      // a meta que a pessoa pôs à mão fica como está
+      const low = hit.goal[3] === "sua meta" ? a : L.critGoal(a, me, bonus);
+      const high = b ? L.critGoal(b, me, bonus) : 0;
+      const name = (x) =>
+        x === "res"
+          ? "Ressonância Cryo"
+          : x === "set"
+            ? setById(me.set).n
+            : CH[team.find((y) => y.k === x).id].n;
+      rows.crit = line(
+        "critRate_",
+        total.critRate_,
+        low,
+        high > low ? high : 0,
+        bonus.map(
+          (x) =>
+            `${name(x.from)} +${Math.round(x.v * 100)}%${x.sure ? "" : " em parte do tempo"}`,
+        ),
+      );
+    }
+    for (const [k, a, b, when, , cap] of goalsOf(me.p)) {
+      if (!cap || L.isPct(k)) continue;
+      const more = resonOn(k, base, on);
+      rows.cap += line(k, total[k] + more, a, b, [
+        STAT[k] + (/para o bônus máximo$/.test(when || "") ? "" : ` ${when}`),
+        more && `Ressonância +${statText(k, more)}`,
+      ]);
+    }
+    return rows;
+  }
   function teamCard(ids, n) {
     const team = crew(ids);
     const slots = [0, 1, 2, 3]
@@ -1885,6 +1946,16 @@
       })
       .join("");
     const full = team.length === 4;
+    const on = L.resonances(team);
+    const reson = on
+      .map(
+        (el) =>
+          `<div><span>${el === "ALL" ? "Quatro elementos" : EL[el] || el}<small>${RESON[el]}</small></span></div>`,
+      )
+      .join("");
+    const more = team.map((me) => teamStats(me, team, on));
+    const crit = more.map((x) => x.crit).join("");
+    const cap = more.map((x) => x.cap).join("");
     const can = full && readyAt.has(keyOf(ids));
     const old = full && calcs["time:" + keyOf(ids)];
     const res = old && old.sig === teamSig(ids) ? old : null;
@@ -1907,7 +1978,7 @@
               `<div class="tip">${face(id)}<div><p><b>${esc(CH[id].n)}</b></p>${res.mine.includes(id) ? "" : "<small>build padrão</small>"}<i class="meter" style="--w:${Math.round((d / res.team) * 100)}%"></i></div><strong>${Math.round((d / res.team) * 100)}%</strong></div>`,
           )
           .join("");
-    return `<article class="sheet team"><div class="slots">${slots}</div>${rows ? `<h3>Recarga de Energia</h3>${rows}` : ""}${act}${bars || ""}<div class="row"><button type="button" class="btn push" data-do="dropteam" data-v="${n}">Remover</button></div></article>`;
+    return `<article class="sheet team"><div class="slots">${slots}</div>${reson ? `<h3>Ressonância</h3>${reson}` : ""}${rows ? `<h3>Recarga de Energia</h3>${rows}` : ""}${crit ? `<h3>Taxa Crítica</h3>${crit}` : ""}${cap ? `<h3>Para o bônus máximo</h3>${cap}` : ""}${act}${bars || ""}<div class="row"><button type="button" class="btn push" data-do="dropteam" data-v="${n}">Remover</button></div></article>`;
   }
   function viewTimes() {
     const list = teamsOf();

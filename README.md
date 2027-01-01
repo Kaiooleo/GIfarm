@@ -84,6 +84,8 @@ Na tela Farm. Para quem está em Upando, com arma, cinco peças e dano próprio,
 
 Ficam em `teams` (listas de ids). A Recarga mostrada é a meta do guia cuja condição combina com o time (`goalFor`, em `logic.js`, lê o texto da condição: elementos, personagens, constelação e arma). Em branco, sem verde nem vermelho, quando nenhuma condição combina.
 
+A Taxa Crítica de cada um desconta o que o time dá (`teamBonus` e `critGoal`): a Ressonância Cryo, com os valores do gcsim, e as passivas e sets, com os textos da genshin-db. Os guias de quem é Cryo já contam com a ressonância, então ali ela não desconta de novo; o total nunca pede mais de 100%. O que dura menos de 10 s ou depende da reação aparece, mas não desconta. Nas metas "para o bônus máximo", a Vida, o ATQ e a Proficiência das ressonâncias somam. No dano simulado, ressonâncias e passivas são as do próprio gcsim.
+
 `calc/ready.js` lista os times prontos do gcsim, um por quarteto, e `calc/all.json` tem a rotação de cada um, sempre contra um inimigo; os dois vêm de `tools/pack-sim.js`. Quem não tem arma e cinco peças entra com o build padrão do arquivo e não aparece na ordenação por dano.
 
 ## Fases

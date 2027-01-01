@@ -2415,3 +2415,10 @@ nav a {
     padding-inline: 7px;
   }
 }
+@media (max-width: 480px) {
+  .team .slot {
+    padding-inline: 2px;
+    font-size: 12px;
+    letter-spacing: -0.02em;
+  }
+}

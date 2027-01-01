@@ -1177,3 +1177,29 @@ test("só a constelação e os talentos mudam em quem não tem o build", () => {
     (cfg.match(/add weapon/g) || []).length,
   );
 });
+
+test("ressonâncias, passivas e sets mudam a meta de Taxa Crítica", () => {
+  const who = (k, x) => ({ ...mate(k), crit: 0.5, ...x });
+  const goal = (n, team) => L.critGoal(n, team[0], L.teamBonus(team[0], team));
+  const [skirk, escoffier, furina, shenhe] = [
+    "skirk",
+    "escoffier",
+    "furina",
+    "shenhe",
+  ].map((k) => who(k));
+  assert.deepEqual(L.resonances([skirk, escoffier, furina]), []);
+  assert.deepEqual(L.resonances([skirk, escoffier, furina, shenhe]), ["CRYO"]);
+  assert.deepEqual(
+    L.resonances(["skirk", "furina", "bennett", "nahida"].map((k) => who(k))),
+    ["ALL"],
+  );
+  // o guia de quem é Cryo já conta com a ressonância; o da Furina não
+  assert.equal(goal(80, [skirk, escoffier, furina, shenhe]), 80);
+  assert.equal(goal(60, [furina, skirk, escoffier, shenhe]), 45);
+  // Herói Invernal em Congelamento: 40% do set e 15% da ressonância
+  const cold = who("skirk", { set: 14001 });
+  assert.equal(goal(80, [cold, escoffier, furina, shenhe]), 45);
+  // a Rosaria divide 15% da Taxa Crítica dela
+  const rosaria = who("rosaria", { crit: 0.8 });
+  assert.equal(goal(80, [skirk, rosaria, furina, escoffier]), 68);
+});

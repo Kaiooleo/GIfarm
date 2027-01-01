@@ -1108,6 +1108,75 @@
         ? { goal: all.find((g) => !g[4]) || all[0], sure: false }
         : null;
   }
+  /** Os elementos em ressonância; precisa do time completo. */
+  function resonances(team) {
+    if (team.length < 4) return [];
+    const n = {};
+    for (const x of team) n[x.el] = (n[x.el] || 0) + 1;
+    const on = Object.keys(n).filter((el) => n[el] >= 2);
+    return on.length ? on : ["ALL"];
+  }
+  // sets de 4 peças que dão Taxa Crítica a quem usa: o menor valor garantido,
+  // e o que muda com o time
+  const CRIT_SETS = {
+    14001: (has) => (!has("CRYO") ? 0 : has("HYDRO") ? 0.4 : 0.2),
+    15031: (has, k) => (k("furina") ? 0.36 : 0),
+    15038: () => 0.4,
+    15041: () => 0.15,
+    15046: () => 0.16,
+    15047: () => 0.16,
+    15049: () => 0.2,
+  };
+  /**
+   * O que o time soma à Taxa Crítica de `me`: [{ from, v, sure }].
+   * `from`: "res", "set" ou a chave de quem dá. `sure: false` é o que dura
+   * pouco ou depende da reação: aparece, mas não desconta da meta.
+   * `team`: { k, el, cons, crit (0 a 1), set (o de 4 peças) }
+   */
+  function teamBonus(me, team) {
+    const out = [];
+    const add = (from, v, sure = true) => v > 0 && out.push({ from, v, sure });
+    const has = (el) => team.some((x) => x.el === el);
+    // em Pyro e Electro, a própria reação tira o Cryo do inimigo
+    if (resonances(team).includes("CRYO"))
+      add("res", 0.15, me.el === "CRYO" || me.el === "HYDRO");
+    const set = CRIT_SETS[me.set];
+    if (set)
+      add(
+        "set",
+        set(has, (k) => team.some((x) => x.k === k)),
+      );
+    for (const x of team) {
+      if (x === me) {
+        if (x.k === "wanderer") add(x.k, has("CRYO") ? 0.2 : 0, false);
+        continue;
+      }
+      if (x.k === "rosaria") add(x.k, Math.min(0.15, 0.15 * x.crit));
+      if (x.k === "hutao") add(x.k, 0.12, false);
+      if (x.k === "mona" && x.cons >= 4) add(x.k, 0.15, false);
+      if (x.k === "illuga" && me.el === "GEO")
+        add(x.k, x.cons >= 6 ? 0.1 : 0.05);
+      if (x.k === "traveler" && x.el === "GEO" && x.cons >= 1) add(x.k, 0.1);
+      if (x.k === "xianyun" && me.k === "gaming") add(x.k, 0.04);
+    }
+    return out;
+  }
+  /**
+   * A meta de Taxa Crítica (em %) num time. Os guias de quem é Cryo já contam
+   * com a ressonância, e os de todos já contam com o set; o resto desconta. Com
+   * tudo somado, passar de 100% não serve para nada.
+   */
+  function critGoal(goal, me, bonus) {
+    const sure = bonus.filter((b) => b.sure);
+    const sum = (list) => list.reduce((n, b) => n + b.v * 100, 0);
+    const extra = sure.filter(
+      (b) => b.from !== "set" && !(b.from === "res" && me.el === "CRYO"),
+    );
+    return Math.max(
+      5,
+      Math.round(Math.min(goal - sum(extra), 100 - sum(sure))),
+    );
+  }
   /** O aumento médio de um subatributo de 5 estrelas. */
   const avgRoll = (ST, k) => subTable(ST, 5)[k].reduce((s, v) => s + v, 0) / 4;
   /** O atributo principal de uma peça de 5 estrelas no nível 20. */
@@ -1659,6 +1728,9 @@
     avgRoll,
     fitGoal,
     goalFor,
+    resonances,
+    teamBonus,
+    critGoal,
     maxMain,
     setsOf,
     farmSet,
