@@ -61,6 +61,7 @@ As metas de status (`goal`, em `tips.js`) vêm dos guias citados na aba. Recarga
 - **Condições:** nível 90, 5 estrelas em C0 e R1, 4 estrelas em C6 e R5, artefatos padrão. Para cada arma, areia, tiara e subatributos são reajustados. Todas as variações usam as mesmas sementes.
 - **Conferência:** na Navia, com o mesmo time do KQM, 10 de 12 armas ficaram a menos de 2 pontos do guia.
 - **Executável:** `tools/gcsim/main.go` é compilado dentro do repositório do gcsim (AGPL-3.0). A Kachina ainda não está no projeto: vem da proposta [#2697](https://github.com/genshinsim/gcsim/pull/2697). Só os números resultantes vão para o site.
+- **Anastasya e Vesna (estimadas):** o gcsim ainda não tem as duas, então `tools/gcsim/personagens.patch` traz uma versão própria, com a Aurora Prateada e o Legado Histórico. Multiplicadores, recargas, passivas e constelações vêm da genshin-db; partículas e aplicação de elemento, do [KQM TCL](https://library.keqingmains.com/characters/cryo/anastasya); a duração dos ataques da lança e o selo, do [TapTap](https://www.taptap.cn/moment/882234918409603758) e do [Prydwen](https://www.prydwen.gg/genshin-impact/characters/anastasya); a Essência da Espada, do [HoYoLAB](https://www.hoyolab.com/article/46796872). As outras animações são estimativas. Com elas 25% mais curtas ou mais longas, as armas mudaram até 3 pontos entre si e o dano, até 9%. O site mostra "estimado". Quando o gcsim lançar as dele, trocar.
 
 ### Calcular com os meus artefatos
 
@@ -70,7 +71,7 @@ O botão da aba Dicas roda o gcsim no próprio navegador, com os atributos das c
 - **O que é testado:** as 12 melhores armas do padrão, as dos guias e as que a pessoa tem, com o refinamento dela; depois os sets, com os mesmos status. São 15 lutas por time e as mesmas sementes.
 - **O que não muda:** nível 90 e o resto do time.
 - **Resultado:** fica em `genshin-farm:calc`, fora do backup, e só vale enquanto peças, arma, constelação e metas de talento forem as mesmas.
-- **Código do executável:** gcsim no commit `f5fcd806d62a716db6ea22f5fe4c5b8bdfa7e451`, com `tools/gcsim/kachina.patch` aplicado e os `.go` de `tools/gcsim` em `cmd/kaio` (AGPL-3.0). O comando está em `web.go`.
+- **Código do executável:** gcsim no commit `f5fcd806d62a716db6ea22f5fe4c5b8bdfa7e451`, com `tools/gcsim/personagens.patch` aplicado e os `.go` de `tools/gcsim` em `cmd/kaio` (AGPL-3.0). O comando está em `web.go`.
 
 - **Qual peça trocar primeiro:** só em quem é medido pelo próprio dano. O simulador mede quanto rende um aumento médio de cada subatributo; com isso, testa em cada posição uma peça com o mesmo atributo principal e subatributos bons, e os outros principais possíveis. O número é o melhor ganho da posição ("até").
 - **Metas batidas:** soma aos artefatos o que falta para cada meta principal e refaz a conta das armas.

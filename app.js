@@ -1924,6 +1924,8 @@
     }
     return rows;
   }
+  // simulados com uma versão própria, de tempos estimados, até o gcsim ter a dele
+  const ESTIMATED = ["anastasya", "vesna"];
   function teamCard(ids, n) {
     const team = crew(ids);
     const slots = [0, 1, 2, 3]
@@ -1970,7 +1972,7 @@
           : `<button type="button" class="btn" data-do="simteam" data-v="${n}" ${busy ? "disabled" : ""}>Simular o dano</button>`;
     const bars =
       res &&
-      `<h3>${num(res.team)} de dano por segundo</h3>` +
+      `<h3>${num(res.team)} de dano por segundo${team.some((x) => ESTIMATED.includes(simKey(x.id))) ? ", estimado" : ""}</h3>` +
         [...res.by]
           .sort((a, b) => b[1] - a[1])
           .map(
@@ -2165,6 +2167,7 @@
     const label = [
       own ? "Com os seus artefatos" : aim ? "Com as metas batidas" : "Simulado",
       sim && sim.by === "team" && "dano do time",
+      ESTIMATED.includes(simKey(p.id)) && "estimado",
     ]
       .filter(Boolean)
       .join(", ");

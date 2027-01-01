@@ -184,7 +184,7 @@
     const load = async () => {
       const res = await fetch(at + "gcsim.wasm.gz");
       if (!res.ok) throw new Error("download " + res.status);
-      const size = +res.headers.get("content-length") || 7.9e6;
+      const size = +res.headers.get("content-length") || 7.96e6;
       let got = 0;
       const parts = [];
       const from = res.body.getReader();
