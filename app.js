@@ -2893,6 +2893,18 @@
   const holders = (i, but) =>
     acc().plans.filter((p) => p.wp && p.wp.i === i && p.id !== but);
   const armText = (m) => `Nv. ${lvText(m.n, m.up)} · R${m.ref}`;
+  /** A arma como no inventário do jogo: refinamento e quem usa nos cantos. */
+  const armPic = (m) => {
+    const who = holders(m.i);
+    return `<div class="armpic">${weaponPic(weaponBy(m.id))}<b class="rf${m.ref === 5 ? " max" : ""}" role="img" aria-label="Refinamento ${m.ref}">${m.ref}</b>${
+      who.length
+        ? `<div class="who">${who
+            .slice(0, 2)
+            .map((p) => face(p.id))
+            .join("")}</div>`
+        : ""
+    }</div>`;
+  };
   const withWho = (i, but) => {
     const list = holders(i, but).map((p) => esc(CH[p.id].n));
     return list.length ? `com ${list.join(", ")}` : "";
@@ -2957,10 +2969,10 @@
         const w = weaponBy(m.id);
         return tile(
           w,
-          weaponPic(w),
+          armPic(m),
           w.n + " " + w.k,
           -m.i,
-          [armText(m), withWho(m.i)].filter(Boolean).join("<br />"),
+          "Nv. " + lvText(m.n, m.up),
         );
       });
       list = [5, 4, 3]
@@ -2998,7 +3010,7 @@
     const w = weaponBy(m.id);
     const who = withWho(i);
     open(`<div class="stack"><div class="row"><h2>${esc(w.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      <div class="row">${weaponPic(w)}<div>${stars(w.r)}${who ? `<p class="dim">${who}</p>` : ""}</div></div>
+      <div class="row">${armPic(m)}<div>${stars(w.r)}${who ? `<p class="dim">${who}</p>` : ""}</div></div>
       <fieldset><label>Nível<select data-mine="${i}:lv">${levelOptions({ from: m.n, up: m.up, to: 90 })}</select></label><label>Refinamento<select data-mine="${i}:ref">${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, m.ref)).join("")}</select></label></fieldset>
       ${who ? "" : `<div class="row"><button type="button" class="btn" data-do="droparm" data-v="${i}">Remover</button></div>`}</div>`);
   }
@@ -3315,8 +3327,7 @@
   function armRows() {
     const list = [...acc().arms].sort(byArm).map((m) => {
       const w = weaponBy(m.id);
-      const who = withWho(m.i);
-      return `<button type="button" data-do="arm" data-v="${m.i}">${weaponPic(w)}<span>${esc(w.n)}<small>${armText(m)}</small>${who ? `<small>${who}</small>` : ""}</span></button>`;
+      return `<button type="button" data-do="arm" data-v="${m.i}">${armPic(m)}<span>${esc(w.n)}<small>Nv. ${lvText(m.n, m.up)}</small></span></button>`;
     });
     return `<section><div class="row"><h2>${plural(list.length, "arma", "armas")}</h2><button type="button" class="btn push" data-do="addarm">Adicionar arma</button></div><div class="tiles">${list.join("")}</div></section>`;
   }
@@ -3356,7 +3367,7 @@
         )
           .map((n) => setPic(x, n))
           .join("")}</div>${setText(x)}`
-      : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${level}${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
+      : `<div class="top">${own ? armPic(own) : weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${level}${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
     $("look").innerHTML =
       `<div class="body">${body}</div>` +
       (kind === "piece" && at === now

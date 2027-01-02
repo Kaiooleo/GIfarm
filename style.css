@@ -975,7 +975,7 @@ button:disabled {
   gap: 14px;
   align-items: center;
 }
-.top > div:not(.ic) {
+.top > div:not(.ic, .armpic) {
   flex: 1;
 }
 .top h3,
@@ -1621,6 +1621,39 @@ dialog.wide {
 }
 .tiles .ic {
   width: 68px;
+}
+.armpic {
+  position: relative;
+  flex: none;
+}
+.armpic .rf {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: #2b2738d9;
+  color: #e6e1d8;
+  font-size: 13px;
+  line-height: 1;
+}
+.armpic .rf.max {
+  background: #a8622ee6;
+  color: #ffd75e;
+}
+.armpic .who {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  display: grid;
+  gap: 2px;
+}
+.armpic .av {
+  width: 28px;
+  border: 2px solid #e6e1d8;
 }
 .look {
   display: grid;
