@@ -690,16 +690,16 @@
   ];
   const tens = (n) => num(Math.round(n / 10) * 10);
   /** O que andou nos últimos dias: níveis, resina e o que entrou no estoque. */
-  function progressBox() {
+  function viewProgress() {
     const a = acc();
-    if (!a.plans.length) return "";
     const span = a.opt.span || 3;
     const x = L.progressOf(
       DB,
       a,
       L.addDays(L.gameDate(a.opt.server), 1 - span),
     );
-    if (!x) return "";
+    if (!x || !a.plans.length)
+      return '<div class="empty"><h2>Ninguém para acompanhar ainda</h2><a class="btn aslink" href="#inicio">Escolher personagem</a></div>';
     const at = (k, v) => (k[0] === "t" ? v : lvText(...v));
     const rows = x.rows
       .sort((p, q) => q.ups.length - p.ups.length || q.resin - p.resin)
@@ -723,17 +723,14 @@
       x.spent > 0 &&
         `<span><b>${num(x.spent)}</b> de resina marcada no plano</span>`,
     ].filter(Boolean);
-    return `<section class="progress"><div class="row"><h2>Progresso</h2><span class="dim">Desde ${dayMonth(x.since)}</span><div class="seg push" role="group" aria-label="Período">${SPANS.map(([n, t]) => `<button type="button" data-do="span" data-v="${n}" aria-pressed="${n === span}">${t}</button>`).join("")}</div></div>
+    return `<section class="progress"><div class="row"><h1>Progresso</h1><span class="dim">Desde ${dayMonth(x.since)}</span><div class="seg push" role="group" aria-label="Período">${SPANS.map(([n, t]) => `<button type="button" data-do="span" data-v="${n}" aria-pressed="${n === span}">${t}</button>`).join("")}</div></div>
       ${facts.length ? `<p class="facts">${facts.join("")}</p>` : ""}
-      ${rows.length ? `<div class="steps">${rows.join("")}</div>` : ""}
+      ${rows.length ? `<h2>Quem avançou</h2><div class="steps">${rows.join("")}</div>` : ""}
       ${
         gain.length
-          ? `<h3>Ganhou</h3><div class="ics gain">${gain
-              .slice(0, 14)
+          ? `<h2>Ganhou</h2><div class="ics gain">${gain
               .map(([id, n]) => icon(id, "+" + short(n)))
-              .join(
-                "",
-              )}${gain.length > 14 ? `<button type="button" class="btn" data-do="changes">+${gain.length - 14}</button>` : ""}</div>`
+              .join("")}</div>`
           : ""
       }
       ${facts.length || rows.length || gain.length ? "" : '<p class="dim">Nada mudou.</p>'}</section>`;
@@ -760,7 +757,6 @@
     return (
       backupNote() +
       `<div class="home">${top}</div>` +
-      progressBox() +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
         <select id="sort" aria-label="Ordenar">${options(
@@ -1064,7 +1060,7 @@
         : part === "art"
           ? partArt(p)
           : part === "tips"
-            ? partTips(p)
+            ? partTips(p) + teamBox(p)
             : partFarm(p, each[i], i)) +
       "</div>"
     );
@@ -1721,11 +1717,30 @@
       ...(tip.goal || []).filter(([k]) => !(k in mine)),
     ];
   }
+  /** O time escolhido para as metas dele, se ainda existe. */
+  const teamFor = (p) =>
+    p.use && teamsOf().find((t) => t.length > 1 && keyOf(t) === p.use);
+  /** As metas que valem agora: com um time escolhido, as que servem nele. */
+  function goalsNow(p) {
+    const all = goalsOf(p);
+    const ids = teamFor(p);
+    if (!ids) return all;
+    const team = crew(ids);
+    const me = team.find((x) => x.id === p.id);
+    if (!me) return all;
+    const er = L.goalFor(DB, all, "enerRech_", me, team);
+    const crit = critIn(all, me, team);
+    return [
+      er && [...er.goal.slice(0, 4), false],
+      crit && ["critRate_", crit.low, crit.high, crit.notes, false],
+      ...all.filter(([k]) => k !== "enerRech_" && k !== "critRate_"),
+    ].filter(Boolean);
+  }
   /** O que falta, em atributos, para bater as metas principais. */
   function toGoals(p, stats) {
     const { total } = sheetOf(p);
     const more = {};
-    for (const [k, a, , , extra] of goalsOf(p)) {
+    for (const [k, a, , , extra] of goalsNow(p)) {
       if (extra) continue;
       const lack = (L.isPct(k) ? a / 100 : a) - (total[k] || 0);
       if (lack > 0) more[k] = Math.max(more[k] || 0, lack);
@@ -1858,7 +1873,7 @@
       );
       if (!wp.length) throw new Error("sem resultado");
       const wps = wp.map(([k, v]) => [k, arms.find((x) => x.id === k).ref, v]);
-      const asked = JSON.stringify(goalsOf(p));
+      const asked = JSON.stringify(goalsNow(p));
       if (goal) {
         // quanto bater as metas muda, com a arma de agora
         const best = arms.find((x) => x.id === (me.wp ? me.wp[0] : wp[0][0]));
@@ -2068,8 +2083,8 @@
       : some;
   }
   const rankKey = "times";
-  /** Todos os times prontos em que os quatro já têm arma e cinco peças. */
-  const rankTeams = () =>
+  /** Os times prontos dele em que os quatro já têm arma e cinco peças. */
+  const rankTeams = (me) =>
     working(rankKey, async ({ pool }) => {
       const all = await loadTeams();
       const has = new Map(
@@ -2077,9 +2092,10 @@
           .plans.filter(fullSet)
           .map((p) => [simKey(p.id), ownBuild(p)]),
       );
-      const jobs = READY.filter(([key]) =>
-        key.split(",").every((k) => has.has(k)),
-      ).map(([key]) => {
+      const jobs = READY.filter(([key]) => {
+        const ks = key.split(",");
+        return ks.includes(me) && ks.every((k) => has.has(k));
+      }).map(([key]) => {
         const { cfg, names, ks } = all[key];
         return {
           id: key,
@@ -2089,11 +2105,9 @@
         };
       });
       const out = await CALC.run(pool, jobs, (x) => step("Calculando", x));
-      calcs[rankKey] = Object.fromEntries(
-        Object.entries(out)
-          .filter(([, x]) => !x.err && x.team > 0)
-          .map(([key, x]) => [key, Math.round(x.team)]),
-      );
+      calcs[rankKey] = Object.assign({}, calcs[rankKey]);
+      for (const [key, x] of Object.entries(out))
+        if (!x.err && x.team > 0) calcs[rankKey][key] = Math.round(x.team);
       keep();
     });
   const simTeam = (n) =>
@@ -2153,36 +2167,43 @@
         : k === "eleMas" && on.includes("DENDRO")
           ? 50
           : 0;
+  /** A meta de Taxa Crítica, já sem o que o time dá. */
+  function critIn(goals, me, team) {
+    const hit = L.goalFor(DB, goals, "critRate_", me, team);
+    if (!hit) return null;
+    const bonus = L.teamBonus(me, team);
+    const [, a, b] = hit.goal;
+    // a meta que a pessoa pôs à mão fica como está
+    const low = hit.goal[3] === "sua meta" ? a : L.critGoal(a, me, bonus);
+    const high = b ? L.critGoal(b, me, bonus) : 0;
+    const name = (x) =>
+      x === "res"
+        ? "Ressonância Cryo"
+        : x === "set"
+          ? setById(me.set).n
+          : CH[team.find((y) => y.k === x).id].n;
+    return {
+      low,
+      high: high > low ? high : 0,
+      notes: bonus
+        .map(
+          (x) =>
+            `${name(x.from)} +${Math.round(x.v * 100)}%${x.sure ? "" : " em parte do tempo"}`,
+        )
+        .join(" · "),
+    };
+  }
   /** Taxa Crítica e os atributos com teto, com o que o time soma. */
   function teamStats(me, team, on) {
     const { total, base } = sheetOf(me.p);
     const line = (k, v, goal, max, notes) =>
       `<div><span>${esc(CH[me.id].n)}<small>${notes.filter(Boolean).join(" · ")}</small></span><b><em class="${Math.round(v * (L.isPct(k) ? 1000 : 1)) / (L.isPct(k) ? 10 : 1) >= goal ? "yes" : "not"}">${statText(k, v)}</em> / ${num(goal)}${max ? " a " + num(max) : ""}${L.isPct(k) ? "%" : ""}</b></div>`;
     const rows = { crit: "", cap: "" };
-    const hit = L.goalFor(DB, goalsOf(me.p), "critRate_", me, team);
-    if (hit) {
-      const bonus = L.teamBonus(me, team);
-      const [, a, b] = hit.goal;
-      // a meta que a pessoa pôs à mão fica como está
-      const low = hit.goal[3] === "sua meta" ? a : L.critGoal(a, me, bonus);
-      const high = b ? L.critGoal(b, me, bonus) : 0;
-      const name = (x) =>
-        x === "res"
-          ? "Ressonância Cryo"
-          : x === "set"
-            ? setById(me.set).n
-            : CH[team.find((y) => y.k === x).id].n;
-      rows.crit = line(
-        "critRate_",
-        total.critRate_,
-        low,
-        high > low ? high : 0,
-        bonus.map(
-          (x) =>
-            `${name(x.from)} +${Math.round(x.v * 100)}%${x.sure ? "" : " em parte do tempo"}`,
-        ),
-      );
-    }
+    const hit = critIn(goalsOf(me.p), me, team);
+    if (hit)
+      rows.crit = line("critRate_", total.critRate_, hit.low, hit.high, [
+        hit.notes,
+      ]);
     for (const [k, a, b, when, , cap] of goalsOf(me.p)) {
       if (!cap || L.isPct(k)) continue;
       const more = resonOn(k, base, on);
@@ -2195,7 +2216,7 @@
   }
   // simulados com uma versão própria, de tempos estimados, até o gcsim ter a dele
   const ESTIMATED = ["anastasya", "vesna"];
-  function teamCard(ids, n) {
+  function teamCard(ids, n, p) {
     const team = crew(ids);
     const slots = [0, 1, 2, 3]
       .map((i) => {
@@ -2249,49 +2270,49 @@
               `<div class="tip">${face(id)}<div><p><b>${esc(CH[id].n)}</b></p>${res.mine.includes(id) ? "" : "<small>build padrão</small>"}<i class="meter" style="--w:${Math.round((d / res.team) * 100)}%"></i></div><strong>${Math.round((d / res.team) * 100)}%</strong></div>`,
           )
           .join("");
-    return `<article class="sheet team"><div class="slots">${slots}</div>${reson ? `<h3>Ressonância</h3>${reson}` : ""}${rows ? `<h3>Recarga de Energia</h3>${rows}` : ""}${crit ? `<h3>Taxa Crítica</h3>${crit}` : ""}${cap ? `<h3>Para o bônus máximo</h3>${cap}` : ""}${act}${bars || ""}<div class="row"><button type="button" class="btn push" data-do="dropteam" data-v="${n}">Remover</button></div></article>`;
+    return `<article class="sheet team"><div class="slots">${slots}</div>${reson ? `<h3>Ressonância</h3>${reson}` : ""}${rows ? `<h3>Recarga de Energia</h3>${rows}` : ""}${crit ? `<h3>Taxa Crítica</h3>${crit}` : ""}${cap ? `<h3>Para o bônus máximo</h3>${cap}` : ""}${act}${bars || ""}<div class="row">${ids.length > 1 ? `<button type="button" class="btn toggle" data-do="useteam" data-v="${n}:${p.id}" aria-pressed="${p.use === keyOf(ids)}">Usar nas metas</button>` : ""}<button type="button" class="btn push" data-do="dropteam" data-v="${n}">Remover</button></div></article>`;
   }
-  function viewTimes() {
-    const list = teamsOf();
-    const open = list.find((t) => t.length && t.length < 4) || [];
-    const need = open.map(simKey);
-    const have = new Map(acc().plans.map((p) => [simKey(p.id), p.id]));
-    const made = new Set(list.map(keyOf));
-    const mine = calcs[rankKey];
-    const ready = READY.filter(([key]) => {
+  /** Os times de um personagem, nas Dicas: os da pessoa e os prontos. */
+  function teamBox(p) {
+    const me = simKey(p.id);
+    const list = teamsOf()
+      .map((ids, n) => [ids, n])
+      .filter(([ids]) => ids.includes(p.id))
+      .sort(([a], [b]) => (keyOf(b) === p.use) - (keyOf(a) === p.use));
+    const open = (list.find(([t]) => t.length < 4) || [[]])[0];
+    const need = [me, ...open.map(simKey)];
+    const have = new Map(acc().plans.map((x) => [simKey(x.id), x.id]));
+    const made = new Set(list.map(([ids]) => keyOf(ids)));
+    const mine = calcs[rankKey] || {};
+    const all = READY.filter(([key]) => {
       const ks = key.split(",");
       return (
         !made.has(key) &&
         ks.every((k) => have.has(k)) &&
         need.every((k) => ks.includes(k))
       );
-    })
-      .sort(([a], [b]) => (mine ? (mine[b] || 0) - (mine[a] || 0) : 0))
-      .slice(0, 12)
+    });
+    const ready = all
+      .sort(([a], [b]) => (mine[b] || 0) - (mine[a] || 0))
+      .slice(0, 9)
       .map(([key]) => {
-        const dps = mine && mine[key];
         const ids = key.split(",").map((k) => have.get(k));
-        return `<button type="button" class="pickteam" data-do="addteam" data-v="${ids.join()}"><span>${ids.map(face).join("")}</span><small>${ids.map((id) => esc(CH[id].n)).join(", ")}</small>${dps ? `<b>${num(dps)}</b>` : ""}</button>`;
+        return `<button type="button" class="pickteam" data-do="addteam" data-v="${p.id}:${ids.join()}"><span>${ids.map(face).join("")}</span><small>${ids.map((id) => esc(CH[id].n)).join(", ")}</small>${mine[key] ? `<b>${num(mine[key])}</b>` : ""}</button>`;
       })
       .join("");
     return (
-      `<div class="row"><h1>Times</h1><button type="button" class="btn main push" data-do="newteam">Novo time</button></div>` +
+      `<section><div class="row"><h2>Times</h2><button type="button" class="btn push" data-do="newteam" data-v="${p.id}">Novo time</button></div>` +
       (list.length
-        ? `<div class="tips teams">${list.map(teamCard).join("")}</div>`
+        ? `<div class="tips teams">${list.map(([ids, n]) => teamCard(ids, n, p)).join("")}</div>`
         : "") +
-      section(
-        need.length
-          ? "Times prontos com quem você escolheu"
-          : "Times prontos com os seus personagens",
-        ready
-          ? `${
-              busy && busy.id === rankKey
-                ? `<div class="sheet"><div class="calc" data-calc="${rankKey}" role="status">${calcBar()}</div></div>`
-                : ""
-            }<div class="ready">${ready}</div>`
-          : '<p class="dim">Nenhum com esse grupo.</p>',
-        `<button type="button" class="btn push" data-do="rankteams" ${busy ? "disabled" : ""}>${mine ? "Calcular de novo" : "Ordenar pelo dano dos meus builds"}</button>`,
-      )
+      (ready
+        ? `<div class="row"><h3>${open.length > 1 ? "Prontos com quem você escolheu" : "Prontos"}</h3><button type="button" class="btn push" data-do="rankteams" data-v="${me}" ${busy ? "disabled" : ""}>${all.some(([k]) => mine[k]) ? "Calcular de novo" : "Ordenar pelo dano dos meus builds"}</button></div>${
+            busy && busy.id === rankKey
+              ? `<div class="sheet"><div class="calc" data-calc="${rankKey}" role="status">${calcBar()}</div></div>`
+              : ""
+          }<div class="ready">${ready}</div>`
+        : "") +
+      "</section>"
     );
   }
   function openSlot(v) {
@@ -2320,13 +2341,19 @@
     const any = Object.keys(piecesOf(p)).length;
     // mínimo: Recarga, Taxa Crítica e limites do kit; o resto é referência
     const edit = goalEdit === p.id;
-    const asks = goalsOf(p);
+    const asks = edit ? goalsOf(p) : goalsNow(p);
+    const ids = !edit && teamFor(p);
+    const reson = ids ? L.resonances(crew(ids)) : [];
     const goalRows = (min) =>
       asks
         .filter(([k, , , , , cap]) => min === (cap || /^(ener|critR)/.test(k)))
         .map(([k, a, b, when, extra]) => {
-          const v = total[k] || 0;
+          const more = resonOn(k, sheetOf(p).base, reson);
+          const v = (total[k] || 0) + more;
           const unit = L.isPct(k) ? "%" : "";
+          when = [when, more && `Ressonância +${statText(k, more)}`]
+            .filter(Boolean)
+            .join(" · ");
           // a ficha mostra uma casa: 109,96% já aparece como 110%
           const ok = Math.round(v * (unit ? 1000 : 10)) / 10 >= a;
           const goal = num(a) + (b ? " a " + num(b) : "") + unit;
@@ -2542,7 +2569,15 @@
         box("Sets" + guide, list(sets(tip.set), 3), est("set"))
       : "";
     const main =
-      box("Metas", goals + tools, any < 5 ? `${any} de 5 artefatos` : "") +
+      box(
+        "Metas",
+        goals + tools,
+        any < 5
+          ? `${any} de 5 artefatos`
+          : !edit && teamFor(p)
+            ? "No time escolhido"
+            : "",
+      ) +
       (tals
         ? box("Talentos", tals, lv ? "" : est("order", "Prioridade"))
         : "") +
@@ -3413,7 +3448,7 @@
   const VIEWS = {
     inicio: viewHome,
     farm: viewFarm,
-    times: viewTimes,
+    progresso: viewProgress,
     falta: viewMissing,
     estoque: viewStock,
   };
@@ -3573,7 +3608,7 @@
     mine: (v) => {
       const [m, id] = v.split(":");
       const c = calcs[slotOf(acc().plans[idx(+id)])];
-      const asked = JSON.stringify(goalsOf(acc().plans[idx(+id)]));
+      const asked = JSON.stringify(goalsNow(acc().plans[idx(+id)]));
       if (m === "goal" && !(c.goal && c.goal.asked === asked))
         return calculate(+id, true);
       mode = m;
@@ -3593,31 +3628,56 @@
       draw();
     },
     resetgoal: (v) => change((a) => delete a.plans[idx(+v)].goal),
-    newteam: () => change((a) => (a.teams = [[], ...(a.teams || [])])),
+    newteam: (v) =>
+      change((a) => {
+        a.teams = [[+v], ...(a.teams || [])];
+      }),
+    useteam: (v) => {
+      const [n, id] = v.split(":").map(Number);
+      change((a) => {
+        const p = a.plans[idx(id)];
+        const key = keyOf(a.teams[n]);
+        if (p.use === key) delete p.use;
+        else p.use = key;
+      });
+    },
     addteam: (v) =>
       change((a) => {
-        const ids = v.split(",").map(Number);
+        const [me, rest] = v.split(":");
+        const ids = rest.split(",").map(Number);
         const list = a.teams || [];
-        const at = list.findIndex((t) => t.length && t.length < 4);
-        if (at >= 0 && list[at].every((id) => ids.includes(id)))
+        const at = list.findIndex(
+          (t) =>
+            t.length < 4 &&
+            t.includes(+me) &&
+            t.every((id) => ids.includes(id)),
+        );
+        if (at >= 0)
           list[at] = [
             ...list[at],
             ...ids.filter((id) => !list[at].includes(id)),
           ];
         else list.unshift(ids);
         a.teams = list;
+        // o primeiro time escolhido já vale para as metas
+        const p = a.plans[idx(+me)];
+        if (!teamFor(p)) p.use = keyOf(ids);
       }),
     dropteam: (v) => change((a) => a.teams.splice(+v, 1), "Time removido"),
     simteam: (v) => simTeam(+v),
-    rankteams: () => rankTeams(),
+    rankteams: (v) => rankTeams(v),
     slot: (v) => openSlot(v),
     putslot: (v) => {
       const [n, i, id] = v.split(":").map(Number);
       dlg.close();
       change((a) => {
         const t = a.teams[n];
+        const old = keyOf(t);
         if (id) t[Math.min(i, t.length)] = id;
         else t.splice(i, 1);
+        // quem usava este time nas metas continua com ele
+        for (const p of a.plans) if (p.use === old) p.use = keyOf(t);
+        if (!t.length) a.teams.splice(n, 1);
       });
     },
     later7: () => {

@@ -103,7 +103,7 @@ Na tela Farm. Para quem está em Upando, com arma, cinco peças e dano próprio,
 
 ### Times
 
-Ficam em `teams` (listas de ids). A Recarga mostrada é a meta do guia cuja condição combina com o time (`goalFor`, em `logic.js`, lê o texto da condição: elementos, personagens, constelação e arma). Em branco, sem verde nem vermelho, quando nenhuma condição combina.
+Ficam nas Dicas de cada personagem e em `teams` (listas de ids). O time marcado em "Usar nas metas" (`plans[].use`, a chave do quarteto) troca a Recarga e a Taxa Crítica da ficha pelas que servem nele (`goalsNow`). A Recarga mostrada é a meta do guia cuja condição combina com o time (`goalFor`, em `logic.js`, lê o texto da condição: elementos, personagens, constelação e arma). Em branco, sem verde nem vermelho, quando nenhuma condição combina.
 
 A Taxa Crítica de cada um desconta o que o time dá (`teamBonus` e `critGoal`): a Ressonância Cryo, com os valores do gcsim, e as passivas e sets, com os textos da genshin-db. Os guias de quem é Cryo já contam com a ressonância, então ali ela não desconta de novo; o total nunca pede mais de 100%. O que dura menos de 10 s ou depende da reação aparece, mas não desconta. Nas metas "para o bônus máximo", a Vida, o ATQ e a Proficiência das ressonâncias somam. No dano simulado, ressonâncias e passivas são as do próprio gcsim.
 
@@ -143,7 +143,7 @@ Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock
 
 ## Progresso
 
-No começo de cada dia do servidor, `markDay` guarda um retrato em `hist` (31 dias): os níveis, o estoque, se mudou, e a resina do plano marcada como feita no dia. O Início compara o de hoje, 3, 7 ou 30 dias atrás com agora (`progressOf`), com as metas atuais nos dois lados, para mudar uma meta não parecer progresso. Os materiais ganhos vêm das leituras importadas (`log`).
+No começo de cada dia do servidor, `markDay` guarda um retrato em `hist` (31 dias): os níveis, o estoque, se mudou, e a resina do plano marcada como feita no dia. A aba Progresso compara o de hoje, 3, 7 ou 30 dias atrás com agora (`progressOf`), com as metas atuais nos dois lados, para mudar uma meta não parecer progresso. Os materiais ganhos vêm das leituras importadas (`log`).
 
 ## Dados salvos
 

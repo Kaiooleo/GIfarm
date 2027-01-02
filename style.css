@@ -1231,15 +1231,16 @@ button:disabled {
   gap: 4px 20px;
   margin: 0 0 12px;
 }
-.progress h3 {
-  margin: 14px 0 8px;
+.progress h2 {
+  margin: 28px 0 10px;
+}
+.progress .gain .ic b {
+  color: var(--ok);
 }
 .steps {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 8px;
-  max-height: 260px;
-  overflow: auto;
 }
 .step {
   display: grid;
@@ -2477,8 +2478,16 @@ dialog ol {
 .tips.teams {
   margin-top: 16px;
 }
-.tips.teams + section {
+.tips + section {
   margin-top: 40px;
+}
+.tips.teams + .row {
+  margin-top: 24px;
+}
+.toggle[aria-pressed="true"] {
+  background: var(--el);
+  border-color: var(--el);
+  color: #12141a;
 }
 .ready,
 .tips.one {
