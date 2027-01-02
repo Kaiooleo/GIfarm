@@ -27,6 +27,7 @@ type out struct {
 	Team  float64 `json:"team"`
 	SD    float64 `json:"sd"`
 	Ms    int64   `json:"ms"`
+	Field float64 `json:"field"` // parte do tempo em campo
 	Warn  bool    `json:"er,omitempty"`
 	Fails any     `json:"-"`
 }
@@ -62,6 +63,16 @@ func one(j job) (o out) {
 	if j.Char < len(d) {
 		o.Char = d[j.Char].GetMean()
 		o.SD = d[j.Char].GetSD()
+	}
+	all := 0.0
+	for i, x := range s.GetFieldTime() {
+		all += x.GetMean()
+		if i == j.Char {
+			o.Field = x.GetMean()
+		}
+	}
+	if all > 0 {
+		o.Field /= all
 	}
 	o.Ms = time.Since(t).Milliseconds()
 	return

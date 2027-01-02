@@ -1089,6 +1089,17 @@ test("simulações: armas e sets existem, do melhor (100) ao pior", () => {
   }
 });
 
+test("em campo ou fora de campo: a Columbina muda de set", () => {
+  const SIM = require("../sim.js");
+  const s = SIM.columbina;
+  assert.deepEqual([s.role, s.alt.role], ["off", "on"]);
+  // Serenata das Estrelas e da Lua fora; Noite da Revelação do Céu em campo
+  assert.deepEqual(s.set[0][0], [15043]);
+  assert.deepEqual(s.alt.set[0][0], [15041]);
+  for (const x of Object.values(SIM).filter((x) => x.alt))
+    for (const t of ["wp", "set"]) assert.equal(x.alt[t][0][1], 100);
+});
+
 test("talentos recomendados: personagem existe e níveis de 1 a 10", () => {
   const { lv, src } = require("../talents.js");
   assert.match(src[1], /^https:/);
@@ -1104,7 +1115,10 @@ test("conta com os artefatos: troca só o personagem e junta os times", () => {
   const C = require("../calc/calc.js");
   const T = require("../calc/teams.json");
   const SIM = require("../sim.js");
-  assert.deepEqual(Object.keys(T.by).sort(), Object.keys(SIM).sort());
+  const keys = Object.entries(SIM).flatMap(([k, s]) =>
+    s.alt ? [k, `${k}@${s.alt.role}`] : [k],
+  );
+  assert.deepEqual(Object.keys(T.by).sort(), keys.sort());
   for (const { teams } of Object.values(T.by))
     for (const [f, name] of teams)
       assert.match(T.teams[f], new RegExp(`^${name}\\s+char\\s`, "m"));

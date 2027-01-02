@@ -226,16 +226,21 @@ const setOf = (cfg, name) =>
  * Só times em que ele joga como os guias mandam: com o set recomendado e, se
  * não houver nenhum assim, com um dos três primeiros. Sem guia, todos.
  */
-function usual(list, k) {
+function usual(list, k, role) {
   const tip = TIPS[k];
-  const sets = ((tip && tip.set) || []).map(([ids]) =>
-    [...ids].sort().join("+"),
-  );
+  // "em campo" na dica de um set diz para qual dos dois jeitos ele é
+  const fits = (when) =>
+    !role || /em campo/.test(when || "") === (role === "on");
+  const all = (tip && tip.set) || [];
+  const mine = all.some((x) => /em campo/.test(x[2] || ""))
+    ? all.filter((x) => fits(x[2]))
+    : all;
+  const sets = mine.map(([ids]) => [...ids].sort().join("+"));
   for (const n of [1, 3]) {
     const some = list.filter((t) =>
       sets.slice(0, n).includes(setOf(t.cfg, t.names[t.ks.indexOf(k)])),
     );
-    if (some.length) return some;
+    if (some.length) return Object.assign(some, { known: true });
   }
   return list;
 }
@@ -254,7 +259,8 @@ const base = fs.existsSync(baseFile)
 const jobs = [];
 for (const t of teams)
   t.names.forEach((n, i) => {
-    if (t.ks[i] && !base[t.f + "|" + t.ks[i]])
+    const b = base[t.f + "|" + t.ks[i]];
+    if (t.ks[i] && !(b && (b.err || b.field !== undefined)))
       jobs.push({
         id: t.f + "|" + t.ks[i],
         cfg: build(t, n, charOf(t.ks[i]), {}),
@@ -273,8 +279,21 @@ const TWO = [
 ];
 const all = [...new Set(teams.flatMap((t) => t.ks).filter(Boolean))].sort();
 const only = process.env.SO ? process.env.SO.split(",") : all;
-for (const k of only) {
-  const file = path.join(TMP, k.replace(":", "_") + ".json");
+/**
+ * Quem é jogado dos dois jeitos tem duas contas: em campo (40% do tempo e 20%
+ * do dano do time, no mínimo) e fora de campo (menos de 25% do tempo).
+ */
+const ROLE = {
+  on: (t) => t.r.field >= 0.4 && t.r.char / t.r.team >= 0.2,
+  off: (t) => t.r.field < 0.25,
+};
+for (const [k, role] of only.flatMap((k) =>
+  [undefined, "on", "off"].map((r) => [k, r]),
+)) {
+  const file = path.join(
+    TMP,
+    k.replace(":", "_") + (role ? "@" + role : "") + ".json",
+  );
   const c = charOf(k);
   const all = teams
     .filter((t) => t.ks.includes(k) && t.names.length === 4)
@@ -282,7 +301,17 @@ for (const k of only) {
     .filter((t) => t.r && !t.r.err && t.r.team > 0)
     .sort((x, y) => y.r.team - x.r.team);
   if (!all.length) continue;
-  const mine = usual(all, k);
+  // só se os dois jeitos tiverem dois times com um set dos guias
+  if (
+    role &&
+    !["on", "off"].every((r) => {
+      const list = all.filter(ROLE[r]);
+      const some = usual(list, k, r);
+      return some.known && some.length >= 2;
+    })
+  )
+    continue;
+  const mine = usual(role ? all.filter(ROLE[role]) : all, k, role);
   // dano próprio quando ele responde por boa parte do time; senão, o do time
   const share = median(mine.map((t) => t.r.char / t.r.team));
   const metric = share >= 0.2 ? "char" : "team";
@@ -320,7 +349,7 @@ for (const k of only) {
   const ws = DB.weapons.filter(
     (w) => w.w === c.w && w.r >= 3 && !SKIP.includes(w.k),
   );
-  const res = { k, metric, share, teams: [] };
+  const res = { k, role, metric, share, teams: [] };
   for (const t of pick) {
     t.metric = metric;
     const wp = contest(
@@ -352,6 +381,7 @@ for (const k of only) {
   console.log(
     new Date().toISOString().slice(11, 19),
     k,
+    role || "",
     metric,
     share.toFixed(2),
     res.teams.length,

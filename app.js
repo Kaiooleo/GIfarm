@@ -1591,11 +1591,24 @@
     }
   })();
   const simKey = (id) => (CH[id].vars ? CH[id].k + ":" + elOf(id) : CH[id].k);
+  /**
+   * A conta de um personagem. Quem é jogado em campo e fora de campo tem duas
+   * (`alt` é a outra): vale a que a pessoa escolheu.
+   */
+  const simId = (p) => {
+    const key = simKey(p.id);
+    const s = SIM[key];
+    return s && s.alt && p.role === s.alt.role ? key + "@" + p.role : key;
+  };
+  const simOf = (p) => {
+    const s = SIM[simKey(p.id)];
+    return s && simId(p).includes("@") ? s.alt : s;
+  };
   /** O que muda a conta: se algo aqui mudar, o resultado guardado não vale. */
   function calcInput(p) {
     const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
     return {
-      key: simKey(p.id),
+      key: simId(p),
       cons: (acc().have[p.id] || {}).cons || 0,
       // a meta de cada talento; as constelações entram pelo próprio gcsim
       tal: [0, 1, 2].map((k) => Math.max(1, ...((p.tal && p.tal[k]) || [9]))),
@@ -1605,6 +1618,10 @@
       v: 2,
     };
   }
+  const simBy = (key) => {
+    const [k, role] = key.split("@");
+    return role ? SIM[k].alt : SIM[k];
+  };
   const keep = () => {
     try {
       localStorage.setItem(MINE, JSON.stringify(calcs));
@@ -1654,8 +1671,13 @@
       step(x < 1 ? "Baixando o simulador" : "Abrindo o simulador", x),
     );
   let goalEdit = 0; // de quem as metas estão em edição
+  /** Cada jeito de jogar guarda o próprio resultado. */
+  const slotOf = (p) => {
+    const role = simId(p).split("@")[1];
+    return role ? p.id + "@" + role : String(p.id);
+  };
   const calcOf = (p) => {
-    const c = calcs[p.id];
+    const c = calcs[slotOf(p)];
     return c && c.sig === JSON.stringify(calcInput(p)) ? c : null;
   };
   /** Armas: as melhores do padrão, as dos guias e as que a pessoa já tem. */
@@ -1666,7 +1688,7 @@
       if (w) own[w.k] = Math.max(own[w.k] || 1, q.wp.ref || 1);
     }
     const tip = TIPS[me.key];
-    const tested = SIM[me.key].wp.map((x) => x[0]);
+    const tested = simBy(me.key).wp.map((x) => x[0]);
     const list = new Set([
       ...(me.wp ? [me.wp[0]] : []),
       ...tested.slice(0, 12),
@@ -1694,7 +1716,7 @@
     const at = half ? "half" : id(now);
     const list = new Map([[at, { ids: now, half, sets: me.on.map(setArg) }]]);
     for (const [ids] of [
-      ...SIM[me.key].set.slice(0, 6),
+      ...simBy(me.key).set.slice(0, 6),
       ...(tip ? tip.set : []),
     ])
       if (!list.has(id(ids)))
@@ -1772,7 +1794,10 @@
           1,
         );
         const gain = CALC.gains(pair, "base").goal;
-        calcs[id] = { ...calcs[id], goal: { asked, wp: wps, gain } };
+        calcs[slotOf(p)] = {
+          ...calcs[slotOf(p)],
+          goal: { asked, wp: wps, gain },
+        };
         mode = "goal";
         return keep();
       }
@@ -1815,7 +1840,7 @@
         }
         out.swap = Object.values(top).sort((a, b) => b[1] - a[1]);
       }
-      calcs[id] = out;
+      calcs[slotOf(p)] = out;
       mode = "own";
       keep();
     });
@@ -1825,16 +1850,17 @@
   const openGoals = (p, r) =>
     L.goalsOf(DB, p, r, acc().opt.wl).filter((g) => g.step);
   const goalAt = (p, k) =>
-    k[0] === "t"
+    (k[0] === "t"
       ? p.tal[+k[1]].join()
-      : [p[k].from, !!p[k].up, p[k].to, !!p[k].toUp].join();
+      : [p[k].from, !!p[k].up, p[k].to, !!p[k].toUp].join()) +
+    (p.role ? "@" + p.role : "");
   const lvOf = (n, up) => `${n}/${capOf(n, up)}`;
   const weigh = () =>
     working(gainKey, async ({ teams, pool }) => {
       const jobs = [];
       const own = [];
       acc().plans.forEach((p, i) => {
-        const by = teams.by[simKey(p.id)];
+        const by = teams.by[simId(p)];
         if (p.off || !by || by.metric !== "char") return;
         const me = calcInput(p);
         if (!me.wp || Object.keys(piecesOf(p)).length < 5) return;
@@ -2207,7 +2233,7 @@
     // o Viajante tem um guia por elemento
     const key = simKey(p.id);
     const tip = TIPS[key];
-    const sim = SIM[key];
+    const sim = simOf(p);
     const lv = TALENTS.lv[key];
     if (!tip && !sim && !lv) return `<p class="dim">Ainda sem dicas.</p>`;
     const { total } = sheetOf(p);
@@ -2339,6 +2365,10 @@
     const now = own ? "own" : aim ? "goal" : "std";
     const flip = (m, n) =>
       `<button type="button" data-do="mine" data-v="${m}:${p.id}" aria-pressed="${m === now}">${n}</button>`;
+    const both = SIM[key] && SIM[key].alt;
+    const roles = both
+      ? `<div class="seg" role="group" aria-label="Como você joga">${["on", "off"].map((r) => `<button type="button" data-do="role" data-v="${p.id}:${r}" aria-pressed="${r === sim.role}" ${busy ? "disabled" : ""}>${r === "on" ? "Em campo" : "Fora de campo"}</button>`).join("")}</div>`
+      : "";
     const calc =
       !sim || any < 5
         ? ""
@@ -2374,7 +2404,8 @@
           )
         : "";
     const tested = sim
-      ? calc +
+      ? roles +
+        calc +
         (aim && aim.gain !== undefined
           ? box(
               "Dano",
@@ -3198,12 +3229,20 @@
     calc: (v) => calculate(+v),
     mine: (v) => {
       const [m, id] = v.split(":");
-      const c = calcs[id];
+      const c = calcs[slotOf(acc().plans[idx(+id)])];
       const asked = JSON.stringify(goalsOf(acc().plans[idx(+id)]));
       if (m === "goal" && !(c.goal && c.goal.asked === asked))
         return calculate(+id, true);
       mode = m;
       draw();
+    },
+    role: (v) => {
+      const [id, r] = v.split(":");
+      change((a) => {
+        const p = a.plans[idx(+id)];
+        if (r === SIM[simKey(p.id)].role) delete p.role;
+        else p.role = r;
+      });
     },
     weigh: () => weigh(),
     editgoal: (v) => {

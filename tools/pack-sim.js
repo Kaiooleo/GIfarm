@@ -60,7 +60,8 @@ for (const f of fs.readdirSync(dir).sort()) {
     if (kept.length) ts = kept;
   }
   const idOf = (k) => DB.chars.find((c) => c.k === k.split(":")[0]).id;
-  calc.by[r.k] = {
+  const key = r.role ? r.k + "@" + r.role : r.k;
+  calc.by[key] = {
     metric: r.metric,
     teams: ts.map((t) => {
       const at = [path.join(GC, "scripts/golden/configs"), TIMES]
@@ -74,7 +75,7 @@ for (const f of fs.readdirSync(dir).sort()) {
       return [t.f, names[t.ks.indexOf(r.k)][1], t.ks.indexOf(r.k)];
     }),
   };
-  res[r.k] = {
+  res[key] = {
     by: r.metric,
     teams: ts.map((t) => t.ks.filter((k) => k && k !== r.k).map(idOf)),
     wp: merge(ts.map((t) => t.wp)),
@@ -83,6 +84,44 @@ for (const f of fs.readdirSync(dir).sort()) {
       .map(([id, v]) => [id.split("+").map(Number), v]),
   };
 }
+/**
+ * Em campo ou fora de campo: fica a escolha quando os dois jeitos pedem builds
+ * diferentes, isto é, quando a melhor arma ou o melhor set de um perde 5% ou
+ * mais no outro. O principal é o dos times que já eram usados.
+ */
+const campo = JSON.parse(fs.readFileSync(path.join(dir, "times.json")));
+const loses = (a, b) =>
+  [a, b].some((x) => {
+    const y = x === a ? b : a;
+    return ["wp", "set"].some((t) => {
+      const top = String(x[t][0][0]);
+      const there = y[t].find((z) => String(z[0]) === top);
+      return !there || there[1] <= 95;
+    });
+  });
+for (const k of Object.keys(res).filter((k) => !k.includes("@"))) {
+  const two = { on: res[k + "@on"], off: res[k + "@off"] };
+  if (two.on && two.off && loses(two.on, two.off)) {
+    const field = median(
+      calc.by[k].teams.map(([f]) => campo[f + "|" + k].field),
+    );
+    const main = field >= 0.33 ? "on" : "off";
+    const other = main === "on" ? "off" : "on";
+    res[k] = { ...two[main], role: main, alt: { ...two[other], role: other } };
+    calc.by[k] = calc.by[k + "@" + main];
+    delete calc.by[k + "@" + main];
+    console.log("dois jeitos:", k, "principal", main);
+  } else {
+    delete calc.by[k + "@on"];
+    delete calc.by[k + "@off"];
+  }
+  delete res[k + "@on"];
+  delete res[k + "@off"];
+}
+const used = new Set(
+  Object.values(calc.by).flatMap((b) => b.teams.map((t) => t[0])),
+);
+for (const f in calc.teams) if (!used.has(f)) delete calc.teams[f];
 fs.writeFileSync(
   path.join(__dirname, "../sim.js"),
   `/* gerado por tools/build-sim.js e tools/pack-sim.js, com o gcsim */

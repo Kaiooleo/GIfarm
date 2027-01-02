@@ -63,6 +63,10 @@ As metas de status (`goal`, em `tips.js`) vêm dos guias citados na aba. Recarga
 - **Executável:** `tools/gcsim/main.go` é compilado dentro do repositório do gcsim (AGPL-3.0). A Kachina ainda não está no projeto: vem da proposta [#2697](https://github.com/genshinsim/gcsim/pull/2697). Só os números resultantes vão para o site.
 - **Anastasya e Vesna (estimadas):** o gcsim ainda não tem as duas, então `tools/gcsim/personagens.patch` traz uma versão própria, com a Aurora Prateada e o Legado Histórico. Multiplicadores, recargas, passivas e constelações vêm da genshin-db; partículas e aplicação de elemento, do [KQM TCL](https://library.keqingmains.com/characters/cryo/anastasya); a duração dos ataques da lança e o selo, do [TapTap](https://www.taptap.cn/moment/882234918409603758) e do [Prydwen](https://www.prydwen.gg/genshin-impact/characters/anastasya); a Essência da Espada, do [HoYoLAB](https://www.hoyolab.com/article/46796872). As outras animações são estimativas. Com elas 25% mais curtas ou mais longas, as armas mudaram até 3 pontos entre si e o dano, até 9%. O site mostra "estimado". Quando o gcsim lançar as dele, trocar.
 
+### Em campo ou fora de campo
+
+Quem é jogado dos dois jeitos tem duas contas, com times diferentes (`alt`, no `sim.js`; `chave@on` ou `chave@off`, no `calc/teams.json`). Em campo: pelo menos 40% do tempo e 20% do dano do time. Fora de campo: menos de 25% do tempo. A escolha só aparece quando cada jeito tem dois times com um set dos guias e a melhor arma ou o melhor set de um perde 5% ou mais no outro. A opção da pessoa fica em `plans[].role`.
+
 ### Calcular com os meus artefatos
 
 O botão da aba Dicas roda o gcsim no próprio navegador, com os atributos das cinco peças, o set, a constelação e a meta de cada talento do personagem. Nada sai do aparelho.
