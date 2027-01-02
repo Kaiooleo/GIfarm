@@ -2102,6 +2102,40 @@
     return parts.flat(2);
   }
   /**
+   * Materiais lidos, um de cada: o inventário só tem uma carta por material. Se
+   * dois prints discordam, fica a última quantidade, para conferir. Carta de nome
+   * duvidoso não toma o lugar de uma certa: vem à parte e desmarcada.
+   */
+  function joinMats(list) {
+    const by = new Map();
+    const sure = new Set();
+    for (const x of list) if (!x.why.includes("material")) sure.add(x.id);
+    for (const x of list) {
+      if (x.why.includes("material") && sure.has(x.id)) {
+        by.set(x.id + ":" + x.n, { ...x, take: false });
+        continue;
+      }
+      const was = by.get(x.id);
+      const why = was && was.n !== x.n ? ["quantidade"] : [];
+      by.set(x.id, { ...x, why: [...new Set([...x.why, ...why])] });
+    }
+    return [...by.values()];
+  }
+  /** Passa as quantidades lidas para o estoque; o que não foi lido fica. */
+  function takeMats(a, list, at) {
+    const old = a.stock;
+    a.stock = Object.assign({}, old);
+    let changed = 0;
+    for (const { id, n } of list) {
+      changed += (old[id] || 0) !== n;
+      a.stock[id] = n;
+    }
+    a.log = snapshot(a.log, old, a.stock, at);
+    // o estoque lido já veio sem o que foi gasto
+    for (const p of a.plans) delete p.owe;
+    return { changed, same: list.length - changed };
+  }
+  /**
    * Passa as armas lidas para `arms`. A igual já está certa. Senão, a lida é uma
    * que subiu, se a antiga devia estar nos prints (o inventário vem por raridade
    * e nível) e não apareceu; se não, entra como nova. Arma não baixa de nível nem
@@ -2270,6 +2304,8 @@
     syncArms,
     settle,
     joinShots,
+    joinMats,
+    takeMats,
     takeArms,
   };
 });

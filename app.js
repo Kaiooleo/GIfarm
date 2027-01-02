@@ -1217,6 +1217,7 @@
 
   // ---------- Estoque ----------
   let find = "";
+  let sub = "itens"; // Estoque: "itens" ou "leitor"
   let tab = "base";
   let onlyFocus = false;
   const matsOf = (t) =>
@@ -1384,11 +1385,23 @@
       ${body || '<p class="dim">Nada mudou.</p>'}${just ? '<div class="row"><button type="button" class="btn" data-do="undo">Desfazer a importação</button></div>' : ""}</div>`);
     dlg.classList.add("wide");
   }
-  const viewStock =
-    () => `<section class="tools"><div class="row"><h2>Estoque</h2>${freshness()}${acc().log.length > 1 ? '<button type="button" class="btn push" data-do="changes">O que mudou</button>' : ""}<button type="button" class="btn ${acc().log.length > 1 ? "" : "push"}" data-do="import">Importar arquivo</button></div>
+  const stockItems = () => `
     <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" />
     <div class="seg tabs">${TABS.map(([k, n]) => `<button type="button" data-do="tab" data-v="${k}" aria-pressed="${k === tab && !find.trim()}">${n}</button>`).join("")}</div>
     ${focusId() && tab !== "arms" ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
+  const viewStock =
+    () => `<section class="tools"><div class="row"><h2>Estoque</h2>${freshness()}${acc().log.length > 1 ? '<button type="button" class="btn push" data-do="changes">O que mudou</button>' : ""}<button type="button" class="btn ${acc().log.length > 1 ? "" : "push"}" data-do="import">Importar arquivo</button></div>
+    <div class="seg subs">${[
+      ["itens", "Itens"],
+      ["leitor", "Leitor"],
+    ]
+      .map(
+        ([k, n]) =>
+          `<button type="button" data-do="sub" data-v="${k}" aria-pressed="${k === sub}">${n}</button>`,
+      )
+      .join(
+        "",
+      )}</div>${sub === "leitor" ? `</section>${viewScan()}` : stockItems()}`;
 
   // ---------- Janelas ----------
   const dlg = $("dlg");
@@ -1564,6 +1577,37 @@
       ];
     return [FROM[f ? f.t : m.t]];
   }
+  const TRIP = {
+    boss: "Lutas no chefe",
+    week: "Lutas no chefe",
+    gem: "Lutas em chefes",
+    cexp: "Idas à Linha Ley",
+    mora: "Idas à Linha Ley",
+  };
+  /**
+   * Idas e resina para juntar o que falta deste item. Na página de alguém, as
+   * dele, e as de todos quando passam disso.
+   */
+  function tripsFor(id) {
+    const find = (jobs) => jobs.find((j) => j.mats.includes(id));
+    const all = find(sum.jobs);
+    const h = location.hash;
+    const i = h.startsWith("#p-") ? idx(+h.slice(3)) : -1;
+    const own = i >= 0 && find(each[i].jobs);
+    const j = own || all;
+    if (!j) return "";
+    const line = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`;
+    return (
+      line(TRIP[j.t] || "Idas ao domínio", range(j.runs, j.safe)) +
+      line("Resina", range(j.resin, j.safeResin)) +
+      (own && all && all.runs > own.runs
+        ? line(
+            "Somando todos",
+            `${range(all.runs, all.safe)}<small>${range(all.resin, all.safeResin)} de resina</small>`,
+          )
+        : "")
+    );
+  }
   const tipBox = document.body.appendChild(document.createElement("div"));
   tipBox.className = "itemtip";
   // popover: fica por cima até das janelas abertas
@@ -1589,7 +1633,7 @@
       .map((t) => `<p>${esc(t)}</p>`)
       .join(
         "",
-      )}<div><span>Você tem</span><b>${num(acc().stock[id] || 0)}</b></div>${miss ? `<div><span>Falta no total</span><b class="hot">${num(miss)}</b></div>` : ""}${who.length ? `<div><span>Para</span>${faces(who)}</div>` : ""}`;
+      )}<div><span>Você tem</span><b>${num(acc().stock[id] || 0)}</b></div>${miss ? `<div><span>Falta no total</span><b class="hot">${num(miss)}</b></div>` : ""}${tripsFor(id)}${who.length ? `<div><span>Para</span>${faces(who)}</div>` : ""}`;
     tipBox.showPopover();
     const r = el.getBoundingClientRect();
     const w = tipBox.offsetWidth;
@@ -2958,16 +3002,13 @@
       <fieldset><label>Nível<select data-mine="${i}:lv">${levelOptions({ from: m.n, up: m.up, to: 90 })}</select></label><label>Refinamento<select data-mine="${i}:ref">${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, m.ref)).join("")}</select></label></fieldset>
       ${who ? "" : `<div class="row"><button type="button" class="btn" data-do="droparm" data-v="${i}">Remover</button></div>`}</div>`);
   }
-  // ---------- Armas pelos prints do inventário ----------
-  let scan = null; // { shots, list, seen }
-  let reader = null;
-  function openScan(msg) {
-    scan = null;
-    open(`<div class="stack" id="scanbox"><div class="row"><h2>Ler prints</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      ${typeof msg === "string" ? `<p class="hot" role="alert">${esc(msg)}</p>` : ""}
-      <p>Prints da aba Armas do inventário. Escolha um ou mais, ou cole com Ctrl+V.</p>
-      <div class="row"><button type="button" class="btn main" data-do="shots">Escolher prints</button></div>
-      <input type="file" id="shots" accept="image/*" multiple hidden /></div>`);
+  // ---------- Leitor: armas e materiais pelos prints do inventário ----------
+  let scan = {}; // { msg } · { at, of } lendo · { list, ... } lido
+  let readers = null;
+  function setScan(next) {
+    scan = next;
+    const box = $("scanbox");
+    if (box) box.outerHTML = viewScan();
   }
   const pixels = (img) => {
     const c = document.createElement("canvas");
@@ -2984,135 +3025,191 @@
       img.onerror = no;
       img.src = src;
     });
-  async function getReader() {
-    if (reader) return reader;
-    const [ref, img] = await Promise.all([
+  async function getReaders() {
+    if (readers) return readers;
+    const [ref, arms, mats] = await Promise.all([
       fetch("scan/ref.json").then((r) => r.json()),
       loadImage("scan/sheet.webp"),
+      loadImage(`img/mats.webp?${IC.mats.h}`),
     ]);
-    const { im } = pixels(img);
-    const w = new Worker("scan/scan.js");
-    w.postMessage({
-      sheet: { data: im.data, w: im.width, h: im.height },
+    const sheet = (img) => {
+      const { im } = pixels(img);
+      return { data: im.data, w: im.width, h: im.height };
+    };
+    const base = {
       ref,
+      sheet: sheet(arms),
       weapons: DB.weapons.map(({ id, r }) => ({ id, r })),
+      mats: {
+        sheet: sheet(mats),
+        pos: IC.mats.pos,
+        cols: IC.mats.cols,
+        list: Object.keys(DB.mats).map((id) => {
+          const { r, f } = DB.mats[id];
+          return { id: +id, r, f };
+        }),
+      },
+    };
+    // vários prints ao mesmo tempo, sem tomar o computador todo
+    const n = Math.max(
+      1,
+      Math.min(3, (navigator.hardwareConcurrency || 2) - 1),
+    );
+    readers = Array.from({ length: n }, () => {
+      const w = new Worker("scan/scan.js");
+      w.postMessage(base);
+      return w;
     });
-    return (reader = w);
+    return readers;
+  }
+  function stopReaders() {
+    (readers || []).forEach((w) => w.terminate());
+    readers = null;
   }
   async function readShots(files) {
     const list = [...files].filter((f) => f.type.startsWith("image/"));
     if (!list.length) return;
-    open(
-      `<div class="stack" id="reading"><div class="row"><h2>Lendo</h2><button type="button" class="btn push" data-do="close">Cancelar</button></div><p role="status" id="readat">Print 1 de ${list.length}</p>${meter(0)}</div>`,
-    );
-    const box = $("reading");
+    const me = { at: 0, of: list.length };
+    setScan(me);
     const shots = [];
-    let empty = 0;
-    try {
-      const w = await getReader();
-      for (const [i, f] of list.entries()) {
-        const url = URL.createObjectURL(f);
-        const { c, im } = pixels(await loadImage(url));
-        URL.revokeObjectURL(url);
-        const got = await new Promise((ok, no) => {
-          w.onerror = no;
-          w.onmessage = ({ data }) => {
-            if (data.list) return ok(data);
-            const bar = box.querySelector(".bar i, .meter i");
-            if (bar)
-              bar.style.width = ((i + data.at) / list.length) * 100 + "%";
-          };
-          w.postMessage({ im: { data: im.data, w: im.width, h: im.height } });
-        });
-        if (!box.isConnected || !dlg.open) return;
-        $("readat").textContent =
-          `Print ${Math.min(i + 2, list.length)} de ${list.length}`;
-        if (!got.list.length) empty++;
-        for (const x of got.list) {
-          // a carta recortada, para conferir
-          const t = document.createElement("canvas");
-          t.width = 72;
-          t.height = 88;
-          const s = x.w * got.k;
-          t.getContext("2d").drawImage(
-            c,
-            ...[x.x * got.k, x.y * got.k, s, s * 1.22, 0, 0, 72, 88],
-          );
-          x.pic = t.toDataURL("image/jpeg", 0.85);
-        }
-        shots.push(got.list);
+    const part = list.map(() => 0);
+    const step = (i, v) => {
+      part[i] = v;
+      me.at = part.reduce((a, b) => a + b, 0) / list.length;
+      const bar = scan === me && document.querySelector("#scanbox .meter i");
+      if (bar) bar.style.width = me.at * 100 + "%";
+    };
+    const readOne = async (w, i) => {
+      const url = URL.createObjectURL(list[i]);
+      const { c, im } = pixels(await loadImage(url));
+      URL.revokeObjectURL(url);
+      const got = await new Promise((ok, no) => {
+        w.onerror = no;
+        w.onmessage = ({ data }) =>
+          data.list ? ok(data) : step(i, data.at * 0.98);
+        w.postMessage({ im: { data: im.data, w: im.width, h: im.height } });
+      });
+      for (const x of got.list) {
+        // a carta recortada, para conferir
+        const t = document.createElement("canvas");
+        t.width = 72;
+        t.height = 88;
+        const s = x.w * got.k;
+        t.getContext("2d").drawImage(
+          c,
+          ...[x.x * got.k, x.y * got.k, s, s * 1.22, 0, 0, 72, 88],
+        );
+        x.pic = t.toDataURL("image/jpeg", 0.85);
       }
+      shots[i] = got.list;
+      step(i, 1);
+    };
+    try {
+      let next = 0;
+      await Promise.all(
+        (await getReaders()).map(async (w) => {
+          while (next < list.length && scan === me) await readOne(w, next++);
+        }),
+      );
     } catch {
-      if (reader) reader.terminate();
-      reader = null;
-      if (box.isConnected && dlg.open)
-        openScan("Não consegui ler. Tente de novo.");
+      stopReaders();
+      if (scan === me) setScan({ msg: "Não consegui ler. Tente de novo." });
       return;
     }
-    const all = L.joinShots(shots);
+    if (scan !== me) return;
+    const arms = L.joinShots(shots.map((l) => l.filter((x) => !x.mat)));
+    const cards = shots.flat().filter((x) => x.mat);
+    const mats = L.joinMats(cards.filter((x) => x.id));
+    const all = [...mats, ...arms];
     if (!all.length)
-      return openScan(
-        "Não achei armas. Mande a tela inteira, sem cortar e sem reduzir.",
-      );
-    scan = {
-      empty,
-      repeated: shots.flat().length - all.length,
+      return setScan({
+        msg: "Não achei armas nem materiais. Mande a tela inteira, sem cortar e sem reduzir.",
+      });
+    for (const x of all) x.take ??= x.mat || weaponBy(x.id).r > 3 || x.n > 1;
+    setScan({
       list: all,
-    };
-    openScanList();
+      empty: shots.filter((l) => !l.length).length,
+      out: cards.filter((x) => !x.id),
+    });
   }
-  function openScanList() {
-    const { list, repeated, empty } = scan;
-    const names = (r, x) => {
-      const near = [x.id, x.next].map(weaponBy);
-      const rest = DB.weapons
-        .filter((w) => w.r === r && !near.includes(w))
-        .sort((a, b) => a.n.localeCompare(b.n, "pt"));
-      return [...near, ...rest].map((w) => option(w.id, esc(w.n), x.id));
+  function scanRow(x, i) {
+    const bad = (k) => (x.why.includes(k) ? 'class="doubt"' : "");
+    const db = (id) => (x.mat ? DB.mats[id] : weaponBy(id));
+    const ids = x.mat
+      ? Object.keys(DB.mats).map(Number)
+      : DB.weapons.map((w) => w.id);
+    const near = [...new Set([x.id, x.next])];
+    const r = db(x.id).r;
+    const rest = ids
+      .filter((id) => db(id).r === r && !near.includes(id))
+      .sort((a, b) => db(a).n.localeCompare(db(b).n, "pt"));
+    const name = `<select data-scan="${i}:id" aria-label="${x.mat ? "Material" : "Arma"}" ${bad(x.mat ? "material" : "arma")}>${[...near, ...rest].map((id) => option(id, esc(db(id).n), x.id)).join("")}</select>`;
+    const more = x.mat
+      ? `<input data-scan="${i}:n" type="number" min="0" inputmode="numeric" aria-label="Quantidade" value="${x.n}" ${bad("quantidade")} /><span class="dim">Era ${num(acc().stock[x.id] || 0)}</span>`
+      : `<select data-scan="${i}:n" aria-label="Nível" ${bad("nível")}>${Array.from({ length: 90 }, (_, n) => option(n + 1, "Nv. " + (n + 1), x.n)).join("")}</select>
+        <select data-scan="${i}:ref" aria-label="Refinamento" ${bad("refinamento")}>${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, x.ref)).join("")}</select>`;
+    return `<div class="scanrow"><input type="checkbox" data-take="${i}" aria-label="Guardar ${esc(db(x.id).n)}" ${x.take ? "checked" : ""} /><img src="${x.pic}" alt="Carta no print" width="48" height="59" /><div>${name}${more}</div></div>`;
+  }
+  const sameMat = (x) =>
+    x.mat && !x.why.length && (acc().stock[x.id] || 0) === x.n;
+  function viewScan() {
+    const wrap = (html) =>
+      `<section id="scanbox" class="stack">${html}</section>`;
+    if (scan.of)
+      return wrap(
+        `<p role="status">Lendo ${plural(scan.of, "print", "prints")}</p>${meter(scan.at)}<div class="row"><button type="button" class="btn" data-do="stopscan">Cancelar</button></div>`,
+      );
+    const pick = (main) =>
+      `<button type="button" class="btn ${main ? "main" : ""}" data-do="shots">${main ? "Escolher prints" : "Ler outros"}</button><input type="file" id="shots" accept="image/*" multiple hidden />`;
+    if (!scan.list)
+      return wrap(
+        `${scan.msg ? `<p class="hot" role="alert">${esc(scan.msg)}</p>` : ""}<p>Prints do inventário, de armas ou de materiais. Escolha um ou mais, ou cole com Ctrl+V.</p><div class="row">${pick(true)}</div>`,
+      );
+    const { list, empty, out } = scan;
+    const same = list.filter(sameMat).length;
+    const part = (name, test) => {
+      const html = list.map((x, i) => (test(x) ? scanRow(x, i) : "")).join("");
+      return html && `<h3>${name}</h3><div class="scans">${html}</div>`;
     };
-    const row = (x, i) => {
-      const w = weaponBy(x.id);
-      const bad = (k) => (x.why.includes(k) ? 'class="doubt"' : "");
-      const on = w.r > 3 || x.n > 1;
-      return `<div class="scanrow"><input type="checkbox" data-take="${i}" aria-label="Guardar ${esc(w.n)}" ${on ? "checked" : ""} /><img src="${x.pic}" alt="Carta no print" width="48" height="59" /><div>
-        <select data-scan="${i}:id" aria-label="Arma" ${bad("arma")}>${names(w.r, x).join("")}</select>
-        <select data-scan="${i}:n" aria-label="Nível" ${bad("nível")}>${Array.from({ length: 90 }, (_, n) => option(n + 1, "Nv. " + (n + 1), x.n)).join("")}</select>
-        <select data-scan="${i}:ref" aria-label="Refinamento" ${bad("refinamento")}>${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, x.ref)).join("")}</select></div></div>`;
-    };
-    const part = (name, doubt) => {
-      const html = list
-        .map((x, i) => (!!x.why.length === doubt ? row(x, i) : ""))
-        .join("");
-      return html && `<h3>${name}</h3>${html}`;
-    };
-    open(`<div class="stack"><div class="row"><h2>${plural(list.length, "arma lida", "armas lidas")}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
-      ${repeated ? `<p class="dim">${plural(repeated, "repetida", "repetidas")} entre os prints, sem contar de novo.</p>` : ""}
-      ${empty ? `<p class="hot">${plural(empty, "print", "prints")} sem armas.</p>` : ""}
-      <div class="picks">${part("Confira", true)}${part("Lidas", false)}</div>
-      <div class="row"><button type="button" class="btn main" data-do="takescan">Guardar</button></div></div>`);
-    dlg.classList.add("wide");
+    const mats = list.filter((x) => x.mat).length;
+    const arms = list.length - mats;
+    return wrap(`<div class="row"><h2>${[mats && plural(mats, "material lido", "materiais lidos"), arms && plural(arms, "arma lida", "armas lidas")].filter(Boolean).join(" e ")}</h2></div>
+      ${same ? `<p class="dim">${plural(same, "material já estava certo", "materiais já estavam certos")}.</p>` : ""}
+      ${empty ? `<p class="hot">${plural(empty, "print", "prints")} sem armas nem materiais.</p>` : ""}
+      <div class="row"><button type="button" class="btn main" data-do="takescan">Guardar</button>${pick()}</div>
+      ${part("Confira", (x) => x.why.length)}${part("Materiais que mudaram", (x) => x.mat && !x.why.length && !sameMat(x))}${part("Armas", (x) => !x.mat && !x.why.length)}
+      ${out.length ? `<h3>Não reconheci ou o site não usa</h3><div class="outs">${out.map((x) => `<img src="${x.pic}" alt="Carta no print" width="48" height="59" />`).join("")}</div>` : ""}`);
   }
   function takeScan() {
-    const list = scan.list.filter(
-      (x, i) => dlg.querySelector(`[data-take="${i}"]`).checked,
-    );
-    dlg.close();
-    scan = null;
-    if (!list.length) return;
-    const got = L.takeArms(DB, clone(acc()), list);
+    const list = scan.list.filter((x) => x.take);
+    const arms = list.filter((x) => !x.mat);
+    const mats = list.filter((x) => x.mat);
+    scan = {};
+    if (!list.length) return draw();
+    const put = (a) => {
+      const m = mats.length && L.takeMats(a, mats, today());
+      return { m, w: arms.length && L.takeArms(DB, a, arms) };
+    };
+    const { m, w } = put(clone(acc()));
+    sub = "itens";
     change(
-      (a) => L.takeArms(DB, a, list),
+      put,
       [
-        got.added && plural(got.added, "arma nova", "armas novas"),
-        got.changed && plural(got.changed, "atualizada", "atualizadas"),
-        got.same && plural(got.same, "já estava certa", "já estavam certas"),
+        m && plural(m.changed, "material atualizado", "materiais atualizados"),
+        w && w.added && plural(w.added, "arma nova", "armas novas"),
+        w &&
+          w.changed &&
+          plural(w.changed, "arma atualizada", "armas atualizadas"),
+        w &&
+          w.same &&
+          plural(w.same, "arma já estava certa", "armas já estavam certas"),
       ]
         .filter(Boolean)
         .join(", ") + ".",
     );
   }
   document.addEventListener("paste", (e) => {
-    if (!dlg.open || !$("scanbox")) return;
+    if (dlg.open || !$("scanbox") || scan.of) return;
     const files = [...e.clipboardData.files];
     if (!files.length) return;
     e.preventDefault();
@@ -3124,7 +3221,7 @@
       const who = withWho(m.i);
       return `<button type="button" data-do="arm" data-v="${m.i}">${weaponPic(w)}<span>${esc(w.n)}<small>${armText(m)}</small>${who ? `<small>${who}</small>` : ""}</span></button>`;
     });
-    return `<section><div class="row"><h2>${plural(list.length, "arma", "armas")}</h2><button type="button" class="btn push" data-do="scan">Ler prints</button><button type="button" class="btn" data-do="addarm">Adicionar arma</button></div><div class="tiles">${list.join("")}</div></section>`;
+    return `<section><div class="row"><h2>${plural(list.length, "arma", "armas")}</h2><button type="button" class="btn push" data-do="addarm">Adicionar arma</button></div><div class="tiles">${list.join("")}</div></section>`;
   }
   /** Detalhes do item marcado, com o botão de usar. */
   function look() {
@@ -3866,7 +3963,14 @@
     },
     weapons: (v) => openChoice("weapon", +v),
     addarm: () => openChoice("arm", 0),
-    scan: openScan,
+    sub: (v) => {
+      sub = v;
+      draw();
+    },
+    stopscan: () => {
+      stopReaders();
+      setScan({});
+    },
     shots: () => $("shots").click(),
     takescan: takeScan,
     arm: (v) => openArm(+v),
@@ -4157,12 +4261,18 @@
     if (t.dataset.scan) {
       const [i, k] = t.dataset.scan.split(":");
       const x = scan.list[i];
-      x[k] = +t.value;
-      if (k === "id")
-        t.closest(".scanrow").querySelector("input").checked = true;
+      const row = t.closest(".scanrow");
+      x[k] = Math.max(0, Math.floor(+t.value || 0));
+      if (k === "id") {
+        x.take = row.querySelector("[data-take]").checked = true;
+        if (x.mat)
+          row.querySelector(".dim").textContent =
+            `Era ${num(acc().stock[x.id] || 0)}`;
+      }
       t.classList.remove("doubt");
       return;
     }
+    if (t.dataset.take) return (scan.list[t.dataset.take].take = t.checked);
     if (t.dataset.arm) {
       const k = t.dataset.arm;
       choice[k] = k === "ref" ? +t.value : t.value;

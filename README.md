@@ -137,9 +137,9 @@ Os minérios do ferreiro (`t: "ore"`) contam como EXP de arma: o que os minério
 
 ### Ler prints
 
-"Ler prints" (Estoque, Minhas armas) lê a aba Armas do inventário do jogo, sem enviar nada a ninguém: `scan/scan.js` roda num worker. Ele acha a grade pela faixa clara do nível, compara o desenho com os de `scan/sheet.webp` (o normal e o de depois da segunda ascensão) e os números com os algarismos de `scan/ref.json`. O que ficou parecido com outra coisa vai para "Confira", no alto da lista. `joinShots` tira as linhas que se repetem de um print para o outro e `takeArms` passa o resto para `arms`.
+O Leitor (Estoque) lê prints do inventário do jogo, de armas ou de materiais, sem enviar nada a ninguém: `scan/scan.js` roda em até três workers. Ele acha a grade pela faixa clara das cartas; se houver "Nv.", é de armas. As armas são comparadas com `scan/sheet.webp` (o desenho normal e o de depois da segunda ascensão) e os materiais, com `img/mats.webp`. O jogo mostra cada material num tamanho: os já medidos estão em `frames`, no `ref.json`, e os outros são procurados em todos. Os números são lidos com os algarismos de `ref.json`. O que ficou parecido com outra coisa vai para "Confira", e o que não parece com nada do site aparece no fim, sem entrar no estoque. `joinShots` e `joinMats` tiram o que se repete de um print para o outro; `takeArms` e `takeMats` guardam.
 
-`sheet.webp` e `ref.json` vêm de `node tools/build-scan.js <pasta do genshin-optimizer>`; rodar de novo quando houver arma nova. Testado com 150 cartas em 1080p, e com os mesmos prints reduzidos, ampliados, mais claros, mais escuros e em JPEG: nenhum erro ficou sem aviso.
+`sheet.webp` e `ref.json` vêm de `node tools/build-scan.js <pasta do genshin-optimizer>`; rodar de novo quando houver arma nova. Testado com 150 armas e 380 cartas de materiais em 1080p, e com os mesmos prints reduzidos, ampliados, mais escuros e em JPEG: nenhum erro ficou sem aviso. Sem usar `frames`, como se todo material fosse novo, também não.
 
 ## O que mudou no inventário
 

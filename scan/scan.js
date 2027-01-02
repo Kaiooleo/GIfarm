@@ -1,8 +1,8 @@
 /*
- * Lê as armas de um print do inventário do jogo, sem enviar nada: acha as cartas
+ * Lê as armas ou os materiais de um print do inventário do jogo, sem enviar nada: acha as cartas
  * pela faixa clara do nível, compara o desenho com os de sheet.webp e lê os
  * números comparando com os algarismos de exemplo de ref.json. Também é o próprio
- * worker: recebe { sheet, ref, weapons } uma vez e um { im } por print.
+ * worker: recebe { sheet, mats, ref, weapons } uma vez e um { im } por print.
  */
 (function (root, f) {
   if (typeof module === "object" && module.exports) module.exports = f();
@@ -460,14 +460,243 @@
       };
     });
   }
+  // ---------- materiais ----------
+  // por cima do desenho: o aviso "Novo", as estrelas e o canto dobrado
+  const MASK2 = [];
+  for (let j = 1; j < N - 1; j++)
+    for (let i = 1; i < N - 1; i++) {
+      const x = (i + 0.5) / N;
+      const y = (j + 0.5) / N;
+      if ((x > 0.44 && y < 0.22) || y > 0.8 || (x > 0.8 && y > 0.7)) continue;
+      MASK2.push([i, j]);
+    }
+  const COARSE2 = MASK2.filter(([i, j]) => i % 3 === 1 && j % 3 === 1);
+
+  /** Os desenhos dos materiais: `pos` é o lugar na folha e `list` traz id, r e f. */
+  function prepareMats(sheet, { pos, cols }, list) {
+    const T = sheet.w / cols;
+    return list
+      .filter((m) => pos[m.id] !== undefined)
+      .map((m) => {
+        const [x0, y0] = [
+          (pos[m.id] % cols) * T,
+          Math.floor(pos[m.id] / cols) * T,
+        ];
+        const data = new Uint8ClampedArray(T * T * 4);
+        for (let y = 0; y < T; y++) {
+          const at = ((y0 + y) * sheet.w + x0) * 4;
+          data.set(sheet.data.subarray(at, at + T * 4), y * T * 4);
+        }
+        return { ...m, t: shrink({ data, w: T, h: T }, 0, 0, T, N) };
+      });
+  }
+  /** Diferença entre a carta e o desenho num tamanho e numa posição. */
+  function gapTo(a, p, bg, list, z, dx, dy) {
+    let s = 0;
+    for (const [i, j] of list) {
+      const x = Math.round((i - 23.5) * z + 23.5 + dx);
+      const y = Math.round((j - 23.5) * z + 23.5 + dy);
+      const out = x < 0 || y < 0 || x >= N || y >= N;
+      const q = (y * N + x) * 4;
+      const rest = out ? 1 : 1 - a.t[q + 3];
+      const k = (j * N + i) * 4;
+      for (let c = 0; c < 3; c++) {
+        const b = bg[c][0] + bg[c][1] * i + bg[c][2] * j;
+        s += ((out ? 0 : a.t[q + c]) + b * rest - p[k + c]) ** 2;
+      }
+    }
+    return Math.sqrt(s / list.length / 3);
+  }
+  function refine(a, p, bg, from) {
+    let best = [gapTo(a, p, bg, MASK2, ...from), ...from];
+    for (const [dz, d] of [
+      [0.03, 1.5],
+      [0.015, 0.7],
+    ]) {
+      const [, z, x, y] = best;
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (let k = -1; k <= 1; k++) {
+            const at = [z + i * dz, x + j * d, y + k * d];
+            const s = gapTo(a, p, bg, MASK2, ...at);
+            if (s < best[0]) best = [s, ...at];
+          }
+    }
+    return best;
+  }
+  /** Procura o desenho em todos os tamanhos do jogo. */
+  function seek(a, p, bg) {
+    let best = [Infinity];
+    for (let z = 0.8; z < 2.6; z *= 1.06)
+      for (let dx = -3; dx <= 3; dx += 3)
+        for (let dy = -6; dy <= 3; dy += 3) {
+          const s = gapTo(a, p, bg, COARSE2, z, dx, dy);
+          if (s < best[0]) best = [s, z, dx, dy];
+        }
+    return best;
+  }
+  /** Os algarismos da quantidade; dois grudados são lidos separados. */
+  function amount(im, c, digits) {
+    const all = glyphs(
+      im,
+      c.x + c.w * 0.08,
+      c.y + c.w * 1.01,
+      c.w * 0.84,
+      c.w * 0.19,
+      false,
+    );
+    const tall = Math.max(0, ...all.map((g) => g.h));
+    const ds = [];
+    for (const g of all.filter((g) => g.h > tall * 0.6)) {
+      const [x0, y0, x1, y1] = g.box;
+      const one = digit(g, digits);
+      const wide = (x1 - x0 + 1) / (y1 - y0 + 1);
+      if (wide < 0.95) {
+        ds.push(one);
+        continue;
+      }
+      let best = null;
+      for (let m = 0.35; m <= 0.65; m += 0.03) {
+        const cut = Math.round(x0 + (x1 - x0) * m);
+        const two = [0, 1].map((side) => {
+          const own = new Set(
+            [...g.own].filter((q) => q % g.W > cut === !!side),
+          );
+          const xs = [...own].map((q) => q % g.W);
+          const ys = [...own].map((q) => Math.floor(q / g.W));
+          const box = [xs, ys].map((v) => [Math.min(...v), Math.max(...v)]);
+          return digit(
+            { ...g, own, box: [box[0][0], box[1][0], box[0][1], box[1][1]] },
+            digits,
+          );
+        });
+        const s = Math.max(two[0].s, two[1].s);
+        if (!best || s < best.s) best = { s, two };
+      }
+      ds.push(...best.two);
+    }
+    return ds;
+  }
+
+  /** Cada carta de um print de materiais: { id, n, why }; id 0 = sem uso. */
+  function readMats(im, list, art, ref, tell) {
+    const got = list.map((c, at) => {
+      if (tell) tell(at / list.length);
+      const p = shrink(im, c.x, c.y, c.w, N);
+      for (let i = 0; i < p.length; i++) if (i % 4 < 3) p[i] *= c.gain;
+      const [R, G, B] = [0, 1, 2].map((z) =>
+        median(
+          [
+            [3, 20],
+            [3, 30],
+            [6, 40],
+            [3, 10],
+            [20, 2],
+            [28, 2],
+          ].map(([x, y]) => p[(y * N + x) * 4 + z]),
+        ),
+      );
+      const r =
+        Math.max(R, G, B) - Math.min(R, G, B) < 22
+          ? 1
+          : R > G && G > B
+            ? 5
+            : G > R && G > B - 4
+              ? 2
+              : B > R && R > G
+                ? 4
+                : 3;
+      const bg = ref.bg[r];
+      const same = art.filter((a) => a.r === r);
+      const sort = (v) => v.sort((a, b) => a.s - b.s);
+      // primeiro no tamanho já medido de cada um; sem acerto claro, em todos
+      let rank = sort(
+        same.map((a) => {
+          const f = (ref.frames[a.id] || [100, 0, 0]).map((v, i) =>
+            i ? v / 10 : v / 100,
+          );
+          return { a, s: gapTo(a, p, bg, MASK2, ...f), f };
+        }),
+      );
+      for (const o of rank.slice(0, 4)) o.s = refine(o.a, p, bg, o.f)[0];
+      // o que ainda não tem tamanho medido é procurado sempre
+      for (const o of rank) {
+        if (ref.frames[o.a.id]) continue;
+        const best = refine(o.a, p, bg, seek(o.a, p, bg).slice(1));
+        if (best[0] < o.s) Object.assign(o, { s: best[0], f: best.slice(1) });
+      }
+      sort(rank);
+      if (rank[0].s > 21 || rank[1].s / rank[0].s < 1.15) {
+        const wide = same
+          .map((a) => ({ a, at: seek(a, p, bg) }))
+          .sort((x, y) => x.at[0] - y.at[0])
+          .slice(0, 14);
+        for (const { a, at: w } of wide) {
+          const best = refine(a, p, bg, w.slice(1));
+          const o = rank.find((x) => x.a === a);
+          if (best[0] < o.s) Object.assign(o, { s: best[0], f: best.slice(1) });
+        }
+        sort(rank);
+      }
+      const ds = amount(im, c, ref.digits);
+      return { c, rank, ds, n: +ds.map((d) => d.n).join("") || 0 };
+    });
+    // livros e materiais de arma vêm juntos: na dúvida, vale o da mesma família
+    const clear = (g) =>
+      g && g.rank[0].s < 26 && g.rank[1].s / g.rank[0].s > 1.2;
+    return got.map(({ c, rank, ds, n }, i) => {
+      let one = rank[0];
+      const sure = rank[1].s / one.s > 1.1;
+      if (!sure && one.s < 30) {
+        const near = [-2, -1, 1, 2]
+          .map((d) => got[i + d])
+          .filter(clear)
+          .map((g) => g.rank[0].a.f);
+        const kin = rank.filter(
+          (o) =>
+            o.s < one.s * 1.12 && o.a.f !== undefined && near.includes(o.a.f),
+        );
+        if (kin.length === 1) one = kin[0];
+      }
+      const why = [];
+      if (!sure || one.s > 24) why.push("material");
+      if (!n || ds.some((x) => x.s > 0.09 || x.gap < 0.015))
+        why.push("quantidade");
+      return {
+        ...c,
+        mat: true,
+        id: one.s > 31 ? 0 : one.a.id,
+        next: (rank.find((o) => o !== one) || one).a.id,
+        score: one.s,
+        margin: rank[1].s / rank[0].s,
+        frame: one.f,
+        n,
+        ds,
+        why,
+      };
+    });
+  }
+  /** O print é de armas ("Nv. 90") ou de materiais (só o número)? */
+  function readAny(big, art, mats, ref, tell) {
+    const im = fit1080(big);
+    const list = cards(im);
+    const arms = list.filter((c) => levelGlyphs(im, c).length).length;
+    return arms > list.length / 2
+      ? read(big, art, ref, tell)
+      : readMats(im, list, mats, ref, tell);
+  }
   return {
     N,
     GRID,
+    prepareMats,
+    readMats,
+    readAny,
     fit1080,
     cards,
     shrink,
     glyphs,
     norm,
+    digit,
     levelGlyphs,
     refGlyph,
     prepare,
@@ -477,29 +706,33 @@
 
 if (typeof importScripts === "function") {
   let art;
+  let mats;
   let ref;
   self.onmessage = ({ data: m }) => {
+    const { SCAN } = self;
     if (m.sheet) {
       ref = m.ref;
-      art = self.SCAN.prepare(m.sheet, ref, m.weapons);
+      art = SCAN.prepare(m.sheet, ref, m.weapons);
+      mats = SCAN.prepareMats(m.mats.sheet, m.mats, m.mats.list);
       return;
     }
-    const list = self.SCAN.read(m.im, art, ref, (at) =>
+    const list = SCAN.readAny(m.im, art, mats, ref, (at) =>
       self.postMessage({ at }),
     );
     self.postMessage({
-      list: list.map(({ x, y, w, row, id, n, ref: r, next, why }) => ({
+      list: list.map(({ x, y, w, row, mat, id, n, ref: r, next, why }) => ({
         x,
         y,
         w,
         row,
+        mat,
         id,
         n,
         ref: r,
-        next: next[0],
+        next: mat ? next : next[0],
         why,
       })),
-      k: self.SCAN.fit1080(m.im).k || 1,
+      k: SCAN.fit1080(m.im).k || 1,
     });
   };
 }

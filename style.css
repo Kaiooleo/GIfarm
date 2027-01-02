@@ -2291,6 +2291,34 @@ a.aslink {
   max-width: none;
   min-width: 0;
 }
+.scanrow input[type="number"] {
+  flex: 0 1 110px;
+  min-width: 0;
+}
+.scanrow .dim {
+  align-self: center;
+}
+#scanbox {
+  display: grid;
+  gap: 14px;
+}
+#scanbox h3 {
+  margin-top: 10px;
+}
+.scans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 8px;
+}
+.outs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.outs img {
+  display: block;
+  border-radius: 6px;
+}
 .scanrow .doubt {
   border-color: var(--hot);
 }
@@ -2589,6 +2617,14 @@ nav a {
   justify-content: space-between;
   gap: 20px;
   margin-top: 8px;
+}
+.itemtip b {
+  text-align: right;
+}
+.itemtip b small {
+  display: block;
+  color: var(--dim);
+  font-weight: 400;
 }
 .itemtip .av {
   width: 28px;

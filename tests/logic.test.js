@@ -1250,6 +1250,27 @@ test("prints do inventário: junta linhas repetidas e atualiza as armas", () => 
   assert.equal(a.arms[0].n, 40);
 });
 
+test("prints de materiais: um de cada, e o que não foi lido fica", () => {
+  const list = L.joinMats([
+    { id: 1, n: 5, why: [] },
+    { id: 2, n: 7, why: [] },
+    { id: 1, n: 5, why: [] },
+    { id: 2, n: 8, why: [] },
+  ]);
+  assert.deepEqual(
+    list.map((x) => [x.id, x.n, x.why.length]),
+    [
+      [1, 5, 0],
+      [2, 8, 1],
+    ],
+  );
+  const a = { stock: { 1: 5, 2: 1, 3: 9 }, log: [], plans: [{ owe: {} }] };
+  assert.deepEqual(L.takeMats(a, list, "2027-01-02"), { changed: 1, same: 1 });
+  assert.deepEqual(a.stock, { 1: 5, 2: 8, 3: 9 });
+  assert.equal(a.log.at(-1).at, "2027-01-02");
+  assert.equal(a.plans[0].owe, undefined);
+});
+
 test("progresso: um retrato por dia, com as metas de hoje", () => {
   const c = DB.chars.find((x) => x.k === "ganyu");
   const a = {
