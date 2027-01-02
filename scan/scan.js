@@ -378,10 +378,34 @@
     return best;
   }
 
+  /** A raridade (1 a 5), pela cor do fundo da carta. */
+  function rarity(p) {
+    const [R, G, B] = [0, 1, 2].map((z) =>
+      median(
+        [
+          [3, 20],
+          [3, 30],
+          [6, 40],
+          [3, 10],
+          [20, 2],
+          [28, 2],
+        ].map(([x, y]) => p[(y * N + x) * 4 + z]),
+      ),
+    );
+    return Math.max(R, G, B) - Math.min(R, G, B) < 22
+      ? 1
+      : R > G && G > B
+        ? 5
+        : G > R && G > B - 4
+          ? 2
+          : B > R && R > G
+            ? 4
+            : 3;
+  }
+
   /** Cada carta do print: { id, n, ref, sure }. */
-  function read(big, art, ref, tell) {
-    const im = fit1080(big);
-    return cards(im).map((c, at, all) => {
+  function read(im, list, art, ref, tell) {
+    return list.map((c, at, all) => {
       if (tell) tell(at / all.length);
       const p = shrink(im, c.x, c.y, c.w, N);
       for (let i = 0; i < p.length; i++) if (i % 4 < 3) p[i] *= c.gain;
@@ -394,6 +418,9 @@
       ])
         for (let z = 0; z < 3; z++) m[z] += p[(j * N + i) * 4 + z] / 4;
       const r = m[2] <= m[0] ? 5 : m[1] > m[0] ? 3 : 4;
+      // as de 1 e 2 estrelas não estão no site
+      if (rarity(p) < 3)
+        return { ...c, id: 0, n: 1, ref: 1, next: [0], why: [] };
       const bg = ref.bg[r];
       const best = {};
       for (const a of art) {
@@ -617,28 +644,7 @@
       if (tell) tell(at / list.length);
       const p = shrink(im, c.x, c.y, c.w, N);
       for (let i = 0; i < p.length; i++) if (i % 4 < 3) p[i] *= c.gain;
-      const [R, G, B] = [0, 1, 2].map((z) =>
-        median(
-          [
-            [3, 20],
-            [3, 30],
-            [6, 40],
-            [3, 10],
-            [20, 2],
-            [28, 2],
-          ].map(([x, y]) => p[(y * N + x) * 4 + z]),
-        ),
-      );
-      const r =
-        Math.max(R, G, B) - Math.min(R, G, B) < 22
-          ? 1
-          : R > G && G > B
-            ? 5
-            : G > R && G > B - 4
-              ? 2
-              : B > R && R > G
-                ? 4
-                : 3;
+      const r = rarity(p);
       const bg = ref.bg[r];
       // no cinza, drop e minério de refinamento têm uma estrela; o resto, nenhuma
       let star = 0;
@@ -726,14 +732,41 @@
       };
     });
   }
-  /** O print é de armas ("Nv. 90") ou de materiais (só o número)? */
+  /**
+   * Cada carta é de arma ("Nv. 90") ou de material (só o número). A aba de armas
+   * termina com os minérios de refinamento, então o tipo é visto carta por carta;
+   * a que foge do resto do print só vale se o desenho confirmar.
+   */
   function readAny(big, art, mats, ref, tell) {
     const im = fit1080(big);
     const list = cards(im);
-    const arms = list.filter((c) => levelGlyphs(im, c).length).length;
-    return arms > list.length / 2
-      ? read(big, art, ref, tell)
-      : readMats(im, list, mats, ref, tell);
+    const isArm = list.map((c) => levelGlyphs(im, c).length > 0);
+    const most = isArm.filter(Boolean).length > list.length / 2;
+    const out = [];
+    let done = 0;
+    const go = (arm, at) => {
+      const some = at.map((i) => list[i]);
+      const step = (v) =>
+        tell && tell((done + v * at.length) / (list.length || 1));
+      const got = arm
+        ? read(im, some, art, ref, step)
+        : readMats(im, some, mats, ref, step);
+      done += at.length;
+      at.forEach((i, k) => (out[i] = got[k]));
+    };
+    const all = list.map((c, i) => i);
+    go(
+      !most,
+      all.filter((i) => isArm[i] !== most),
+    );
+    const again = all.filter((i) => {
+      const x = out[i];
+      if (!x) return true;
+      return most ? !x.id : x.id ? x.why.includes("arma") : false;
+    });
+    done = list.length - again.length;
+    go(most, again);
+    return out;
   }
   return {
     N,

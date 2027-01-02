@@ -3129,7 +3129,9 @@
       return;
     }
     if (scan !== me) return;
-    const arms = L.joinShots(shots.map((l) => l.filter((x) => !x.mat)));
+    const arms = L.joinShots(shots.map((l) => l.filter((x) => !x.mat))).filter(
+      (x) => x.id,
+    );
     const cards = shots.flat().filter((x) => x.mat);
     const mats = L.joinMats(cards.filter((x) => x.id));
     const all = [...mats, ...arms];
@@ -3147,7 +3149,7 @@
     setScan({
       list: all,
       empty: shots.filter((l) => !l.length).length,
-      out: cards.filter((x) => !x.id),
+      out: shots.flat().filter((x) => !x.id),
     });
   }
   const itemOf = (x) => (x.mat ? DB.mats[x.id] : weaponBy(x.id));
