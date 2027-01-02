@@ -141,9 +141,13 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 
 Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock, used }`, em que `used` é o que saiu pelo próprio site desde a anterior. `changes`, no `logic.js`, compara duas datas e separa o que a pessoa ganhou, o que gastou no site e o que caiu sem registro (leitura errada ou algo que ela upou sem marcar).
 
+## Progresso
+
+No começo de cada dia do servidor, `markDay` guarda um retrato em `hist` (31 dias): os níveis, o estoque, se mudou, e a resina do plano marcada como feita no dia. O Início compara o de hoje, 3, 7 ou 30 dias atrás com agora (`progressOf`), com as metas atuais nos dois lados, para mudar uma meta não parecer progresso. Os materiais ganhos vêm das leituras importadas (`log`).
+
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "teams", "have", "artFocus", "arms", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "teams", "have", "artFocus", "arms", "stock", "log", "hist", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
 
 A data do último backup fica em `genshin-farm:backup`; depois de 14 dias, o Início lembra de salvar outro.
 

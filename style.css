@@ -1221,6 +1221,61 @@ button:disabled {
   flex: none !important;
 }
 
+/* progresso */
+.progress .row {
+  flex-wrap: wrap;
+}
+.progress .facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0 0 12px;
+}
+.progress h3 {
+  margin: 14px 0 8px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+.step {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: inherit;
+  text-decoration: none;
+}
+.step:hover {
+  background: var(--lift);
+}
+.step .av {
+  width: 44px;
+}
+.step small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.step small b {
+  color: var(--ink);
+}
+.step > b {
+  text-align: right;
+}
+.step > b small {
+  display: block;
+  font-weight: 400;
+}
+
 /* dicas */
 .way {
   grid-column: 1 / -1;

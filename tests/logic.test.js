@@ -1250,6 +1250,50 @@ test("prints do inventário: junta linhas repetidas e atualiza as armas", () => 
   assert.equal(a.arms[0].n, 40);
 });
 
+test("progresso: um retrato por dia, com as metas de hoje", () => {
+  const c = DB.chars.find((x) => x.k === "ganyu");
+  const a = {
+    plans: [
+      {
+        id: c.id,
+        lv: { from: 80, to: 90 },
+        tal: [
+          [1, 1],
+          [8, 10],
+          [6, 6],
+        ],
+      },
+    ],
+    stock: {},
+    log: [],
+    opt: { wl: 8 },
+  };
+  assert.equal(L.progressOf(DB, a, "2027-01-01"), null);
+  assert.ok(L.markDay(a, "2027-01-01"));
+  assert.ok(!L.markDay(a, "2027-01-01"));
+  a.day = { key: "2027-01-01", done: [], resin: 120 };
+  // mudar só a meta não é progresso
+  a.plans[0].tal[2][1] = 9;
+  let x = L.progressOf(DB, a, "2027-01-01");
+  assert.deepEqual([x.rows.length, x.resin, x.spent], [0, 0, 120]);
+  a.plans[0].tal[1][0] = 9;
+  L.markDay(a, "2027-01-02");
+  a.day = { key: "2027-01-02", done: [], resin: 40 };
+  x = L.progressOf(DB, a, "2026-12-30");
+  assert.equal(x.since, "2027-01-01");
+  assert.deepEqual(x.rows[0].ups, [["t1", 8, 9]]);
+  assert.ok(x.resin > 0);
+  assert.equal(x.spent, 160);
+  assert.equal(L.progressOf(DB, a, "2027-01-02").rows.length, 0);
+  assert.equal(L.progressOf(DB, a, "2027-01-02").spent, 40);
+  // guarda só os últimos dias, sem perder o estoque do primeiro
+  a.stock = { 202: 5 };
+  for (let n = 3; n < 45; n++) L.markDay(a, L.addDays("2027-01-01", n));
+  assert.equal(a.hist.length, 31);
+  assert.deepEqual(a.hist[0].stock, { 202: 5 });
+  assert.equal(a.hist[1].stock, undefined);
+});
+
 test("recomendação do site: só no que o guia não diz, e bate com os guias", () => {
   const R = require("../roles.js");
   const TIPS = require("../tips.js");

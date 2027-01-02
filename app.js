@@ -522,7 +522,7 @@
     const rows = d.tasks
       .map((t) => {
         const [title, sub] = jobTitle(t);
-        return `<label class="task"><input type="checkbox" data-task="${t.key}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${taskPic(t)}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
+        return `<label class="task"><input type="checkbox" data-task="${t.key}" data-resin="${t.resin}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${taskPic(t)}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
       })
       .join("");
     // dias seguidos com as mesmas tarefas viram uma linha só
@@ -682,6 +682,61 @@
     if (days < 14 || (s.wait || 0) > Date.now()) return "";
     return `<div class="note"><span>${s.at ? `Último backup há ${days} dias` : "Você ainda não salvou um backup"}</span><button type="button" class="btn" data-do="backup">Salvar backup</button><button type="button" class="btn" data-do="later7">Depois</button></div>`;
   }
+  const SPANS = [
+    [1, "Hoje"],
+    [3, "3 dias"],
+    [7, "7 dias"],
+    [30, "30 dias"],
+  ];
+  const tens = (n) => num(Math.round(n / 10) * 10);
+  /** O que andou nos últimos dias: níveis, resina e o que entrou no estoque. */
+  function progressBox() {
+    const a = acc();
+    if (!a.plans.length) return "";
+    const span = a.opt.span || 3;
+    const x = L.progressOf(
+      DB,
+      a,
+      L.addDays(L.gameDate(a.opt.server), 1 - span),
+    );
+    if (!x) return "";
+    const at = (k, v) => (k[0] === "t" ? v : lvText(...v));
+    const rows = x.rows
+      .sort((p, q) => q.ups.length - p.ups.length || q.resin - p.resin)
+      .map((r) => {
+        const ups = r.ups.map(
+          ([k, from, to]) =>
+            `<span>${goalName(k)} <b>${at(k, from)} → ${at(k, to)}</b></span>`,
+        );
+        return `<a class="step" href="#p-${r.id}">${face(r.id)}<div><strong>${esc(CH[r.id].n)}</strong>${ups.length ? `<small>${ups.join("")}</small>` : ""}</div>${r.resin >= 10 ? `<b>−${tens(r.resin)}<small>de resina</small></b>` : ""}</a>`;
+      });
+    const last = a.log.length - 1;
+    const gain =
+      last > 0 && x.log
+        ? Object.entries(L.changes(a.log, x.log - 1, last).gain)
+            .filter(([id]) => DB.mats[id])
+            .sort((p, q) => DB.mats[q[0]].r - DB.mats[p[0]].r || q[1] - p[1])
+        : [];
+    const facts = [
+      x.resin >= 10 && `<span><b>${tens(x.resin)}</b> de resina adiantada</span>`,
+      x.spent > 0 &&
+        `<span><b>${num(x.spent)}</b> de resina marcada no plano</span>`,
+    ].filter(Boolean);
+    return `<section class="progress"><div class="row"><h2>Progresso</h2><span class="dim">Desde ${dayMonth(x.since)}</span><div class="seg push" role="group" aria-label="Período">${SPANS.map(([n, t]) => `<button type="button" data-do="span" data-v="${n}" aria-pressed="${n === span}">${t}</button>`).join("")}</div></div>
+      ${facts.length ? `<p class="facts">${facts.join("")}</p>` : ""}
+      ${rows.length ? `<div class="steps">${rows.join("")}</div>` : ""}
+      ${
+        gain.length
+          ? `<h3>Ganhou</h3><div class="ics gain">${gain
+              .slice(0, 14)
+              .map(([id, n]) => icon(id, "+" + short(n)))
+              .join(
+                "",
+              )}${gain.length > 14 ? `<button type="button" class="btn" data-do="changes">+${gain.length - 14}</button>` : ""}</div>`
+          : ""
+      }
+      ${facts.length || rows.length || gain.length ? "" : '<p class="dim">Nada mudou.</p>'}</section>`;
+  }
   function viewHome() {
     const a = acc();
     const main = focusId();
@@ -704,6 +759,7 @@
     return (
       backupNote() +
       `<div class="home">${top}</div>` +
+      progressBox() +
       `<section class="filters"><input id="seek" type="search" placeholder="Buscar personagem" aria-label="Buscar personagem" value="${esc(seek)}" />
         <select id="element" aria-label="Elemento">${options([["", "Todos os elementos"], ...Object.entries(EL)], element)}</select>
         <select id="sort" aria-label="Ordenar">${options(
@@ -3113,6 +3169,7 @@
     if (json && json.app === "genshin-farm" && valid(json)) {
       const before = clone(S);
       S = tidy({ v: 1, cur: json.cur || 0, accounts: clone(json.accounts) });
+      mark();
       save();
       if (dlg.open) dlg.close();
       draw();
@@ -3828,6 +3885,7 @@
         a.plans = [p, ...a.plans.filter((x) => x !== p)];
       });
     },
+    span: (v) => change((a) => (a.opt.span = +v)),
     unfocus: () => change((a) => delete a.artFocus),
     group: (v) => {
       group = v;
@@ -4047,7 +4105,9 @@
       const key = L.gameDate(acc().opt.server);
       const done = doneToday().filter((k) => k !== t.dataset.task);
       if (t.checked) done.push(t.dataset.task);
-      acc().day = { key, done };
+      const was = (acc().day && acc().day.key === key && acc().day.resin) || 0;
+      const resin = was + (t.checked ? 1 : -1) * +t.dataset.resin;
+      acc().day = { key, done, resin: Math.max(0, resin) };
       if (t.dataset.boss) {
         const w = L.weekOf(key);
         if (!acc().week || acc().week.key !== w)
@@ -4137,6 +4197,10 @@
   addEventListener("hashchange", moved);
   // virada do dia no servidor com a página aberta (6h de Brasília na América)
   let onDay = L.gameDate(acc().opt.server);
+  /** O retrato do começo do dia, para o Progresso. */
+  function mark() {
+    if (L.markDay(acc(), L.gameDate(acc().opt.server))) save();
+  }
   function newDay() {
     const now = L.gameDate(acc().opt.server);
     if (now === onDay) return;
@@ -4149,9 +4213,11 @@
       return;
     if (day === new Date(onDay + "T00:00Z").getUTCDay()) day = null;
     onDay = now;
+    mark();
     draw();
   }
   setInterval(newDay, 20000);
+  mark();
   addEventListener("focus", newDay);
   document.addEventListener("visibilitychange", newDay);
   draw();

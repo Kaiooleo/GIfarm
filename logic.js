@@ -301,6 +301,113 @@
     }
     return { gain, used, lost };
   }
+  const DAYS_KEPT = 31;
+  const cut = (p) =>
+    JSON.parse(
+      JSON.stringify({
+        lv: p.lv && [p.lv.from, !!p.lv.up],
+        tal: p.tal && p.tal.map((t) => t && t[0]),
+        wp: p.wp && p.wp.id && [p.wp.id, p.wp.from, !!p.wp.up, p.wp.ref || 1],
+      }),
+    );
+  /**
+   * Guarda como a conta estava no começo do dia `at`, uma vez por dia:
+   * { at, plans, stock, resin }. `stock` só quando mudou desde o dia anterior;
+   * `resin` é a resina do plano marcada como feita, posta quando o dia termina.
+   */
+  function markDay(a, at) {
+    const hist = Array.isArray(a.hist) ? a.hist : [];
+    const last = hist[hist.length - 1];
+    if (last && last.at >= at) return false;
+    const day = a.day && hist.find((x) => x.at === a.day.key);
+    if (day && a.day.resin) day.resin = a.day.resin;
+    const stock = Object.fromEntries(
+      Object.entries(a.stock).filter((x) => x[1] > 0),
+    );
+    const old = stockAt(hist, hist.length - 1);
+    const now = {
+      at,
+      plans: Object.fromEntries(a.plans.map((p) => [p.id, cut(p)])),
+    };
+    if (!old || JSON.stringify(old) !== JSON.stringify(stock))
+      now.stock = stock;
+    hist.push(now);
+    // ao tirar os mais antigos, o primeiro que fica leva o estoque dele
+    const over = hist.length - DAYS_KEPT;
+    if (over > 0) {
+      hist[over].stock = stockAt(hist, over);
+      hist.splice(0, over);
+    }
+    a.hist = hist;
+    return true;
+  }
+  const stockAt = (hist, i) => {
+    while (i >= 0 && !hist[i].stock) i--;
+    return i >= 0 ? hist[i].stock : null;
+  };
+  /**
+   * O que andou do começo do dia `from` (ou do primeiro guardado depois dele) até
+   * agora: { since, rows, resin, spent, log }. As metas são as de hoje nos dois
+   * lados, para mudar uma meta não parecer progresso. `resin` é quanto a resina
+   * que falta diminuiu; `log`, a partir de que leitura o estoque conta.
+   */
+  function progressOf(DB, a, from) {
+    const i = (a.hist || []).findIndex((x) => x.at >= from);
+    if (i < 0) return null;
+    const base = a.hist[i];
+    const then = Object.assign({}, a, {
+      stock: Object.assign({}, stockAt(a.hist, i)),
+      plans: a.plans.map((p) => {
+        const o = base.plans[p.id];
+        if (!o) return p;
+        const q = JSON.parse(JSON.stringify(p));
+        const back = (g, n, up) => {
+          if (n > g.from || (n === g.from && up && !g.up)) return;
+          g.from = n;
+          delete g.up;
+          if (up) g.up = true;
+        };
+        if (o.lv && q.lv) back(q.lv, ...o.lv);
+        if (o.tal && q.tal)
+          q.tal = q.tal.map((t, k) =>
+            t && o.tal[k] ? [Math.min(t[0], o.tal[k]), t[1]] : t,
+          );
+        if (o.wp && q.wp && q.wp.id === o.wp[0]) back(q.wp, o.wp[1], o.wp[2]);
+        return q;
+      }),
+    });
+    const [was, now] = [byChar(DB, then), byChar(DB, a)];
+    const rows = [];
+    a.plans.forEach((p, n) => {
+      const q = then.plans[n];
+      const ups = [];
+      const level = (k) => {
+        if (!p[k] || !q[k]) return;
+        const [x, y] = [q[k], p[k]];
+        if (x.from !== y.from || !x.up !== !y.up)
+          ups.push([k, [x.from, !!x.up], [y.from, !!y.up]]);
+      };
+      level("lv");
+      (p.tal || []).forEach((t, k) => {
+        if (t && q.tal[k][0] !== t[0]) ups.push(["t" + k, q.tal[k][0], t[0]]);
+      });
+      level("wp");
+      // a resina que falta a ele, com as mesmas metas
+      const resin = was[n].resin - now[n].resin;
+      if (ups.length || (!p.off && resin >= 10))
+        rows.push({ id: p.id, ups, resin, left: now[n].resin });
+    });
+    const spent = a.hist.slice(i).reduce((s, x) => s + (x.resin || 0), 0);
+    const today = a.day && !a.hist.some((x) => x.at > a.day.key);
+    const log = (a.log || []).findIndex((x) => x.at && x.at >= base.at);
+    return {
+      since: base.at,
+      rows,
+      resin: summary(DB, then).resin - summary(DB, a).resin,
+      spent: spent + (today && a.day.key >= base.at ? a.day.resin || 0 : 0),
+      log: log < 1 ? 0 : log,
+    };
+  }
   const expIn = (stock, table) =>
     table.reduce((s, [id, v]) => s + (stock[id] || 0) * v, 0);
   /** Gasta EXP em livros/minérios (dos maiores aos menores); devolve o que faltou. */
@@ -2097,6 +2204,9 @@
     takePlan,
     snapshot,
     changes,
+    addDays,
+    markDay,
+    progressOf,
     runsFor,
     summary,
     byChar,
