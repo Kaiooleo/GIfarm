@@ -1817,6 +1817,97 @@
     String(s)
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
+  /**
+   * As armas da conta (`arms`): { i, id, ref, n, up }. O plano aponta para a que
+   * usa em `wp.i`, e os dois ficam com o mesmo nível e refinamento: o que mudou
+   * no plano desde `was` vai para a arma, e dela para todos que a usam. Arma de
+   * plano que já passou do nível 1 entra sozinha.
+   */
+  function syncArms(DB, a, was) {
+    a.arms = (Array.isArray(a.arms) ? a.arms : []).filter((m) =>
+      DB.weapons.some((w) => w.id === m.id),
+    );
+    const find = (i) => a.arms.find((m) => m.i === i);
+    const plans = a.plans.filter((p) => p.wp && p.wp.id);
+    const same = (x, y) =>
+      x.from === y.from && !x.up === !y.up && (x.ref || 1) === (y.ref || 1);
+    for (const p of plans) {
+      const { wp } = p;
+      const q = was && was.plans.find((x) => x.id === p.id);
+      const old = (q && q.wp) || {};
+      if (wp.i && (find(wp.i) || {}).id !== wp.id) delete wp.i;
+      if (!wp.i && old.i && old.id === wp.id && find(old.i)) wp.i = old.i;
+      if (!wp.i && (wp.from > 1 || wp.up)) {
+        const used = new Set(plans.map((x) => x.wp.i));
+        const like = a.arms.filter(
+          (m) => m.id === wp.id && m.ref === (wp.ref || 1),
+        );
+        const r = DB.weapons.find((w) => w.id === wp.id).r;
+        // a que está livre; a de 5 estrelas igual é quase sempre a mesma
+        const m =
+          like.find((x) => !used.has(x.i) && x.n <= wp.from) ||
+          (r === 5 && like.find((x) => x.n === wp.from && !x.up === !wp.up));
+        if (m) wp.i = m.i;
+        else {
+          wp.i = Math.max(0, ...a.arms.map((x) => x.i)) + 1;
+          a.arms.push({ i: wp.i, id: wp.id });
+        }
+      } else if (wp.i && old.i === wp.i && same(old, wp)) continue;
+      if (!wp.i) continue;
+      const m = find(wp.i);
+      m.ref = wp.ref || 1;
+      m.n = wp.from;
+      if (wp.up) m.up = true;
+      else delete m.up;
+    }
+    for (const p of plans) {
+      const { wp } = p;
+      const m = wp.i && find(wp.i);
+      if (!m || same({ from: m.n, up: m.up, ref: m.ref }, wp)) continue;
+      wp.from = m.n;
+      wp.ref = m.ref;
+      delete wp.up;
+      if (m.up) wp.up = true;
+      if (wp.to < wp.from) wp.to = wp.from;
+      if (wp.up && wp.to === wp.from) wp.toUp = true;
+      if (p.paid) delete p.paid.wp;
+      if (p.owe) delete p.owe.wp;
+    }
+  }
+  /**
+   * Desconta do estoque os níveis de `k` que subiram desde `p.owe[k]`, um por um,
+   * e guarda o recibo de cada um em `p.paid[k]`: o nível (`read`) e o gasto.
+   */
+  function settle(DB, stock, p, k, read) {
+    const [n, up] = p.owe[k];
+    const q = JSON.parse(JSON.stringify(p));
+    const at = (x) => (k[0] === "t" ? x.tal[+k[1]][0] : x[k].from);
+    const top = [at(p), !!(p[k] && p[k].up)].join();
+    const put = (v, u) => {
+      if (k[0] === "t") return (q.tal[+k[1]][0] = v);
+      q[k].from = v;
+      delete q[k].up;
+      if (u) q[k].up = true;
+    };
+    put(n, up);
+    p.paid = p.paid || {};
+    const paid = (p.paid[k] = p.paid[k] || []);
+    for (let s; (s = nextStep(q, k)); ) {
+      if ([at(q), !!(q[k] && q[k].up)].join() === top) break;
+      const before = Object.assign({}, stock);
+      takePlan(DB, stock, s);
+      const diff = {};
+      for (const m in stock) {
+        const d = (before[m] || 0) - stock[m];
+        if (d) diff[m] = d;
+      }
+      if (k[0] === "t") put(s.tal[+k[1]][1]);
+      else put(s[k].to, s[k].toUp);
+      paid.push([read(q), diff]);
+    }
+    delete p.owe[k];
+  }
+
   /** Lê um arquivo GOOD (GI Helper, Irminsul, Inventory Kamera). */
   function readGood(DB, json) {
     if (!json || json.format !== "GOOD") return null;
@@ -1936,5 +2027,7 @@
     weekOf,
     gameDay,
     readGood,
+    syncArms,
+    settle,
   };
 });

@@ -126,13 +126,18 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 - Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
 - Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
 
+## Subir nível e minhas armas
+
+- Subir um nível (`+` ou `»`) não mexe no estoque: fica em `plans[].owe` o nível de partida, e a ficha pergunta "Descontar do estoque?". Só o "Sim" desconta (`settle`, no `logic.js`), com um recibo por nível em `paid`, para o `−` devolver. Importar o estoque apaga a pergunta, porque o arquivo já vem sem o que foi gasto. "Upei tudo" continua descontando na hora.
+- `arms` guarda as armas da conta, com nível e refinamento, e o plano aponta para a que usa em `wp.i` (`syncArms`). Arma que passou do nível 1 num plano ou veio do Enka entra sozinha; trocar de arma não a apaga. Duas de 5 estrelas iguais, no mesmo nível, contam como uma só; as de 4 estrelas, não. Quem escolhe uma arma que já é de outro fica sem meta de nível para ela, para não contar o custo duas vezes.
+
 ## O que mudou no inventário
 
 Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock, used }`, em que `used` é o que saiu pelo próprio site desde a anterior. `changes`, no `logic.js`, compara duas datas e separa o que a pessoa ganhou, o que gastou no site e o que caiu sem registro (leitura errada ou algo que ela upou sem marcar).
 
 ## Dados salvos
 
-Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "teams", "have", "artFocus", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
+Chave `genshin-farm:data`: `{ "v": 1, "cur": 0, "accounts": [{ "name", "plans", "teams", "have", "artFocus", "arms", "stock", "log", "day", "week", "opt" }] }`. O backup é igual, com `"app": "genshin-farm"`. Já aceita mais de uma conta; a tela usa só a atual.
 
 A data do último backup fica em `genshin-farm:backup`; depois de 14 dias, o Início lembra de salvar outro.
 

@@ -1141,6 +1141,71 @@ test("jeitos de jogar: todos têm um, e cada um mostra o próprio guia", () => {
   assert.equal(L.roleOf(R, "neuvillette", "off"), "on");
 });
 
+test("subir nível só desconta quando confirmado, com um recibo por nível", () => {
+  const c = DB.chars.find((x) => x.k === "ganyu");
+  const mk = (from) => ({
+    id: c.id,
+    lv: { from: 1, to: 1 },
+    tal: [
+      [1, 1],
+      [from, 6],
+      [1, 1],
+    ],
+  });
+  const full = () =>
+    Object.fromEntries(Object.keys(DB.mats).map((id) => [id, 1e7]));
+  const want = full();
+  L.takePlan(DB, want, mk(1));
+  const p = Object.assign(mk(6), { owe: { t1: [1] } });
+  const stock = full();
+  L.settle(DB, stock, p, "t1", (q) => q.tal[1][0]);
+  assert.deepEqual(stock, want);
+  assert.deepEqual(
+    p.paid.t1.map((x) => x[0]),
+    [2, 3, 4, 5, 6],
+  );
+  assert.equal(p.owe.t1, undefined);
+});
+
+test("minhas armas: entram sozinhas, acompanham o plano e não duplicam", () => {
+  const five = DB.weapons.find((w) => w.r === 5).id;
+  const four = DB.weapons.find((w) => w.r === 4).id;
+  const wp = (id, from, x) => ({ id, from, to: 90, ...x });
+  const a = {
+    plans: [
+      { id: 1, wp: wp(five, 90) },
+      { id: 2, wp: wp(five, 90) },
+      { id: 3, wp: wp(four, 1) },
+      { id: 4, wp: wp(four, 90, { ref: 5 }) },
+      { id: 5, wp: wp(four, 90, { ref: 5 }) },
+    ],
+  };
+  L.syncArms(DB, a);
+  // a 5 estrelas igual é uma só; a 4 são duas; a do nível 1 é só plano
+  assert.equal(a.arms.length, 3);
+  assert.equal(a.plans[0].wp.i, a.plans[1].wp.i);
+  assert.equal(a.plans[2].wp.i, undefined);
+  let was = JSON.parse(JSON.stringify(a));
+  a.plans[0].wp.ref = 2;
+  L.syncArms(DB, a, was);
+  assert.equal(a.plans[1].wp.ref, 2);
+  // tirar do personagem não perde a arma; pôr de novo usa a mesma
+  was = JSON.parse(JSON.stringify(a));
+  delete a.plans[3].wp;
+  L.syncArms(DB, a, was);
+  assert.equal(a.arms.length, 3);
+  was = JSON.parse(JSON.stringify(a));
+  a.plans[3].wp = wp(four, 90, { ref: 5 });
+  L.syncArms(DB, a, was);
+  assert.equal(a.arms.length, 3);
+  // mudar a arma no estoque muda quem usa
+  was = JSON.parse(JSON.stringify(a));
+  a.arms.find((m) => m.i === a.plans[0].wp.i).n = 80;
+  L.syncArms(DB, a, was);
+  assert.equal(a.plans[0].wp.from, 80);
+  assert.equal(a.plans[1].wp.from, 80);
+});
+
 test("recomendação do site: só no que o guia não diz, e bate com os guias", () => {
   const R = require("../roles.js");
   const TIPS = require("../tips.js");

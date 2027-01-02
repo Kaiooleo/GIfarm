@@ -73,6 +73,7 @@
     ["drop", "Drops"],
     ["wmat", "Armas"],
     ["local", "Especialidades"],
+    ["arms", "Minhas armas"],
   ];
   const TAB_OF = {
     mora: "base",
@@ -231,6 +232,7 @@
         fill(a, p);
         note(a, p);
       });
+      L.syncArms(DB, a);
       oneOrder(a);
       checkFocus(a);
       a.opt = Object.assign({ wl: 8, server: "america" }, a.opt);
@@ -261,6 +263,7 @@
     const before = clone(S);
     fn(acc());
     acc().plans.forEach((p) => fill(acc(), p));
+    L.syncArms(DB, acc(), before.accounts[before.cur]);
     checkFocus(acc());
     save();
     draw();
@@ -849,6 +852,8 @@
       : g.progress < 1
         ? "Falta coletar"
         : '<span class="ok">Tem tudo</span>';
+  const readAt = (p, k) =>
+    k[0] === "t" ? p.tal[+k[1]][0] : lvText(p[k].from, p[k].up);
   /** Uma meta: nome, resina, − atual + → − meta + e barra. */
   function goalBits(p, g) {
     const v = `${p.id}:${g.k}`;
@@ -864,7 +869,11 @@
       `<label><small>${label}</small><select data-set="${v}:${side}" aria-label="${label}: ${name}">${(o ? levelOptions : talentOptions)(o || t, side === "to")}</select></label>`;
     return `<h3>${t ? skillPic(p.id, +g.k[1]) : ""}${g.k === "wp" ? "Nível da arma" : name}</h3><p class="res">${g.step ? resinText(g) : '<span class="ok">Na meta</span>'}</p>
       <div class="to"><span>${b("level", -1, "−", "Voltar um nível", low || ask)}${pick("from", "Atual")}${b("level", 1, "+", g.ready ? "Upei um nível (dá para upar agora)" : "Upei um nível", !g.step || ask, g.ready && !ask)}${b("level", "max", "»", "Upei até a meta", !g.step || ask)}</span><i aria-hidden="true">→</i><span>${b("goal", -1, "−", "Diminuir a meta", !g.step)}${pick("to", "Meta")}${b("goal", 1, "+", "Aumentar a meta", top)}${b("goal", "max", "»", "Meta no máximo", top)}</span></div>
-      ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}`;
+      ${meter(g.progress)}${ask ? `<div class="ask"><span>Já ascendeu no ${o.from}?</span><button type="button" class="btn" data-do="asc" data-v="${p.id}:0">Não</button><button type="button" class="btn" data-do="asc" data-v="${p.id}:1">Sim</button></div>` : ""}${
+        p.owe && p.owe[g.k]
+          ? `<div class="ask"><span>Descontar do estoque?</span><button type="button" class="btn" data-do="pay" data-v="${v}:0">Não</button><button type="button" class="btn" data-do="pay" data-v="${v}:1">Sim</button></div>`
+          : ""
+      }`;
   }
   /** Materiais de uma ou mais metas, somados; primeiro o que falta. */
   function goalMats(goals) {
@@ -1157,6 +1166,7 @@
       .sort((x, y) => (DB.mats[x].f ?? 0) - (DB.mats[y].f ?? 0) || x - y);
   function stockRows() {
     const q = plain(find.trim());
+    if (tab === "arms" && !q) return armRows();
     const key = q.replace(/[^a-z0-9]/g, "");
     const foc = new Set();
     let exp = false;
@@ -1290,7 +1300,7 @@
     () => `<section class="tools"><div class="row"><h2>Estoque</h2>${freshness()}${acc().log.length > 1 ? '<button type="button" class="btn push" data-do="changes">O que mudou</button>' : ""}<button type="button" class="btn ${acc().log.length > 1 ? "" : "push"}" data-do="import">Importar arquivo</button></div>
     <input id="find" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar material" value="${esc(find)}" />
     <div class="seg tabs">${TABS.map(([k, n]) => `<button type="button" data-do="tab" data-v="${k}" aria-pressed="${k === tab && !find.trim()}">${n}</button>`).join("")}</div>
-    ${focusId() ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
+    ${focusId() && tab !== "arms" ? `<label class="row"><input type="checkbox" id="onlyfocus" ${onlyFocus ? "checked" : ""} /> Só do foco</label>` : ""}</section><div id="rows">${stockRows()}</div>`;
 
   // ---------- Janelas ----------
   const dlg = $("dlg");
@@ -2704,24 +2714,49 @@
 
   // ---------- Escolha de arma e set ----------
   // Lista de ícones de um lado e, do outro, os detalhes de quem está marcado.
-  let choice = null; // { kind, id, now, at }
+  // Arma que a pessoa tem entra com o número negativo dela em `arms`.
+  let choice = null; // { kind, id, now, at, lv, ref }
+  const armOf = (i) => acc().arms.find((m) => m.i === i);
+  const weaponBy = (id) => DB.weapons.find((w) => w.id === id);
+  /** Quem usa a arma, menos `but`. */
+  const holders = (i, but) =>
+    acc().plans.filter((p) => p.wp && p.wp.i === i && p.id !== but);
+  const armText = (m) => `Nv. ${lvText(m.n, m.up)} · R${m.ref}`;
+  const withWho = (i, but) => {
+    const list = holders(i, but).map((p) => esc(CH[p.id].n));
+    return list.length ? `com ${list.join(", ")}` : "";
+  };
+  const byArm = (x, y) => {
+    const [v, w] = [weaponBy(x.id), weaponBy(y.id)];
+    return w.r - v.r || y.n - x.n || v.n.localeCompare(w.n, "pt");
+  };
   function openChoice(kind, id) {
-    const p = acc().plans[idx(id)];
+    const p = acc().plans[idx(id)] || {};
     const now =
-      kind === "piece"
-        ? draft.x.set
-        : kind === "set" || kind === "set2"
-          ? p.art && p.art[kind]
-          : p.wp && p.wp.id;
-    choice = { kind, id, now, at: now };
+      kind === "arm"
+        ? 0
+        : kind === "piece"
+          ? draft.x.set
+          : kind === "set" || kind === "set2"
+            ? p.art && p.art[kind]
+            : p.wp && (p.wp.i ? -p.wp.i : p.wp.id);
+    const arms = kind === "weapon" || kind === "arm";
+    choice = {
+      kind,
+      id,
+      now,
+      at: now,
+      lv: kind === "arm" ? "90" : "1",
+      ref: 1,
+    };
     const c = CH[id];
-    const tile = (x, pic, words) =>
-      `<button type="button" data-do="look" data-v="${x.id}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${x.id === choice.at}">${pic}<span>${esc(x.n)}${kind !== "weapon" && x.r !== 4 ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
+    const tile = (x, pic, words, v = x.id, sub = "") =>
+      `<button type="button" data-do="look" data-v="${v}" data-n="${esc(plain(words))}" data-st="${esc(x.st || "")}" aria-pressed="${v === choice.at}">${pic}<span>${esc(x.n)}${sub ? `<small>${sub}</small>` : ""}${!arms && x.r !== 4 ? `<small>${x.v} · ${dayMonth(DB.versions[x.v]).split(" ")[1]}</small>` : ""}</span></button>`;
     const group = (name, html) =>
       `<div class="group">${name ? `<h3>${name}</h3>` : ""}<div class="tiles">${html}</div></div>`;
     let list;
     let filter = "";
-    if (kind !== "weapon") {
+    if (!arms) {
       const byYear = {};
       for (const s of [...DB.sets].sort(newest)) {
         if (kind === "piece" && !piecesIn(s).includes(SLOT[draft.slot][1]))
@@ -2741,7 +2776,22 @@
         .map((y) => group(+y ? y : stars(4), byYear[y]))
         .join("");
     } else {
-      const mine = DB.weapons.filter((w) => w.w === c.w).sort(newest);
+      const mine = DB.weapons.filter((w) => !c || w.w === c.w).sort(newest);
+      const have = c
+        ? acc()
+            .arms.filter((m) => weaponBy(m.id).w === c.w)
+            .sort(byArm)
+        : [];
+      const owned = have.map((m) => {
+        const w = weaponBy(m.id);
+        return tile(
+          w,
+          weaponPic(w),
+          w.n + " " + w.k,
+          -m.i,
+          [armText(m), withWho(m.i)].filter(Boolean).join("<br />"),
+        );
+      });
       list = [5, 4, 3]
         .map((r) =>
           group(
@@ -2753,13 +2803,14 @@
           ),
         )
         .join("");
+      if (owned.length) list = group("Minhas armas", owned.join("")) + list;
       const stats = [...new Set(mine.map((w) => w.st))].sort((x, y) =>
         x.localeCompare(y, "pt"),
       );
       filter = `<select id="fst" aria-label="Atributo secundário"><option value="">Atributo</option>${stats.map((t) => `<option>${esc(t)}</option>`).join("")}</select>`;
     }
-    open(`<div class="choice ${elOf(id)}"><div class="row"><h2>${kind === "weapon" ? WEAPON[c.w] : "Set"} de ${esc(c.n)}</h2><button type="button" class="btn push" data-do="${kind === "piece" ? "backpiece" : "close"}">${kind === "piece" ? "Voltar" : "Fechar"}</button></div>
-      <div class="find"><input id="findw" type="search" placeholder="${kind === "weapon" ? "Buscar em português ou inglês" : "Buscar por nome ou efeito"}" aria-label="Buscar" />${filter}</div>
+    open(`<div class="choice ${c ? elOf(id) : ""}"><div class="row"><h2>${c ? `${kind === "weapon" ? WEAPON[c.w] : "Set"} de ${esc(c.n)}` : "Adicionar arma"}</h2><button type="button" class="btn push" data-do="${kind === "piece" ? "backpiece" : "close"}">${kind === "piece" ? "Voltar" : "Fechar"}</button></div>
+      <div class="find"><input id="findw" type="search" placeholder="${arms ? "Buscar em português ou inglês" : "Buscar por nome ou efeito"}" aria-label="Buscar" />${filter}</div>
       <div class="list">${list}<p class="dim" id="nofind" hidden>Nada com esse filtro.</p></div>
       <div class="look" id="look"></div></div>`);
     dlg.classList.add("wide");
@@ -2770,33 +2821,61 @@
     const on = dlg.querySelector('.tiles [aria-pressed="true"]');
     if (on) on.scrollIntoView({ block: "center" });
   }
+  /** Uma arma do estoque: nível, refinamento e quem usa. */
+  function openArm(i) {
+    const m = armOf(i);
+    const w = weaponBy(m.id);
+    const who = withWho(i);
+    open(`<div class="stack"><div class="row"><h2>${esc(w.n)}</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <div class="row">${weaponPic(w)}<div>${stars(w.r)}${who ? `<p class="dim">${who}</p>` : ""}</div></div>
+      <fieldset><label>Nível<select data-mine="${i}:lv">${levelOptions({ from: m.n, up: m.up, to: 90 })}</select></label><label>Refinamento<select data-mine="${i}:ref">${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, m.ref)).join("")}</select></label></fieldset>
+      ${who ? "" : `<div class="row"><button type="button" class="btn" data-do="droparm" data-v="${i}">Remover</button></div>`}</div>`);
+  }
+  function armRows() {
+    const list = [...acc().arms].sort(byArm).map((m) => {
+      const w = weaponBy(m.id);
+      const who = withWho(m.i);
+      return `<button type="button" data-do="arm" data-v="${m.i}">${weaponPic(w)}<span>${esc(w.n)}<small>${armText(m)}</small>${who ? `<small>${who}</small>` : ""}</span></button>`;
+    });
+    return `<section><div class="row"><h2>${plural(list.length, "arma", "armas")}</h2><button type="button" class="btn push" data-do="addarm">Adicionar arma</button></div><div class="tiles">${list.join("")}</div></section>`;
+  }
   /** Detalhes do item marcado, com o botão de usar. */
   function look() {
     const { kind, id, now, at } = choice;
-    const x = (kind === "weapon" ? DB.weapons : DB.sets).find(
-      (y) => y.id === at,
+    const arms = kind === "weapon" || kind === "arm";
+    const own = arms && at < 0 && armOf(-at);
+    const x = (arms ? DB.weapons : DB.sets).find(
+      (y) => y.id === (own ? own.id : at),
     );
     dlg
       .querySelectorAll(".tiles button")
       .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === at));
     $("look").hidden = !x;
     if (!x) return;
-    const ref = (at === now && acc().plans[idx(id)].wp?.ref) || 1;
-    const body =
-      kind !== "weapon"
-        ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${piecesIn(
-            x,
-          )
-            .map((n) => setPic(x, n))
-            .join("")}</div>${setText(x)}`
-        : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
+    const mine = at === now && arms && acc().plans[idx(id)].wp;
+    const ref = own ? own.ref : (mine && mine.ref) || choice.ref;
+    const o = readLv(choice.lv);
+    // nível e refinamento de uma arma que ainda não está guardada
+    const level =
+      own || mine
+        ? own
+          ? `<p class="dim">${[armText(own), withWho(own.i, id)].filter(Boolean).join(" · ")}</p>`
+          : ""
+        : `<fieldset><label>Nível atual<select data-arm="lv">${levelOptions({ from: o.n, up: o.up, to: 90 })}</select></label><label>Refinamento<select data-arm="ref">${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, ref)).join("")}</select></label></fieldset>`;
+    const body = !arms
+      ? `<div><h3>${esc(x.n)}</h3>${setPlace(x)}${since(x)}</div><div class="ics five">${piecesIn(
+          x,
+        )
+          .map((n) => setPic(x, n))
+          .join("")}</div>${setText(x)}`
+      : `<div class="top">${weaponPic(x)}<div><h3>${esc(x.n)}</h3>${stars(x.r)}${since(x)}</div></div>${level}${weaponStats(x)}<div class="fx"><p><b>${esc(x.pn)} · R${ref}</b>${passive(x, ref)}</p></div>`;
     $("look").innerHTML =
       `<div class="body">${body}</div>` +
       (kind === "piece" && at === now
         ? `<button type="button" class="btn" data-do="backpiece">Manter este set</button>`
         : at === now
           ? `<button type="button" class="btn" data-do="use" data-v="0">${kind === "weapon" ? "Tirar a arma" : "Tirar o set"}</button>`
-          : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "weapon" ? "Usar esta arma" : "Usar este set"}</button>`);
+          : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "arm" ? "Adicionar" : kind === "weapon" ? "Usar esta arma" : "Usar este set"}</button>`);
     $("look").firstChild.scrollTop = 0;
   }
   function filterChoice() {
@@ -2918,6 +2997,8 @@
           a.stock = Object.assign(all ? {} : clone(old), g.stock);
           keep.forEach((id) => (a.stock[id] = old[id]));
           a.log = L.snapshot(a.log, old, a.stock, today());
+          // o estoque novo já veio sem o que foi gasto
+          for (const p of a.plans) delete p.owe;
         }
         for (const c of g.chars) {
           const h = (a.have[c.id] = a.have[c.id] || {});
@@ -3068,6 +3149,7 @@
           }
           if (c.el) p.el = c.el;
           delete p.paid;
+          delete p.owe;
           if (c.wp) {
             const goal =
               p.wp && p.wp.id === c.wp.id
@@ -3210,6 +3292,7 @@
           );
         }
         if (now && p.paid) delete p.paid[k];
+        if (now && p.owe) delete p.owe[k];
         note(a, p);
       },
       now
@@ -3354,68 +3437,76 @@
           .forEach((k) => toMax(p, k));
       }, "Metas no máximo.");
     },
-    // sobe um nível gastando do estoque, ou volta e devolve o que foi gasto
+    // sobe um nível e pergunta se desconta do estoque; ao voltar, devolve o que
+    // foi descontado
     level: (v) => {
       const [id, k, d] = v.split(":");
       const i = idx(+id);
-      const read = (p) =>
-        k[0] === "t" ? p.tal[+k[1]][0] : lvText(p[k].from, p[k].up);
-      const set = (p, n, up) => {
+      const p = clone(acc().plans[i]);
+      const stock = clone(acc().stock);
+      const was = k[0] === "t" ? [p.tal[+k[1]][0]] : [p[k].from, !!p[k].up];
+      const set = (n, up) => {
         if (k[0] === "t") return (p.tal[+k[1]][0] = n);
         p[k].from = n;
         delete p[k].up;
         if (up) p[k].up = true;
       };
-      const p = clone(acc().plans[i]);
-      const stock = clone(acc().stock);
-      // recibos: [nível a que chegou, o que mudou no estoque], do mais antigo ao último
-      const paid = ((p.paid = p.paid || {})[k] = p.paid[k] || []);
-      let text;
-      if (d === "max" || +d > 0) {
-        // um recibo por nível, para o − poder voltar um a um
+      let text = "";
+      const rise = d === "max" || +d > 0;
+      if (rise) {
         for (let s; (s = L.nextStep(p, k)); ) {
-          const before = Object.assign({}, stock);
-          L.takePlan(DB, stock, s);
-          const diff = {};
-          for (const m in stock) {
-            const n = (before[m] || 0) - stock[m];
-            if (n) diff[m] = n;
-          }
-          if (k[0] === "t") set(p, s.tal[+k[1]][1]);
-          else set(p, s[k].to, s[k].toUp);
-          paid.push([read(p), diff]);
+          if (k[0] === "t") set(s.tal[+k[1]][1]);
+          else set(s[k].to, s[k].toUp);
           if (d !== "max") break;
         }
-        text = "Materiais descontados do estoque.";
+        // desde que nível ainda não foi respondido se gastou do estoque
+        p.owe = Object.assign({ [k]: was }, p.owe);
       } else {
-        const last = paid.pop();
-        const mine = last && last[0] === read(p);
-        if (mine)
+        const owe = p.owe && p.owe[k];
+        const paid = (p.paid && p.paid[k]) || [];
+        const last = !owe && paid.pop();
+        const mine = last && last[0] === readAt(p, k);
+        if (mine) {
           for (const m in last[1])
             stock[m] = Math.max(0, (stock[m] || 0) + last[1][m]);
-        else paid.length = 0;
-        if (k[0] === "t") set(p, Math.max(1, read(p) - 1));
+          text = " Materiais devolvidos ao estoque.";
+        } else if (!owe) paid.length = 0;
+        if (k[0] === "t") set(Math.max(1, was[0] - 1));
         else {
           const n = L.prevLevel(p[k]);
           if (!n) return;
-          set(p, n.n, n.up);
+          set(n.n, n.up);
         }
-        text = mine
-          ? "Materiais devolvidos ao estoque."
-          : "O estoque não mudou.";
+        if (owe) {
+          const now = k[0] === "t" ? p.tal[+k[1]][0] : p[k].from;
+          const up = k[0] !== "t" && !!p[k].up;
+          if (now < owe[0] || (now === owe[0] && up === !!owe[1]))
+            delete p.owe[k];
+        }
       }
       change(
         (a) => {
           a.stock = stock;
           a.plans[i] = p;
           note(a, p);
-          if (
-            (d === "max" || +d > 0) &&
-            ["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x))
-          )
+          if (rise && ["lv", "t0", "t1", "t2", "wp"].every((x) => !left(p, x)))
             toArt(p);
         },
-        `${goalName(k)} ${read(p)}. ${text}`,
+        `${goalName(k)} ${readAt(p, k)}.${text}`,
+      );
+    },
+    pay: (v) => {
+      const [id, k, yes] = v.split(":");
+      change(
+        (a) => {
+          const p = a.plans[idx(+id)];
+          if (+yes) L.settle(DB, a.stock, p, k, (q) => readAt(q, k));
+          else {
+            delete p.owe[k];
+            if (p.paid) delete p.paid[k];
+          }
+        },
+        +yes ? "Materiais descontados do estoque." : "",
       );
     },
     asc: (v) => {
@@ -3461,6 +3552,14 @@
       }, `${SLOT[draft.slot][0]} saiu.`);
     },
     weapons: (v) => openChoice("weapon", +v),
+    addarm: () => openChoice("arm", 0),
+    arm: (v) => openArm(+v),
+    droparm: (v) => {
+      dlg.close();
+      change((a) => {
+        a.arms = a.arms.filter((m) => m.i !== +v);
+      }, "Arma removida.");
+    },
     sets: (v) => openChoice("set", +v),
     sets2: (v) => openChoice("set2", +v),
     detect: (v) =>
@@ -3481,6 +3580,8 @@
     },
     look: (v) => {
       choice.at = +v;
+      choice.lv = choice.kind === "arm" ? "90" : "1";
+      choice.ref = 1;
       look();
     },
     use: (v) => {
@@ -3496,6 +3597,14 @@
         return openPiece();
       }
       dlg.close();
+      const { n, up } = readLv(choice.lv);
+      if (kind === "arm")
+        return change((a) => {
+          const i = Math.max(0, ...a.arms.map((m) => m.i)) + 1;
+          const m = { i, id: x, ref: choice.ref, n };
+          if (up) m.up = true;
+          a.arms.push(m);
+        }, "Arma adicionada.");
       change((a) => {
         const p = a.plans[idx(id)];
         if (kind === "set" || kind === "set2") {
@@ -3515,7 +3624,16 @@
           return;
         }
         if (p.paid) delete p.paid.wp;
-        if (x) p.wp = { id: x, from: 1, to: 90 };
+        if (p.owe) delete p.owe.wp;
+        const m = x < 0 && armOf(-x);
+        if (m) {
+          // quem já usa é que sobe a arma: aqui não conta de novo
+          const goal = holders(m.i, id).length
+            ? { n: m.n, up: m.up }
+            : { n: 90 };
+          p.wp = { id: m.id, i: m.i, ref: m.ref, ...levels(m, goal) };
+        } else if (x)
+          p.wp = { id: x, ref: choice.ref, ...levels({ n, up }, { n: 90 }) };
         else delete p.wp;
       });
     },
@@ -3718,6 +3836,27 @@
     }
     if (t.dataset.cat) return setCategory(+t.dataset.cat, t.value);
     if (t.dataset.set) return setLevel(t.dataset.set, t.value);
+    if (t.dataset.arm) {
+      const k = t.dataset.arm;
+      choice[k] = k === "ref" ? +t.value : t.value;
+      if (k === "ref") {
+        look();
+        dlg.querySelector('[data-arm="ref"]').focus();
+      }
+      return;
+    }
+    if (t.dataset.mine) {
+      const [i, k] = t.dataset.mine.split(":");
+      change((a) => {
+        const m = a.arms.find((y) => y.i === +i);
+        if (k === "ref") return (m.ref = +t.value);
+        const { n, up } = readLv(t.value);
+        m.n = n;
+        delete m.up;
+        if (up) m.up = true;
+      });
+      return openArm(+i);
+    }
     if (t.dataset.el)
       return change((a) => {
         const p = a.plans[idx(+t.dataset.el)];
