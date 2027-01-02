@@ -131,6 +131,12 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 - Subir um nível (`+` ou `»`) não mexe no estoque: fica em `plans[].owe` o nível de partida, e a ficha pergunta "Descontar do estoque?". Só o "Sim" desconta (`settle`, no `logic.js`), com um recibo por nível em `paid`, para o `−` devolver. Importar o estoque apaga a pergunta, porque o arquivo já vem sem o que foi gasto. "Upei tudo" continua descontando na hora.
 - `arms` guarda as armas da conta, com nível e refinamento, e o plano aponta para a que usa em `wp.i` (`syncArms`). Arma que passou do nível 1 num plano ou veio do Enka entra sozinha; trocar de arma não a apaga. Duas de 5 estrelas iguais, no mesmo nível, contam como uma só; as de 4 estrelas, não. Quem escolhe uma arma que já é de outro fica sem meta de nível para ela, para não contar o custo duas vezes.
 
+### Ler prints
+
+"Ler prints" (Estoque, Minhas armas) lê a aba Armas do inventário do jogo, sem enviar nada a ninguém: `scan/scan.js` roda num worker. Ele acha a grade pela faixa clara do nível, compara o desenho com os de `scan/sheet.webp` (o normal e o de depois da segunda ascensão) e os números com os algarismos de `scan/ref.json`. O que ficou parecido com outra coisa vai para "Confira", no alto da lista. `joinShots` tira as linhas que se repetem de um print para o outro e `takeArms` passa o resto para `arms`.
+
+`sheet.webp` e `ref.json` vêm de `node tools/build-scan.js <pasta do genshin-optimizer>`; rodar de novo quando houver arma nova. Testado com 150 cartas em 1080p, e com os mesmos prints reduzidos, ampliados, mais claros, mais escuros e em JPEG: nenhum erro ficou sem aviso.
+
 ## O que mudou no inventário
 
 Cada importação de estoque guarda uma leitura em `log` (até 40): `{ at, stock, used }`, em que `used` é o que saiu pelo próprio site desde a anterior. `changes`, no `logic.js`, compara duas datas e separa o que a pessoa ganhou, o que gastou no site e o que caiu sem registro (leitura errada ou algo que ela upou sem marcar).

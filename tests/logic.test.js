@@ -1206,6 +1206,50 @@ test("minhas armas: entram sozinhas, acompanham o plano e não duplicam", () => 
   assert.equal(a.plans[1].wp.from, 80);
 });
 
+test("prints do inventário: junta linhas repetidas e atualiza as armas", () => {
+  const row = (r, ids) => ids.map((id) => ({ id, n: 90, ref: 1, row: r }));
+  const [A, B, C, D] = [
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9],
+    [7, 7, 7],
+  ];
+  const one = [...row(0, A), ...row(1, B)];
+  const two = [...row(-1, B), ...row(0, C)];
+  assert.equal(L.joinShots([one, two]).length, 9);
+  assert.equal(L.joinShots([two, one]).length, 9);
+  assert.equal(L.joinShots([one, one]).length, 6);
+  // linha de armas repetidas não serve de prova
+  const x = [...row(0, A), ...row(1, D)];
+  const y = [...row(0, D), ...row(1, C)];
+  assert.equal(L.joinShots([x, y]).length, 12);
+
+  const [x1, x2, x3] = DB.weapons.filter((w) => w.r === 4).map((w) => w.id);
+  const fresh = () => ({
+    plans: [{ id: 1, wp: { id: x1, i: 2 } }],
+    arms: [
+      { i: 1, id: x1, ref: 1, n: 40 },
+      { i: 2, id: x1, ref: 1, n: 80, up: true },
+      { i: 3, id: x2, ref: 5, n: 90 },
+    ],
+  });
+  let a = fresh();
+  const top = { id: x1, ref: 1, n: 90 };
+  const list = [top, { id: x2, ref: 5, n: 90 }, { id: x3, ref: 1, n: 20 }];
+  // a que alguém usa é a que subiu
+  assert.deepEqual(L.takeArms(DB, a, list), { added: 1, changed: 1, same: 1 });
+  assert.deepEqual(a.arms[1], { i: 2, id: x1, ref: 1, n: 90 });
+  assert.deepEqual(a.arms[3], { i: 4, id: x3, ref: 1, n: 20 });
+  // sem prints do resto, a antiga pode só não ter aparecido
+  a = fresh();
+  assert.equal(L.takeArms(DB, a, [top]).added, 1);
+  assert.equal(a.arms[1].n, 80);
+  // e uma cópia mais baixa não rebaixa a que existe
+  a = fresh();
+  assert.equal(L.takeArms(DB, a, [{ id: x1, ref: 4, n: 1 }]).added, 1);
+  assert.equal(a.arms[0].n, 40);
+});
+
 test("recomendação do site: só no que o guia não diz, e bate com os guias", () => {
   const R = require("../roles.js");
   const TIPS = require("../tips.js");

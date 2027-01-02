@@ -9,3 +9,5 @@ calc/ready.js
 calc/wasm_exec.js
 img/
 node_modules/
+scan/ref.json
+tools/scan-model.json

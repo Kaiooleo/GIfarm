@@ -1908,6 +1908,89 @@
     delete p.owe[k];
   }
 
+  /**
+   * Junta prints do inventário: linhas do fim de um que se repetem no começo de
+   * outro são as mesmas armas. Cada print é a lista lida, com `row`.
+   */
+  function joinShots(shots) {
+    const rowsOf = (list) => {
+      const by = {};
+      for (const c of list) (by[c.row] = by[c.row] || []).push(c);
+      return Object.keys(by)
+        .sort((a, b) => a - b)
+        .map((r) => by[r]);
+    };
+    const same = (a, b) =>
+      a.length === b.length &&
+      a.every(
+        (x, i) => x.id === b[i].id && x.n === b[i].n && x.ref === b[i].ref,
+      );
+    /** Quantas linhas do fim de `a` são o começo de `b`. */
+    const overlap = (a, b) => {
+      for (let k = Math.min(a.length, b.length); k; k--) {
+        const end = a.slice(-k);
+        if (!end.every((r, i) => same(r, b[i]))) continue;
+        // uma linha só de armas repetidas não prova nada
+        if (k > 1 || new Set(end[0].map((c) => c.id)).size > 2) return k;
+      }
+      return 0;
+    };
+    const parts = shots.map(rowsOf);
+    for (let again = true; again; ) {
+      again = false;
+      for (let i = 0; i < parts.length && !again; i++)
+        for (let j = 0; j < parts.length && !again; j++) {
+          const k = i !== j && overlap(parts[i], parts[j]);
+          if (!k) continue;
+          parts[i] = [...parts[i], ...parts[j].slice(k)];
+          parts.splice(j, 1);
+          again = true;
+        }
+    }
+    return parts.flat(2);
+  }
+  /**
+   * Passa as armas lidas para `arms`. A igual já está certa. Senão, a lida é uma
+   * que subiu, se a antiga devia estar nos prints (o inventário vem por raridade
+   * e nível) e não apareceu; se não, entra como nova. Arma não baixa de nível nem
+   * de refinamento. O print não diz se a do limite já ascendeu: fica como estava.
+   */
+  function takeArms(DB, a, list) {
+    const rar = (x) => DB.weapons.find((w) => w.id === x.id).r;
+    const low = {};
+    for (const c of list) low[rar(c)] = Math.min(low[rar(c)] || 91, c.n);
+    const free = new Set(a.arms);
+    const used = new Set(a.plans.map((p) => p.wp && p.wp.i));
+    const left = list.filter((c) => {
+      const m = [...free].find(
+        (x) => x.id === c.id && x.n === c.n && x.ref === c.ref,
+      );
+      if (m) free.delete(m);
+      return !m;
+    });
+    let added = 0;
+    let changed = 0;
+    for (const c of left) {
+      const like = [...free].filter(
+        (x) =>
+          x.id === c.id && x.n <= c.n && x.ref <= c.ref && low[rar(x)] < x.n,
+      );
+      const m = like.find((x) => used.has(x.i)) || like[0];
+      if (m) {
+        free.delete(m);
+        if (m.n !== c.n) delete m.up;
+        m.n = c.n;
+        m.ref = c.ref;
+        changed++;
+      } else {
+        const i = Math.max(0, ...a.arms.map((x) => x.i)) + 1;
+        a.arms.push({ i, id: c.id, ref: c.ref, n: c.n });
+        added++;
+      }
+    }
+    return { added, changed, same: list.length - left.length };
+  }
+
   /** Lê um arquivo GOOD (GI Helper, Irminsul, Inventory Kamera). */
   function readGood(DB, json) {
     if (!json || json.format !== "GOOD") return null;
@@ -2029,5 +2112,7 @@
     readGood,
     syncArms,
     settle,
+    joinShots,
+    takeArms,
   };
 });

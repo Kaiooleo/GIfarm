@@ -2204,6 +2204,40 @@ a.aslink {
   background: var(--soft);
   cursor: pointer;
 }
+.picks h3 {
+  margin-top: 6px;
+}
+.scanrow {
+  display: grid;
+  grid-template-columns: auto 48px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.scanrow img {
+  display: block;
+  border-radius: 6px;
+}
+.scanrow > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.scanrow select {
+  flex: 1 1 78px;
+  max-width: 110px;
+  padding-inline: 8px;
+}
+.scanrow select:first-child {
+  flex: 1 1 200px;
+  max-width: none;
+  min-width: 0;
+}
+.scanrow .doubt {
+  border-color: var(--hot);
+}
 .pickrow .av {
   width: 48px;
 }
