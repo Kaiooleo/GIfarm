@@ -718,7 +718,8 @@
             .sort((p, q) => DB.mats[q[0]].r - DB.mats[p[0]].r || q[1] - p[1])
         : [];
     const facts = [
-      x.resin >= 10 && `<span><b>${tens(x.resin)}</b> de resina adiantada</span>`,
+      x.resin >= 10 &&
+        `<span><b>${tens(x.resin)}</b> de resina adiantada</span>`,
       x.spent > 0 &&
         `<span><b>${num(x.spent)}</b> de resina marcada no plano</span>`,
     ].filter(Boolean);
