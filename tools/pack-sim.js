@@ -7,6 +7,8 @@
 const fs = require("fs");
 const path = require("path");
 const DB = require("../data.js");
+const ROLES = require("../roles.js");
+const { roleOf } = require("../logic.js");
 const [, , dir, GC] = process.argv;
 
 const TIMES = path.join(__dirname, "gcsim/times");
@@ -84,39 +86,82 @@ for (const f of fs.readdirSync(dir).sort()) {
       .map(([id, v]) => [id.split("+").map(Number), v]),
   };
 }
-/**
- * Em campo ou fora de campo: fica a escolha quando os dois jeitos pedem builds
- * diferentes, isto é, quando a melhor arma ou o melhor set de um perde 5% ou
- * mais no outro. O principal é o dos times que já eram usados.
- */
-const campo = JSON.parse(fs.readFileSync(path.join(dir, "times.json")));
-const loses = (a, b) =>
-  [a, b].some((x) => {
-    const y = x === a ? b : a;
-    return ["wp", "set"].some((t) => {
-      const top = String(x[t][0][0]);
-      const there = y[t].find((z) => String(z[0]) === top);
-      return !there || there[1] <= 95;
-    });
-  });
-for (const k of Object.keys(res).filter((k) => !k.includes("@"))) {
-  const two = { on: res[k + "@on"], off: res[k + "@off"] };
-  if (two.on && two.off && loses(two.on, two.off)) {
-    const field = median(
-      calc.by[k].teams.map(([f]) => campo[f + "|" + k].field),
-    );
-    const main = field >= 0.33 ? "on" : "off";
-    const other = main === "on" ? "off" : "on";
-    res[k] = { ...two[main], role: main, alt: { ...two[other], role: other } };
-    calc.by[k] = calc.by[k + "@" + main];
-    delete calc.by[k + "@" + main];
-    console.log("dois jeitos:", k, "principal", main);
-  } else {
-    delete calc.by[k + "@on"];
-    delete calc.by[k + "@off"];
+/** Atributos principais de um personagem na configuração de um time. */
+const MAINS = [
+  ["er", 0.518, "Recarga", 0],
+  ["em", 186.5, "Proficiência", 2],
+  ["atk%", 0.466, "ATQ", 2],
+  ["hp%", 0.466, "Vida", 2],
+  ["def%", 0.583, "DEF", 2],
+  ["cr", 0.311, "Crítico", 3],
+  ["cd", 0.622, "Crítico", 3],
+  ["heal", 0.359, "Cura", 3],
+  ["phys%", 0.583, "Dano Físico", 1],
+  ...["pyro", "hydro", "electro", "cryo", "anemo", "geo", "dendro"].map((e) => [
+    e + "%",
+    0.466,
+    "Dano " + e[0].toUpperCase() + e.slice(1),
+    1,
+  ]),
+];
+function mainsOf(cfg, name) {
+  const l = new RegExp(
+    `^${name}\\s+add\\s+stats([^;\\n]*hp=4780[^;\\n]*)`,
+    "m",
+  );
+  const hit = l.exec(cfg);
+  if (!hit) return null;
+  const out = [];
+  const free = [];
+  for (const [, k, v, , n] of hit[1].matchAll(
+    /([a-z]+%?)\s*=\s*([\d.]+)(\s*\*\s*([\d.]+))?/g,
+  )) {
+    const m = MAINS.find((x) => x[0] === k);
+    if (!m) continue;
+    for (let q = Math.round((+v * (n ? +n : 1)) / m[1]); q > 0; q--)
+      if (m[3] === 2) free.push(m[2]);
+      else out[m[3] === 3 ? 2 : m[3]] = m[2];
   }
-  delete res[k + "@on"];
-  delete res[k + "@off"];
+  for (const s of [0, 1, 2]) if (!out[s]) out[s] = free.shift();
+  return out.filter(Boolean).length === 3 && !free.length ? out : null;
+}
+/** O mais usado em cada peça, entre os times daquele jeito de jogar. */
+function usualMains(key) {
+  const rows = calc.by[key].teams
+    .map(([f, name]) => mainsOf(calc.teams[f], name))
+    .filter(Boolean);
+  if (!rows.length) return undefined;
+  return [0, 1, 2].map((s) => {
+    const n = {};
+    for (const r of rows) n[r[s]] = (n[r[s]] || 0) + 1;
+    const top = Math.max(...Object.values(n));
+    return Object.keys(n)
+      .filter((x) => n[x] === top)
+      .join(" ou ");
+  });
+}
+/**
+ * Quem é jogado dos dois jeitos fica com o melhor deles (roles.js) e o outro em
+ * `alt`. Sem time num dos jeitos, a conta vale só para o outro.
+ */
+for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k]))) {
+  const first = roleOf(ROLES, k);
+  const two = [first, first === "on" ? "off" : "on"].filter(
+    (r) => res[k + "@" + r],
+  );
+  delete res[k];
+  delete calc.by[k];
+  two.forEach((role, i) => {
+    const key = k + "@" + role;
+    const one = { ...res[key], role, main: usualMains(key) };
+    if (i) res[k].alt = one;
+    else {
+      res[k] = one;
+      calc.by[k] = calc.by[key];
+      delete calc.by[key];
+    }
+    delete res[key];
+  });
 }
 const used = new Set(
   Object.values(calc.by).flatMap((b) => b.teams.map((t) => t[0])),

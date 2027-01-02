@@ -1096,8 +1096,49 @@ test("em campo ou fora de campo: a Columbina muda de set", () => {
   // Serenata das Estrelas e da Lua fora; Noite da Revelação do Céu em campo
   assert.deepEqual(s.set[0][0], [15043]);
   assert.deepEqual(s.alt.set[0][0], [15041]);
-  for (const x of Object.values(SIM).filter((x) => x.alt))
-    for (const t of ["wp", "set"]) assert.equal(x.alt[t][0][1], 100);
+  const R = require("../roles.js");
+  for (const [k, x] of Object.entries(SIM)) {
+    assert.equal(!!x.role, /[>=]/.test(R.of[k]), k);
+    if (x.alt) for (const t of ["wp", "set"]) assert.equal(x.alt[t][0][1], 100);
+  }
+});
+
+test("jeitos de jogar: todos têm um, e cada um mostra o próprio guia", () => {
+  const R = require("../roles.js");
+  const TIPS = require("../tips.js");
+  const { lv } = require("../talents.js");
+  const keys = DB.chars.flatMap((c) =>
+    c.vars ? Object.keys(c.vars).map((e) => c.k + ":" + e) : [c.k],
+  );
+  assert.deepEqual(Object.keys(R.of).sort(), keys.sort());
+  for (const [k, is] of Object.entries(R.of)) {
+    assert.ok(["on", "off", "on>", "off>", "="].includes(is), k);
+    if (R.by[k]) assert.ok(/[>=]/.test(is), k);
+    const c = DB.chars.find((x) => x.k === k.split(":")[0]);
+    for (const role of ["on", "off"]) {
+      const t = L.tipFor(R, TIPS[k], lv[k], k, role);
+      assert.ok(!t.main || t.main.length === 3, k);
+      for (const [w] of t.wp || [])
+        assert.equal((DB.weapons.find((x) => x.k === w) || {}).w, c.w, w);
+      for (const [ids] of t.set || [])
+        for (const id of ids)
+          assert.ok(
+            DB.sets.some((s) => s.id === id),
+            k,
+          );
+    }
+  }
+  const tip = (k, r) => L.tipFor(R, TIPS[k], lv[k], k, r);
+  assert.deepEqual(tip("columbina", "off").lv, lv.columbina);
+  assert.equal(tip("columbina", "on").lv, null);
+  assert.deepEqual(tip("columbina", "on").order, [1, 1, 2]);
+  assert.ok(!tip("columbina", "off").set.some(([ids]) => ids[0] === 15041));
+  // a nota que só dizia o jeito some; o resto dela fica
+  assert.deepEqual(tip("xilonen", "on").set, [[[15038], 0, ""]]);
+  assert.equal(tip("lynette", "on").set[0][2], "C6");
+  assert.equal(L.roleOf(R, "columbina"), "off");
+  assert.equal(L.roleOf(R, "columbina", "on"), "on");
+  assert.equal(L.roleOf(R, "neuvillette", "off"), "on");
 });
 
 test("talentos recomendados: personagem existe e níveis de 1 a 10", () => {

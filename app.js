@@ -6,6 +6,7 @@
   const ST = window.STATS;
   const TIPS = window.TIPS;
   const TALENTS = window.TALENTS;
+  const ROLES = window.ROLES;
   const CALC = window.CALC;
   const READY = window.READY;
   const SIM = window.SIM;
@@ -1591,24 +1592,32 @@
     }
   })();
   const simKey = (id) => (CH[id].vars ? CH[id].k + ":" + elOf(id) : CH[id].k);
+  const roleOf = (p) => L.roleOf(ROLES, simKey(p.id), p.role);
+  const tipOf = (p) => {
+    const k = simKey(p.id);
+    return L.tipFor(ROLES, TIPS[k], TALENTS.lv[k], k, roleOf(p));
+  };
   /**
-   * A conta de um personagem. Quem é jogado em campo e fora de campo tem duas
-   * (`alt` é a outra): vale a que a pessoa escolheu.
+   * A conta de um personagem no jeito em que ele é jogado. Com times dos dois
+   * jeitos, `alt` é o segundo; sem time num deles, não há conta para ele.
    */
   const simId = (p) => {
     const key = simKey(p.id);
     const s = SIM[key];
-    return s && s.alt && p.role === s.alt.role ? key + "@" + p.role : key;
+    const role = roleOf(p);
+    return s && s.alt && role === s.alt.role ? key + "@" + role : key;
   };
   const simOf = (p) => {
     const s = SIM[simKey(p.id)];
-    return s && simId(p).includes("@") ? s.alt : s;
+    if (!s || !s.role || s.role === roleOf(p)) return s;
+    return simId(p).includes("@") ? s.alt : null;
   };
   /** O que muda a conta: se algo aqui mudar, o resultado guardado não vale. */
   function calcInput(p) {
     const w = p.wp && p.wp.id && L.weaponOf(DB, p.wp);
     return {
       key: simId(p),
+      role: (SIM[simKey(p.id)] || {}).role && roleOf(p),
       cons: (acc().have[p.id] || {}).cons || 0,
       // a meta de cada talento; as constelações entram pelo próprio gcsim
       tal: [0, 1, 2].map((k) => Math.max(1, ...((p.tal && p.tal[k]) || [9]))),
@@ -1631,11 +1640,11 @@
   };
   /** As metas do guia com as que a pessoa mudou por cima. */
   function goalsOf(p) {
-    const tip = TIPS[simKey(p.id)];
+    const tip = tipOf(p);
     const mine = p.goal || {};
     return [
       ...Object.keys(mine).map((k) => [k, mine[k], 0, "sua meta"]),
-      ...(tip ? tip.goal : []).filter(([k]) => !(k in mine)),
+      ...(tip.goal || []).filter(([k]) => !(k in mine)),
     ];
   }
   /** O que falta, em atributos, para bater as metas principais. */
@@ -1681,18 +1690,17 @@
     return c && c.sig === JSON.stringify(calcInput(p)) ? c : null;
   };
   /** Armas: as melhores do padrão, as dos guias e as que a pessoa já tem. */
-  function calcWeapons(me) {
+  function calcWeapons(me, tip) {
     const own = {};
     for (const q of acc().plans) {
       const w = q.wp && q.wp.id && L.weaponOf(DB, q.wp);
       if (w) own[w.k] = Math.max(own[w.k] || 1, q.wp.ref || 1);
     }
-    const tip = TIPS[me.key];
     const tested = simBy(me.key).wp.map((x) => x[0]);
     const list = new Set([
       ...(me.wp ? [me.wp[0]] : []),
       ...tested.slice(0, 12),
-      ...(tip ? tip.wp.map((x) => x[0]) : []).filter((k) => tested.includes(k)),
+      ...(tip.wp || []).map((x) => x[0]).filter((k) => tested.includes(k)),
       ...tested.filter((k) => own[k]),
     ]);
     return [...list].map((k) => ({
@@ -1706,19 +1714,15 @@
   }
   const setArg = ([id, n]) => [CALC.good(setById(id).en), n];
   /** Sets: os mesmos status, com o efeito de cada um. */
-  function calcSets(me, weapon) {
+  function calcSets(me, weapon, tip) {
     const four = me.on.find((x) => x[1] >= 4);
     const now = (four ? [four] : me.on).map((x) => x[0]);
-    const tip = TIPS[me.key];
     const id = (ids) => [...ids].sort((a, b) => a - b).join("+");
     // só 2 peças de um set, ou nenhum: não é o mesmo que as 4 dele
     const half = !four && now.length < 2;
     const at = half ? "half" : id(now);
     const list = new Map([[at, { ids: now, half, sets: me.on.map(setArg) }]]);
-    for (const [ids] of [
-      ...simBy(me.key).set.slice(0, 6),
-      ...(tip ? tip.set : []),
-    ])
+    for (const [ids] of [...simBy(me.key).set.slice(0, 6), ...(tip.set || [])])
       if (!list.has(id(ids)))
         list.set(id(ids), {
           ids,
@@ -1773,7 +1777,7 @@
           ),
         );
       const equip = { sets: me.on.map(setArg) };
-      const arms = calcWeapons(me);
+      const arms = calcWeapons(me, tipOf(p));
       const wp = CALC.rank(
         await go(arms, equip, 0, goal ? 0.9 : 0.55),
         arms[0].id,
@@ -1803,7 +1807,7 @@
       }
       const best = arms.find((x) => x.id === (me.wp ? me.wp[0] : wp[0][0]));
       const hand = { weapon: best.weapon, ref: best.ref };
-      const { now, list, opts } = calcSets(me, hand);
+      const { now, list, opts } = calcSets(me, hand, tipOf(p));
       const set = CALC.rank(await go(opts, {}, 0.55, 0.72), now);
       const out = {
         sig,
@@ -1860,7 +1864,7 @@
       const jobs = [];
       const own = [];
       acc().plans.forEach((p, i) => {
-        const by = teams.by[simId(p)];
+        const by = simOf(p) && teams.by[simId(p)];
         if (p.off || !by || by.metric !== "char") return;
         const me = calcInput(p);
         if (!me.wp || Object.keys(piecesOf(p)).length < 5) return;
@@ -2232,10 +2236,12 @@
     const c = CH[p.id];
     // o Viajante tem um guia por elemento
     const key = simKey(p.id);
-    const tip = TIPS[key];
+    const tip = tipOf(p);
     const sim = simOf(p);
-    const lv = TALENTS.lv[key];
-    if (!tip && !sim && !lv) return `<p class="dim">Ainda sem dicas.</p>`;
+    const { lv } = tip;
+    const has = tip.set && tip.set.length;
+    if (!TIPS[key] && !SIM[key] && !TALENTS.lv[key])
+      return `<p class="dim">Ainda sem dicas.</p>`;
     const { total } = sheetOf(p);
     const any = Object.keys(piecesOf(p)).length;
     // mínimo: Recarga, Taxa Crítica e limites do kit; o resto é referência
@@ -2267,14 +2273,19 @@
     const tools = edit
       ? `<div class="row">${free.length ? `<select data-addgoal="${p.id}" aria-label="Adicionar meta"><option value="">Adicionar meta</option>${free.map((k) => `<option value="${k}">${STAT[k]}</option>`).join("")}</select>` : ""}${p.goal ? `<button type="button" class="btn" data-do="resetgoal" data-v="${p.id}">Voltar às do guia</button>` : ""}<button type="button" class="btn main push" data-do="editgoal" data-v="0">Pronto</button></div>`
       : `<div class="row"><button type="button" class="btn push" data-do="editgoal" data-v="${p.id}">${goals ? "Editar metas" : "Adicionar metas"}</button></div>`;
-    const mains = (tip ? ["Areia", "Cálice", "Tiara"] : [])
-      .map((n, i) => `<div><span>${n}</span><b>${esc(tip.main[i])}</b></div>`)
+    // sem guia para este jeito de jogar, os dos times simulados
+    const fromSim = !tip.main && sim && sim.main;
+    const mainOf = tip.main || fromSim;
+    const mains = (mainOf ? ["Areia", "Cálice", "Tiara"] : [])
+      .map((n, i) => `<div><span>${n}</span><b>${esc(mainOf[i])}</b></div>`)
       .join("");
     // sem as constelações, como na meta da aba Farm
-    const tals = (lv || [])
+    const tals = (lv || tip.order || [])
       .map((n, k) => {
         const own = (acc().have[p.id] || {}).tal || [];
         const v = (p.tal && p.tal[k] && p.tal[k][0]) || own[k] || 1;
+        if (!lv)
+          return `<div class="t"><span>${skillPic(p.id, k)}${TAL[k]}</span><b>${n ? n + "º" : "não precisa"}</b></div>`;
         return `<div class="t"><span>${skillPic(p.id, k)}${TAL[k]}</span><b><em class="${v < n ? "not" : "yes"}">${v}</em> / ${n}</b></div>`;
       })
       .join("");
@@ -2365,9 +2376,17 @@
     const now = own ? "own" : aim ? "goal" : "std";
     const flip = (m, n) =>
       `<button type="button" data-do="mine" data-v="${m}:${p.id}" aria-pressed="${m === now}">${n}</button>`;
-    const both = SIM[key] && SIM[key].alt;
-    const roles = both
-      ? `<div class="seg" role="group" aria-label="Como você joga">${["on", "off"].map((r) => `<button type="button" data-do="role" data-v="${p.id}:${r}" aria-pressed="${r === sim.role}" ${busy ? "disabled" : ""}>${r === "on" ? "Em campo" : "Fora de campo"}</button>`).join("")}</div>`
+    const is = ROLES.of[key] || "";
+    const role = roleOf(p);
+    const both = /[>=]/.test(is);
+    const WAY = { on: "Em campo", off: "Fora de campo" };
+    const verdict = both
+      ? is === "="
+        ? "Funciona bem dos dois jeitos"
+        : `Melhor ${WAY[is.slice(0, -1)].toLowerCase()}`
+      : is && `Só ${WAY[is].toLowerCase()}`;
+    const way = is
+      ? `<div class="way">${both ? `<div class="seg" role="group" aria-label="Como você joga">${["on", "off"].map((r) => `<button type="button" data-do="role" data-v="${p.id}:${r}" aria-pressed="${r === role}" ${busy ? "disabled" : ""}>${WAY[r]}</button>`).join("")}</div>` : ""}<b>${verdict}</b></div>`
       : "";
     const calc =
       !sim || any < 5
@@ -2404,8 +2423,7 @@
           )
         : "";
     const tested = sim
-      ? roles +
-        calc +
+      ? calc +
         (aim && aim.gain !== undefined
           ? box(
               "Dano",
@@ -2432,8 +2450,8 @@
         (aim ? "" : box("Sets", list(sets(own ? got.set : sim.set), 4), label))
       : "";
     const guide = sim ? " nos guias" : "";
-    const guides = tip
-      ? (tip.wp.length
+    const guides = has
+      ? (tip.wp && tip.wp.length
           ? box("Armas" + guide, list(arms(tip.wp), 5), tip.team)
           : "") +
         (tip.wp2 && !sim
@@ -2443,23 +2461,30 @@
       : "";
     const main =
       box("Metas", goals + tools, any < 5 ? `${any} de 5 artefatos` : "") +
-      (tals ? box("Talentos", tals) : "") +
-      (tip
+      (tals ? box("Talentos", tals, lv ? "" : "Prioridade") : "") +
+      (mains
         ? box(
             "Atributos principais",
             mains +
-              `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`,
+              (tip.subs
+                ? `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`
+                : ""),
+            fromSim ? "Nos times simulados" : "",
           )
         : "");
     const from = [
-      ...[...(tip ? tip.src : []), ...(lv ? [TALENTS.src] : [])].map(
+      ...[
+        ...(tip.src || []),
+        ...(lv ? [TALENTS.src] : []),
+        ...(is ? ROLES.src : []),
+      ].map(
         ([n, url, v]) =>
           `<a href="${url}" target="_blank" rel="noopener">${n}</a>${v ? " " + v : ""}`,
       ),
       sim &&
         `<a href="https://gcsim.app" target="_blank" rel="noopener">gcsim</a> (<a href="https://github.com/Kaiooleo/GIfarm/tree/main/tools/gcsim" target="_blank" rel="noopener">código</a>) com ${sim.teams.map((t) => t.map((id) => esc(CH[id].n)).join(", ")).join("; ")}`,
     ].filter(Boolean);
-    return `<div class="tips"><div class="side">${main}${sim && guides ? `<div class="side guides">${guides}</div>` : ""}</div><div class="side">${sim ? tested : guides}</div><p class="dim from">${from.join(" · ")}</p></div>`;
+    return `<div class="tips">${way}<div class="side">${main}${sim && guides ? `<div class="side guides">${guides}</div>` : ""}</div><div class="side">${(sim ? tested : guides) || '<p class="dim">Ainda sem guia para este jeito.</p>'}</div><p class="dim from">${from.join(" · ")}</p></div>`;
   }
 
   function partSum(p) {
@@ -3240,7 +3265,7 @@
       const [id, r] = v.split(":");
       change((a) => {
         const p = a.plans[idx(+id)];
-        if (r === SIM[simKey(p.id)].role) delete p.role;
+        if (r === L.roleOf(ROLES, simKey(p.id))) delete p.role;
         else p.role = r;
       });
     },

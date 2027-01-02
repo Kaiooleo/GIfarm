@@ -65,7 +65,12 @@ As metas de status (`goal`, em `tips.js`) vêm dos guias citados na aba. Recarga
 
 ### Em campo ou fora de campo
 
-Quem é jogado dos dois jeitos tem duas contas, com times diferentes (`alt`, no `sim.js`; `chave@on` ou `chave@off`, no `calc/teams.json`). Em campo: pelo menos 40% do tempo e 20% do dano do time. Fora de campo: menos de 25% do tempo. A escolha só aparece quando cada jeito tem dois times com um set dos guias e a melhor arma ou o melhor set de um perde 5% ou mais no outro. A opção da pessoa fica em `plans[].role`.
+`roles.js` diz como cada personagem é jogado: só em campo, só fora de campo, melhor em um dos dois ou bem nos dois. Sai das listas citadas nele, que dão nota por função (Icy Veins, Himapoke e as duas da Game8):
+
+- **Um jeito existe** se metade das listas que têm o personagem o cita, se uma delas dá nota S ou maior, se um guia de `tips.js` o descreve, ou se uma lista e três times do gcsim o usam.
+- **É melhor em um** quando a média das notas dele passa a do outro em 1 ponto, numa escala de 1 a 6. Abaixo disso, funciona bem dos dois jeitos.
+
+Quem joga dos dois jeitos tem metas, talentos, atributos, armas e sets separados (`tipFor`, no `logic.js`) e duas contas, com times diferentes (`alt`, no `sim.js`; `chave@on` ou `chave@off`, no `calc/teams.json`). Em campo: pelo menos 40% do tempo e 20% do dano do time. Fora de campo: menos de 25% do tempo. Quando o guia não fala de um dos jeitos, os atributos principais vêm dos times simulados, e o que não tem fonte não aparece. A opção da pessoa fica em `plans[].role`.
 
 ### Calcular com os meus artefatos
 

@@ -633,6 +633,54 @@
           ? "done"
           : "art";
 
+  /** Como ele joga: o que a pessoa escolheu ou o melhor dos dois jeitos. */
+  function roleOf(R, k, mine) {
+    const is = R.of[k] || "";
+    if (is.endsWith(">") && mine) return mine;
+    if (is === "=") return mine || (R.by[k] && R.by[k].home) || "on";
+    return is.replace(">", "") || null;
+  }
+  const ROLE_NOTE = {
+    on: /,?\s*(como dano principal|em campo)\b/,
+    off: /,?\s*(como suporte|fora de campo)\b/,
+  };
+  /**
+   * O guia de um personagem num dos jeitos de jogar. As linhas de tips.js que
+   * dizem o jeito ("como suporte") vão só para ele, já sem dizer; as outras são
+   * do jeito a que o guia se refere (`home`).
+   */
+  function tipFor(R, tip, lv, k, role) {
+    const by = R.by[k] || {};
+    if (!/[>=]/.test(R.of[k] || "")) return { ...tip, lv };
+    const home = !by.home || by.home === role;
+    const own = by[role] || {};
+    const other = role === "on" ? "off" : "on";
+    const split = (rows, at) =>
+      (rows || []).flatMap((x) => {
+        const note = x[at] || "";
+        if (ROLE_NOTE[other].test(note)) return [];
+        if (!ROLE_NOTE[role].test(note)) return home ? [x] : [];
+        const y = [...x];
+        y[at] = note.replace(ROLE_NOTE[role], "").replace(/^,\s*/, "");
+        return [y];
+      });
+    const t = tip || {};
+    const out = {
+      goal: split(t.goal, 3),
+      main: home ? t.main : null,
+      subs: home ? t.subs : null,
+      wp: split(t.wp, 3),
+      wp2: home ? t.wp2 : null,
+      set: split(t.set, 2),
+      team: home ? t.team : "",
+      // sem `home`, ataque normal alto é de quem fica em campo
+      lv: lv && role === (by.home || (lv[0] < 6 ? "off" : "on")) ? lv : null,
+      src: t.src,
+      ...own,
+    };
+    return out;
+  }
+
   /**
    * O que falta para cada personagem, com o progresso até a meta (0 a 1). Quem
    * está em "algum dia" é calculado como se fosse o próximo, sem reservar nada.
@@ -1762,6 +1810,8 @@
     moveGoal,
     nextStep,
     goalsOf,
+    roleOf,
+    tipFor,
     worldLevel,
     MORA,
     CROWN,

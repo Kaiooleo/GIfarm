@@ -13,6 +13,8 @@ const path = require("path");
 const { spawnSync } = require("child_process");
 const DB = require("../data.js");
 const TIPS = require("../tips.js");
+const ROLES = require("../roles.js");
+const { tipFor } = require("../logic.js");
 const { PARAMS, good, line } = require("../calc/calc.js");
 const [, , GC, BIN, TMP] = process.argv;
 
@@ -227,15 +229,8 @@ const setOf = (cfg, name) =>
  * não houver nenhum assim, com um dos três primeiros. Sem guia, todos.
  */
 function usual(list, k, role) {
-  const tip = TIPS[k];
-  // "em campo" na dica de um set diz para qual dos dois jeitos ele é
-  const fits = (when) =>
-    !role || /em campo/.test(when || "") === (role === "on");
-  const all = (tip && tip.set) || [];
-  const mine = all.some((x) => /em campo/.test(x[2] || ""))
-    ? all.filter((x) => fits(x[2]))
-    : all;
-  const sets = mine.map(([ids]) => [...ids].sort().join("+"));
+  const mine = (role ? tipFor(ROLES, TIPS[k], null, k, role) : TIPS[k]) || {};
+  const sets = (mine.set || []).map(([ids]) => [...ids].sort().join("+"));
   for (const n of [1, 3]) {
     const some = list.filter((t) =>
       sets.slice(0, n).includes(setOf(t.cfg, t.names[t.ks.indexOf(k)])),
@@ -280,15 +275,15 @@ const TWO = [
 const all = [...new Set(teams.flatMap((t) => t.ks).filter(Boolean))].sort();
 const only = process.env.SO ? process.env.SO.split(",") : all;
 /**
- * Quem é jogado dos dois jeitos tem duas contas: em campo (40% do tempo e 20%
- * do dano do time, no mínimo) e fora de campo (menos de 25% do tempo).
+ * Quem é jogado dos dois jeitos (roles.js) tem duas contas: em campo (40% do
+ * tempo e 20% do dano do time, no mínimo) e fora de campo (menos de 25%).
  */
 const ROLE = {
   on: (t) => t.r.field >= 0.4 && t.r.char / t.r.team >= 0.2,
   off: (t) => t.r.field < 0.25,
 };
 for (const [k, role] of only.flatMap((k) =>
-  [undefined, "on", "off"].map((r) => [k, r]),
+  (/[>=]/.test(ROLES.of[k]) ? ["on", "off"] : [undefined]).map((r) => [k, r]),
 )) {
   const file = path.join(
     TMP,
@@ -301,17 +296,12 @@ for (const [k, role] of only.flatMap((k) =>
     .filter((t) => t.r && !t.r.err && t.r.team > 0)
     .sort((x, y) => y.r.team - x.r.team);
   if (!all.length) continue;
-  // só se os dois jeitos tiverem dois times com um set dos guias
-  if (
-    role &&
-    !["on", "off"].every((r) => {
-      const list = all.filter(ROLE[r]);
-      const some = usual(list, k, r);
-      return some.known && some.length >= 2;
-    })
-  )
-    continue;
-  const mine = usual(role ? all.filter(ROLE[role]) : all, k, role);
+  // quem só joga de um jeito não entra nos times em que foi usado do outro
+  const fit = all.filter(
+    role ? ROLE[role] : (t) => !ROLE[ROLES.of[k] === "on" ? "off" : "on"](t),
+  );
+  if (role && !fit.length) continue;
+  const mine = usual(fit.length ? fit : all, k, role);
   // dano próprio quando ele responde por boa parte do time; senão, o do time
   const share = median(mine.map((t) => t.r.char / t.r.team));
   const metric = share >= 0.2 ? "char" : "team";
