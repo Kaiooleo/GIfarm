@@ -70,7 +70,16 @@ As metas de status (`goal`, em `tips.js`) vêm dos guias citados na aba. Recarga
 - **Um jeito existe** se metade das listas que têm o personagem o cita, se uma delas dá nota S ou maior, se um guia de `tips.js` o descreve, ou se uma lista e três times do gcsim o usam.
 - **É melhor em um** quando a média das notas dele passa a do outro em 1 ponto, numa escala de 1 a 6. Abaixo disso, funciona bem dos dois jeitos.
 
-Quem joga dos dois jeitos tem metas, talentos, atributos, armas e sets separados (`tipFor`, no `logic.js`) e duas contas, com times diferentes (`alt`, no `sim.js`; `chave@on` ou `chave@off`, no `calc/teams.json`). Em campo: pelo menos 40% do tempo e 20% do dano do time. Fora de campo: menos de 25% do tempo. Quando o guia não fala de um dos jeitos, os atributos principais vêm dos times simulados, e o que não tem fonte não aparece. A opção da pessoa fica em `plans[].role`.
+Quem joga dos dois jeitos tem metas, talentos, atributos, armas e sets separados (`tipFor`, no `logic.js`) e duas contas, com times diferentes (`alt`, no `sim.js`; `chave@on` ou `chave@off`, no `calc/teams.json`). Em campo: pelo menos 40% do tempo e 20% do dano do time. Fora de campo: menos de 25% do tempo. O que nenhum guia diz de um dos jeitos é recomendação do site, marcada como "Estimado". A opção da pessoa fica em `plans[].role`.
+
+A recomendação sai de `tools/build-rec.js`, que mede nos times simulados daquele jeito:
+
+- **Talentos:** quanto o dano cai com cada um no nível 6 em vez do 9. Só conta dano: escudo e cura não entram.
+- **Subatributos:** quanto rendem cinco aumentos de cada um.
+- **Recarga:** a menor que mantém 97% do dano, do time do meio ao mais exigente.
+- **Atributos principais:** os mais usados nesses times.
+
+Sem time simulado, ela vem do kit (`rec`, no `roles.js`).
 
 ### Calcular com os meus artefatos
 

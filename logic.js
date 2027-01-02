@@ -681,6 +681,77 @@
     return out;
   }
 
+  const REC = {
+    crit: "Crítico",
+    em: "Proficiência",
+    "atk%": "ATQ",
+    "hp%": "Vida",
+    "def%": "DEF",
+  };
+  /**
+   * A recomendação do site para o que nenhum guia diz, a partir do que cada
+   * coisa rendeu nos times simulados (tools/build-rec.js), com um item por time.
+   */
+  function recOf(rows) {
+    const mean = (f) => rows.reduce((a, r) => a + f(r), 0) / rows.length;
+    const tal = [0, 1, 2].map((q) => mean((r) => r.tal[q]));
+    const top = Math.max(...tal);
+    // perto de zero não precisa; quase igual ao anterior, empata com ele
+    const use = tal.filter((v) => v >= 0.001 && v >= top * 0.08);
+    const rank = [...use].sort((a, b) => b - a);
+    const place = [];
+    rank.forEach((v, n) =>
+      place.push(n && v >= rank[n - 1] * 0.85 ? place[n - 1] : n + 1),
+    );
+    const sub = { crit: mean((r) => Math.max(r.sub.cr, r.sub.cd)) };
+    for (const k of Object.keys(REC))
+      if (k !== "crit") sub[k] = mean((r) => r.sub[k]);
+    const best = Math.max(...Object.values(sub));
+    const ers = rows
+      .filter((r) => !r.spare)
+      .map((r) => Math.round(r.er * 20) * 5)
+      .sort((a, b) => a - b);
+    // do time do meio ao mais exigente
+    const er = [ers[ers.length >> 1], ers[ers.length - 1]];
+    if (ers.length === 2) er[0] = Math.round((ers[0] + ers[1]) / 10) * 5;
+    const need = er[0] > 110;
+    return {
+      order: use.length
+        ? tal.map((v) => (use.includes(v) ? place[rank.indexOf(v)] : 0))
+        : null,
+      subs: [
+        need && "Recarga até a meta",
+        ...Object.keys(sub)
+          .filter((k) => best >= 0.003 && sub[k] >= best * 0.25)
+          .sort((a, b) => sub[b] - sub[a])
+          .map((k) => REC[k]),
+      ]
+        .filter(Boolean)
+        .join(", "),
+      // mediu e basta a Recarga que ele já tem
+      free: ers.length > 0 && !need,
+      er: need ? [er[0], er[1] > er[0] ? er[1] : 0] : null,
+    };
+  }
+  /** Preenche o que o guia não diz; `est` lista o que é estimado. */
+  function fillTip(tip, rec) {
+    if (!rec) return { ...tip, est: [] };
+    const out = { ...tip, est: [] };
+    const put = (k, v) => {
+      if (!v || !v.length) return;
+      out[k] = v;
+      out.est.push(k);
+    };
+    if (!tip.lv && !tip.order) put("order", rec.order);
+    if (!(tip.goal || []).length && rec.free) out.noEr = true;
+    if (!(tip.goal || []).length)
+      put("goal", rec.er && [["enerRech_", ...rec.er, "estimado"]]);
+    if (!tip.main) put("main", rec.main);
+    if (!tip.subs) put("subs", rec.subs);
+    if (!(tip.set || []).length) put("set", rec.set);
+    return out;
+  }
+
   /**
    * O que falta para cada personagem, com o progresso até a meta (0 a 1). Quem
    * está em "algum dia" é calculado como se fosse o próximo, sem reservar nada.
@@ -1812,6 +1883,8 @@
     goalsOf,
     roleOf,
     tipFor,
+    recOf,
+    fillTip,
     worldLevel,
     MORA,
     CROWN,

@@ -8,7 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const DB = require("../data.js");
 const ROLES = require("../roles.js");
-const { roleOf } = require("../logic.js");
+const { roleOf, recOf } = require("../logic.js");
 const [, , dir, GC] = process.argv;
 
 const TIMES = path.join(__dirname, "gcsim/times");
@@ -52,7 +52,7 @@ function odd(list) {
 const res = {};
 const calc = { teams: {}, by: {} };
 for (const f of fs.readdirSync(dir).sort()) {
-  if (f === "times.json" || !f.endsWith(".json")) continue;
+  if (["times.json", "rec.json"].includes(f) || !f.endsWith(".json")) continue;
   const r = JSON.parse(fs.readFileSync(path.join(dir, f)));
   let ts = r.teams.filter((t) => Object.keys(t.wp).length > 3);
   if (!ts.length) continue;
@@ -144,6 +144,9 @@ function usualMains(key) {
  * Quem é jogado dos dois jeitos fica com o melhor deles (roles.js) e o outro em
  * `alt`. Sem time num dos jeitos, a conta vale só para o outro.
  */
+// de build-rec.js, se já foi rodado
+const recAt = path.join(dir, "rec.json");
+const rec = fs.existsSync(recAt) ? JSON.parse(fs.readFileSync(recAt)) : {};
 for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k]))) {
   const first = roleOf(ROLES, k);
   const two = [first, first === "on" ? "off" : "on"].filter(
@@ -153,7 +156,12 @@ for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k]))) {
   delete calc.by[k];
   two.forEach((role, i) => {
     const key = k + "@" + role;
-    const one = { ...res[key], role, main: usualMains(key) };
+    const one = {
+      ...res[key],
+      role,
+      main: usualMains(key),
+      rec: rec[key] && recOf(rec[key]),
+    };
     if (i) res[k].alt = one;
     else {
       res[k] = one;

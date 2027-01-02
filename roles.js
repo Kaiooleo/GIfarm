@@ -7,6 +7,7 @@
  *   by: só para quem joga dos dois jeitos
  *       home: a qual jeito o texto de tips.js se refere (sem ele, aos dois)
  *       on / off: o que muda naquele jeito, com os campos de tips.js
+ *       rec: recomendação do site pelo kit, sem guia nem time simulado
  *       order: ordem dos talentos no guia (0 = não precisa), quando não há nível
  */
 (function (root, d) {
@@ -430,16 +431,47 @@
       off: { main: ["Vida ou Recarga", "Vida", "Vida ou Cura"] },
       on: { main: ["ATQ ou Proficiência", "Dano Electro", "Crítico"] },
     },
-    yumemizukimizuki: { home: "on" },
+    yumemizukimizuki: {
+      home: "on",
+      off: {
+        rec: {
+          order: [0, 2, 1],
+          main: ["Proficiência ou Recarga", "Proficiência", "Proficiência"],
+          subs: "Recarga até o Supremo voltar, Proficiência",
+          set: [
+            [[15002], 0],
+            [[15007], 0, "se ninguém mais usa"],
+          ],
+        },
+      },
+    },
     ganyu: { home: "on" },
     kamisatoayato: { home: "on" },
     kamisatoayaka: { home: "on" },
     ningguang: { home: "on" },
     tartaglia: { home: "on" },
     aloy: { home: "on" },
-    mitya: { home: "on" },
+    mitya: {
+      home: "on",
+      off: {
+        rec: {
+          order: [0, 1, 2],
+          main: ["Proficiência", "Proficiência", "Crítico ou Proficiência"],
+          subs: "Crítico, Proficiência, Recarga",
+        },
+      },
+    },
     noelle: { home: "on" },
-    "traveler:CRYO": { home: "on" },
+    "traveler:CRYO": {
+      home: "on",
+      on: {
+        rec: {
+          main: ["ATQ", "ATQ ou Dano Cryo", "Crítico"],
+          subs: "Crítico, ATQ, Recarga",
+          set: [[[15046], 0, "em Supercondutor Estelar"]],
+        },
+      },
+    },
     "traveler:PYRO": { home: "off" },
     sangonomiyakokomi: { home: "off" },
     bennett: {
@@ -489,14 +521,41 @@
       },
     },
     xilonen: { home: "off" },
-    danica: { home: "off" },
+    danica: {
+      home: "off",
+      on: {
+        rec: {
+          order: [0, 1, 2],
+          main: ["ATQ", "ATQ", "Crítico"],
+          subs: "Crítico, ATQ, Recarga",
+        },
+      },
+    },
     durin: { home: "off" },
     mona: { home: "off" },
     sucrose: { home: "off" },
     barbara: { home: "off" },
     lynette: { home: "off" },
     chiori: { home: "off" },
-    ineffa: { home: "off" },
-    kachina: { home: "off" },
+    ineffa: {
+      home: "off",
+      on: {
+        rec: {
+          order: [3, 1, 2],
+          main: ["ATQ", "ATQ", "Crítico"],
+          subs: "Recarga, Crítico, ATQ, Proficiência",
+        },
+      },
+    },
+    kachina: {
+      home: "off",
+      on: {
+        rec: {
+          order: [0, 1, 2],
+          main: ["DEF", "Dano Geo", "Crítico"],
+          subs: "Crítico, DEF, Recarga",
+        },
+      },
+    },
   },
 });

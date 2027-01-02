@@ -1595,7 +1595,14 @@
   const roleOf = (p) => L.roleOf(ROLES, simKey(p.id), p.role);
   const tipOf = (p) => {
     const k = simKey(p.id);
-    return L.tipFor(ROLES, TIPS[k], TALENTS.lv[k], k, roleOf(p));
+    const role = roleOf(p);
+    const tip = L.tipFor(ROLES, TIPS[k], TALENTS.lv[k], k, role);
+    const sim = simOf(p);
+    const own = ((ROLES.by[k] || {})[role] || {}).rec;
+    return L.fillTip(
+      tip,
+      own || (sim && sim.rec && { ...sim.rec, main: sim.main }),
+    );
   };
   /**
    * A conta de um personagem no jeito em que ele é jogado. Com times dos dois
@@ -2263,6 +2270,9 @@
         .join("");
     const [least, more] = [goalRows(true), goalRows(false)];
     const goals =
+      (!asks.length && tip.noEr && !edit
+        ? "<div><span>Recarga de Energia<small>estimado</small></span><b>não precisa</b></div>"
+        : "") +
       (least && `<h3>Mínimo</h3>${least}`) +
       (more && `<h3>Referência</h3>${more}`);
     const free = Object.keys(STAT).filter(
@@ -2273,9 +2283,10 @@
     const tools = edit
       ? `<div class="row">${free.length ? `<select data-addgoal="${p.id}" aria-label="Adicionar meta"><option value="">Adicionar meta</option>${free.map((k) => `<option value="${k}">${STAT[k]}</option>`).join("")}</select>` : ""}${p.goal ? `<button type="button" class="btn" data-do="resetgoal" data-v="${p.id}">Voltar às do guia</button>` : ""}<button type="button" class="btn main push" data-do="editgoal" data-v="0">Pronto</button></div>`
       : `<div class="row"><button type="button" class="btn push" data-do="editgoal" data-v="${p.id}">${goals ? "Editar metas" : "Adicionar metas"}</button></div>`;
-    // sem guia para este jeito de jogar, os dos times simulados
-    const fromSim = !tip.main && sim && sim.main;
-    const mainOf = tip.main || fromSim;
+    const mainOf = tip.main;
+    // o que nenhum guia diz deste jeito de jogar é recomendação do site
+    const est = (k, text = "") =>
+      tip.est.includes(k) ? (text ? `${text}, estimado` : "Estimado") : text;
     const mains = (mainOf ? ["Areia", "Cálice", "Tiara"] : [])
       .map((n, i) => `<div><span>${n}</span><b>${esc(mainOf[i])}</b></div>`)
       .join("");
@@ -2457,11 +2468,13 @@
         (tip.wp2 && !sim
           ? box("Armas", list(arms(tip.wp2.wp), 5), tip.wp2.team)
           : "") +
-        box("Sets" + guide, list(sets(tip.set), 3))
+        box("Sets" + guide, list(sets(tip.set), 3), est("set"))
       : "";
     const main =
       box("Metas", goals + tools, any < 5 ? `${any} de 5 artefatos` : "") +
-      (tals ? box("Talentos", tals, lv ? "" : "Prioridade") : "") +
+      (tals
+        ? box("Talentos", tals, lv ? "" : est("order", "Prioridade"))
+        : "") +
       (mains
         ? box(
             "Atributos principais",
@@ -2469,7 +2482,7 @@
               (tip.subs
                 ? `<div class="subs"><span>Subatributos</span><b>${esc(tip.subs)}</b></div>`
                 : ""),
-            fromSim ? "Nos times simulados" : "",
+            est("main") || est("subs"),
           )
         : "");
     const from = [

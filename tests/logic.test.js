@@ -1141,6 +1141,27 @@ test("jeitos de jogar: todos têm um, e cada um mostra o próprio guia", () => {
   assert.equal(L.roleOf(R, "neuvillette", "off"), "on");
 });
 
+test("recomendação do site: só no que o guia não diz, e bate com os guias", () => {
+  const R = require("../roles.js");
+  const TIPS = require("../tips.js");
+  const SIM = require("../sim.js");
+  const { lv } = require("../talents.js");
+  const rec = (k, r) => (SIM[k].role === r ? SIM[k] : SIM[k].alt).rec;
+  const tip = (k, r) => L.tipFor(R, TIPS[k], lv[k], k, r);
+  // mesma ordem de talentos dos guias, medida sem olhar para eles
+  for (const [k, r] of [
+    ["nahida", "on"],
+    ["venti", "on"],
+    ["raidenshogun", "off"],
+  ])
+    assert.deepEqual(rec(k, r).order, tip(k, r).order, k);
+  const g = L.fillTip(tip("ganyu", "off"), rec("ganyu", "off"));
+  assert.ok(g.est.includes("order") && g.est.includes("goal"));
+  assert.equal(g.goal[0][0], "enerRech_");
+  const c = L.fillTip(tip("columbina", "on"), rec("columbina", "on"));
+  assert.deepEqual(c.est, []);
+});
+
 test("talentos recomendados: personagem existe e níveis de 1 a 10", () => {
   const { lv, src } = require("../talents.js");
   assert.match(src[1], /^https:/);
