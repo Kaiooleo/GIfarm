@@ -2286,10 +2286,21 @@ a.aslink {
   max-width: 110px;
   padding-inline: 8px;
 }
-.scanrow select:first-child {
+.scanrow button {
   flex: 1 1 200px;
-  max-width: none;
   min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fixbox .tiles .ic {
+  width: 44px;
 }
 .scanrow input[type="number"] {
   flex: 0 1 110px;
@@ -2314,6 +2325,11 @@ a.aslink {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+.outs button {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 .outs img {
   display: block;

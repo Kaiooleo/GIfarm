@@ -117,7 +117,7 @@
           if (light < v.length * 0.7) continue;
           // e ir de ponta a ponta da carta, sem passar dela
           let whole = false;
-          for (let b = Math.round(y + size * 1.12); b <= y + size * 1.21; b++) {
+          for (let b = Math.round(y + size * 1.12); b <= y + size * 1.25; b++) {
             if (b >= h) break;
             let full = 0;
             for (let a = 0.06; a < 0.95; a += 0.02)
@@ -306,7 +306,9 @@
     );
     const tall = Math.max(0, ...all.map((g) => g.h));
     // "N", "v" e o ponto: os algarismos vêm depois do ponto
-    const dot = all.findIndex((g, i) => i && g.h < tall * 0.45);
+    const dot = all.findIndex(
+      (g, i) => i && g.h < tall * 0.45 && g.box[1] > g.H * 0.35,
+    );
     return dot < 0 ? [] : all.slice(dot + 1).filter((g) => g.h > tall * 0.6);
   };
   const refGlyph = (im, c) =>
@@ -432,7 +434,7 @@
         }
         [one, two] = rank();
       }
-      const ds = levelGlyphs(im, c).map((g) => digit(g, ref.digits));
+      const ds = numbers(levelGlyphs(im, c), c.w < 80 ? ref.small : ref.digits);
       const g = refGlyph(im, c);
       const d =
         g &&
@@ -535,7 +537,57 @@
         }
     return best;
   }
-  /** Os algarismos da quantidade; dois grudados são lidos separados. */
+  /** O pedaço de um traço entre duas colunas. */
+  function slice(g, from, to) {
+    const own = new Set();
+    const box = [Infinity, Infinity, -1, -1];
+    for (const q of g.own) {
+      const x = q % g.W;
+      if (x < from || x >= to) continue;
+      const y = Math.floor(q / g.W);
+      own.add(q);
+      box[0] = Math.min(box[0], x);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], x);
+      box[3] = Math.max(box[3], y);
+    }
+    return own.size ? { ...g, own, box } : null;
+  }
+  /**
+   * Lê os traços. Um largo pode ser mais de um algarismo grudado: testa os cortes
+   * e fica com os que mais se parecem com algarismos.
+   */
+  function numbers(list, digits) {
+    return list.flatMap((g) => {
+      const [x0, y0, x1, y1] = g.box;
+      const tall = y1 - y0 + 1;
+      const whole = digit(g, digits);
+      const ratio = (x1 - x0 + 1) / tall;
+      if (ratio < 0.95) return [whole];
+      // best[c]: melhor leitura até o corte c
+      const M = Math.min(28, x1 - x0 + 1);
+      const cut = (c) => Math.round(x0 + ((x1 - x0 + 1) * c) / M);
+      const best = [{ cost: 0, ds: [] }];
+      for (let c = 1; c <= M; c++)
+        for (let b = 0; b < c; b++) {
+          if (!best[b]) continue;
+          const wide = (cut(c) - cut(b)) / tall;
+          if (wide < 0.3 || wide > 1) continue;
+          const part = slice(g, cut(b), cut(c));
+          if (!part || part.box[3] - part.box[1] + 1 < tall * 0.8) continue;
+          const d = digit(part, digits);
+          const cost = best[b].cost + d.s + 0.02;
+          if (!best[c] || cost < best[c].cost)
+            best[c] = { cost, ds: [...best[b].ds, d] };
+        }
+      const split = best[M];
+      if (!split) return [whole];
+      const mean = split.cost / split.ds.length;
+      return ratio > 1.15 || mean < whole.s ? split.ds : [whole];
+    });
+  }
+
+  /** Os algarismos da quantidade. */
   function amount(im, c, digits) {
     const all = glyphs(
       im,
@@ -546,34 +598,15 @@
       false,
     );
     const tall = Math.max(0, ...all.map((g) => g.h));
-    const ds = [];
-    for (const g of all.filter((g) => g.h > tall * 0.6)) {
-      const [x0, y0, x1, y1] = g.box;
-      const one = digit(g, digits);
-      const wide = (x1 - x0 + 1) / (y1 - y0 + 1);
-      if (wide < 0.95) {
-        ds.push(one);
-        continue;
-      }
-      let best = null;
-      for (let m = 0.35; m <= 0.65; m += 0.03) {
-        const cut = Math.round(x0 + (x1 - x0) * m);
-        const two = [0, 1].map((side) => {
-          const own = new Set(
-            [...g.own].filter((q) => q % g.W > cut === !!side),
-          );
-          const xs = [...own].map((q) => q % g.W);
-          const ys = [...own].map((q) => Math.floor(q / g.W));
-          const box = [xs, ys].map((v) => [Math.min(...v), Math.max(...v)]);
-          return digit(
-            { ...g, own, box: [box[0][0], box[1][0], box[0][1], box[1][1]] },
-            digits,
-          );
-        });
-        const s = Math.max(two[0].s, two[1].s);
-        if (!best || s < best.s) best = { s, two };
-      }
-      ds.push(...best.two);
+    const list = all.filter((g) => g.h > tall * 0.6);
+    const ds = numbers(list, digits);
+    // fora do centro ou com um buraco no meio: sumiu um algarismo
+    if (list.length) {
+      const { W } = list[0];
+      const end = Math.max(...list.map((g) => g.box[2]));
+      ds.odd =
+        Math.abs((list[0].box[0] + end) / 2 - W / 2) > tall * 0.25 ||
+        list.some((g, i) => i && g.box[0] - list[i - 1].box[2] > tall * 0.45);
     }
     return ds;
   }
@@ -607,7 +640,21 @@
                 ? 4
                 : 3;
       const bg = ref.bg[r];
-      const same = art.filter((a) => a.r === r);
+      // no cinza, drop e minério de refinamento têm uma estrela; o resto, nenhuma
+      let star = 0;
+      for (let y = 0.86; y < 1.02; y += 0.01)
+        for (let x = 0.42; x < 0.58; x += 0.01) {
+          const q =
+            (Math.min(im.h - 1, Math.round(c.y + y * c.w)) * im.w +
+              Math.round(c.x + x * c.w)) *
+            4;
+          const [R, G, B] = im.data.subarray(q, q + 3);
+          star += R * c.gain > 200 && G * c.gain > 140 && R - B > 90;
+        }
+      const starred = star > 25;
+      const same = art.filter(
+        (a) => a.r === r && (r > 1 || a.star === starred),
+      );
       const sort = (v) => v.sort((a, b) => a.s - b.s);
       // primeiro no tamanho já medido de cada um; sem acerto claro, em todos
       let rank = sort(
@@ -638,7 +685,7 @@
         }
         sort(rank);
       }
-      const ds = amount(im, c, ref.digits);
+      const ds = amount(im, c, c.w < 80 ? ref.small : ref.digits);
       return { c, rank, ds, n: +ds.map((d) => d.n).join("") || 0 };
     });
     // livros e materiais de arma vêm juntos: na dúvida, vale o da mesma família
@@ -646,7 +693,10 @@
       g && g.rank[0].s < 26 && g.rank[1].s / g.rank[0].s > 1.2;
     return got.map(({ c, rank, ds, n }, i) => {
       let one = rank[0];
-      const sure = rank[1].s / one.s > 1.1;
+      const ratio = rank[1].s / one.s;
+      const sure = ratio > 1.1;
+      // longe de todos, ou meio longe de vários: é algo que o site não usa
+      const none = one.s > 25 || (one.s > 19 && ratio < 1.12);
       if (!sure && one.s < 30) {
         const near = [-2, -1, 1, 2]
           .map((d) => got[i + d])
@@ -659,13 +709,13 @@
         if (kin.length === 1) one = kin[0];
       }
       const why = [];
-      if (!sure || one.s > 24) why.push("material");
-      if (!n || ds.some((x) => x.s > 0.09 || x.gap < 0.015))
+      if (!sure) why.push("material");
+      if (!n || ds.odd || ds.some((x) => x.s > 0.09 || x.gap < 0.015))
         why.push("quantidade");
       return {
         ...c,
         mat: true,
-        id: one.s > 31 ? 0 : one.a.id,
+        id: none ? 0 : one.a.id,
         next: (rank.find((o) => o !== one) || one).a.id,
         score: one.s,
         margin: rank[1].s / rank[0].s,
@@ -697,6 +747,7 @@
     glyphs,
     norm,
     digit,
+    amount,
     levelGlyphs,
     refGlyph,
     prepare,

@@ -126,6 +126,10 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 - Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
 - Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
 
+## Trocar de arma
+
+Usar uma arma guardada que está com outra personagem faz as duas trocarem (`swapArm`): cada arma vai com o nível, o refinamento e a meta. Se quem pediu não tinha arma guardada, a outra fica sem.
+
 ## Forja
 
 Os minérios do ferreiro (`t: "ore"`) contam como EXP de arma: o que os minérios de refinamento não cobrem sai deles (`FORGE` e `forge`, no `logic.js`), do cristal ao ferro, com a Mora da receita. Aparece em "Converter". As receitas são da [wiki](https://genshin-impact.fandom.com/wiki/Forging), porque a genshin-db não as tem; o limite de 400 mil de EXP por dia é o da página do [Mystic Enhancement Ore](https://genshin-impact.fandom.com/wiki/Mystic_Enhancement_Ore) (páginas antigas dizem 300 mil). Acima dele, a meta ainda não fica "pronta para upar". O Pedaço de Cristal Mágico fica fora, porque gasta resina.
@@ -137,9 +141,9 @@ Os minérios do ferreiro (`t: "ore"`) contam como EXP de arma: o que os minério
 
 ### Ler prints
 
-O Leitor (Estoque) lê prints do inventário do jogo, de armas ou de materiais, sem enviar nada a ninguém: `scan/scan.js` roda em até três workers. Ele acha a grade pela faixa clara das cartas; se houver "Nv.", é de armas. As armas são comparadas com `scan/sheet.webp` (o desenho normal e o de depois da segunda ascensão) e os materiais, com `img/mats.webp`. O jogo mostra cada material num tamanho: os já medidos estão em `frames`, no `ref.json`, e os outros são procurados em todos. Os números são lidos com os algarismos de `ref.json`. O que ficou parecido com outra coisa vai para "Confira", e o que não parece com nada do site aparece no fim, sem entrar no estoque. `joinShots` e `joinMats` tiram o que se repete de um print para o outro; `takeArms` e `takeMats` guardam.
+O Leitor (Estoque) lê prints do inventário do jogo, de armas ou de materiais, sem enviar nada a ninguém: `scan/scan.js` roda em até três workers. Ele acha a grade pela faixa clara das cartas; se houver "Nv.", é de armas. As armas são comparadas com `scan/sheet.webp` (o desenho normal e o de depois da segunda ascensão) e os materiais, com `img/mats.webp`. O jogo mostra cada material num tamanho: os já medidos estão em `frames`, no `ref.json`, e os outros são procurados em todos. Os números são lidos com os algarismos de `ref.json`. O que ficou parecido com outra coisa vai para "Confira", e o que não parece com nada do site (comida, madeira) aparece no fim, sem entrar no estoque; tocar na carta deixa escolher o item. Na raridade cinza, a estrela separa os drops das especialidades e dos minérios. `joinShots` e `joinMats` tiram o que se repete de um print para o outro; `takeArms` e `takeMats` guardam.
 
-`sheet.webp` e `ref.json` vêm de `node tools/build-scan.js <pasta do genshin-optimizer>`; rodar de novo quando houver arma nova. Testado com 150 armas e 380 cartas de materiais em 1080p, e com os mesmos prints reduzidos, ampliados, mais escuros e em JPEG: nenhum erro ficou sem aviso. Sem usar `frames`, como se todo material fosse novo, também não.
+`sheet.webp` e `ref.json` vêm de `node tools/build-scan.js <pasta do genshin-optimizer>`; rodar de novo quando houver arma nova. Testado com 150 armas e 380 cartas de materiais em 1080p, e com os mesmos prints reduzidos até a metade (`small`, no `ref.json`, tem os algarismos dessas cartas), ampliados, mais escuros e em JPEG: nenhum erro ficou sem aviso. Sem usar `frames`, como se todo material fosse novo, também não.
 
 ## O que mudou no inventário
 

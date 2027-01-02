@@ -1271,6 +1271,26 @@ test("prints de materiais: um de cada, e o que não foi lido fica", () => {
   assert.equal(a.plans[0].owe, undefined);
 });
 
+test("trocar de arma: as duas personagens trocam", () => {
+  const A = { id: 11, i: 1, from: 90, to: 90, ref: 1 };
+  const B = { id: 12, i: 2, from: 50, to: 80, ref: 5 };
+  const a = {
+    plans: [
+      { id: 1, wp: { ...A }, owe: { wp: [1] } },
+      { id: 2, wp: { ...B }, paid: { wp: [] } },
+      { id: 3, wp: { id: 13, from: 1, to: 90 } },
+    ],
+  };
+  assert.deepEqual(L.swapArm(a, 2, 1), { id: 1, wp: B });
+  assert.deepEqual([a.plans[0].wp, a.plans[1].wp], [B, A]);
+  assert.equal(a.plans[0].owe.wp, undefined);
+  // a arma só planejada não existe para dar em troca
+  assert.deepEqual(L.swapArm(a, 3, 1), { id: 2, wp: null });
+  assert.deepEqual(a.plans[2].wp, A);
+  assert.equal(a.plans[1].wp, undefined);
+  assert.equal(L.swapArm(a, 3, 9), null);
+});
+
 test("progresso: um retrato por dia, com as metas de hoje", () => {
   const c = DB.chars.find((x) => x.k === "ganyu");
   const a = {

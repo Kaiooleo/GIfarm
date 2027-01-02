@@ -2027,6 +2027,25 @@
     }
   }
   /**
+   * `id` passa a usar a arma `i`, que está com outro: os dois trocam, cada uma com
+   * a sua meta. Se `id` não tinha arma guardada, o outro fica sem. Devolve quem
+   * trocou e a arma com que ficou.
+   */
+  function swapArm(a, id, i) {
+    const p = a.plans.find((x) => x.id === id);
+    const q = a.plans.find((x) => x.id !== id && x.wp && x.wp.i === i);
+    if (!p || !q) return null;
+    const mine = p.wp && p.wp.i ? p.wp : null;
+    p.wp = q.wp;
+    if (mine) q.wp = mine;
+    else delete q.wp;
+    for (const x of [p, q]) {
+      if (x.paid) delete x.paid.wp;
+      if (x.owe) delete x.owe.wp;
+    }
+    return { id: q.id, wp: mine };
+  }
+  /**
    * Desconta do estoque os níveis de `k` que subiram desde `p.owe[k]`, um por um,
    * e guarda o recibo de cada um em `p.paid[k]`: o nível (`read`) e o gasto.
    */
@@ -2104,7 +2123,7 @@
   /**
    * Materiais lidos, um de cada: o inventário só tem uma carta por material. Se
    * dois prints discordam, fica a última quantidade, para conferir. Carta de nome
-   * duvidoso não toma o lugar de uma certa: vem à parte e desmarcada.
+   * duvidoso não toma o lugar de uma certa: vem à parte.
    */
   function joinMats(list) {
     const by = new Map();
@@ -2112,7 +2131,7 @@
     for (const x of list) if (!x.why.includes("material")) sure.add(x.id);
     for (const x of list) {
       if (x.why.includes("material") && sure.has(x.id)) {
-        by.set(x.id + ":" + x.n, { ...x, take: false });
+        by.set(x.id + ":" + x.n, x);
         continue;
       }
       const was = by.get(x.id);
@@ -2306,6 +2325,7 @@
     joinShots,
     joinMats,
     takeMats,
+    swapArm,
     takeArms,
   };
 });

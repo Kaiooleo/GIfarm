@@ -3045,8 +3045,8 @@
         pos: IC.mats.pos,
         cols: IC.mats.cols,
         list: Object.keys(DB.mats).map((id) => {
-          const { r, f } = DB.mats[id];
-          return { id: +id, r, f };
+          const { r, f, t } = DB.mats[id];
+          return { id: +id, r, f, star: t !== "local" && t !== "ore" };
         }),
       },
     };
@@ -3125,33 +3125,124 @@
       return setScan({
         msg: "Não achei armas nem materiais. Mande a tela inteira, sem cortar e sem reduzir.",
       });
-    for (const x of all) x.take ??= x.mat || weaponBy(x.id).r > 3 || x.n > 1;
+    for (const x of all) {
+      // igual ao que já estava guardado: o número não é dúvida
+      if (x.mat && x.n === acc().stock[x.id])
+        x.why = x.why.filter((w) => w !== "quantidade");
+      // só entra sozinho o que foi lido com certeza
+      x.take = !x.why.length && (x.mat || weaponBy(x.id).r > 3 || x.n > 1);
+    }
     setScan({
       list: all,
       empty: shots.filter((l) => !l.length).length,
       out: cards.filter((x) => !x.id),
     });
   }
+  const itemOf = (x) => (x.mat ? DB.mats[x.id] : weaponBy(x.id));
+  /** Escolhe o item certo de uma carta: `at` é "list:3" ou "out:0". */
+  let fixing = null; // { at, mat }
+  function openFix(at) {
+    const [k, i] = at.split(":");
+    const x = scan[k][i];
+    fixing = { at, mat: x.mat };
+    const tile = (mat, id, m, pic) =>
+      `<button type="button" data-do="setfix" data-v="${mat ? "m" : "w"}${id}" data-kind="${mat ? "m" : "w"}" data-n="${esc(plain(m.n) + " " + m.k)}">${pic}<span>${esc(m.n)}</span></button>`;
+    const matPic = (id) =>
+      `<div class="ic r${DB.mats[id].r}">${sprite("mats", id, DB.mats[id].n)}</div>`;
+    const near = [x.id, x.next].filter(Boolean);
+    const sort = (ids, get) =>
+      ids.sort(
+        (a, b) =>
+          near.includes(b) - near.includes(a) ||
+          get(a).n.localeCompare(get(b).n, "pt"),
+      );
+    const mats = sort(Object.keys(DB.mats).map(Number), (id) => DB.mats[id])
+      .map((id) => tile(true, id, DB.mats[id], matPic(id)))
+      .join("");
+    const arms = sort(
+      DB.weapons.map((w) => w.id),
+      weaponBy,
+    )
+      .map((id) => tile(false, id, weaponBy(id), weaponPic(weaponBy(id))))
+      .join("");
+    open(`<div class="stack fixbox"><div class="row"><img src="${x.pic}" alt="Carta no print" width="60" height="73" /><h2>Qual é este item?</h2><button type="button" class="btn push" data-do="close">Fechar</button></div>
+      <div class="seg">${[
+        ["m", "Materiais"],
+        ["w", "Armas"],
+      ]
+        .map(
+          ([v, n]) =>
+            `<button type="button" data-do="fixkind" data-v="${v}">${n}</button>`,
+        )
+        .join("")}</div>
+      <input id="findfix" type="search" placeholder="Buscar em português ou inglês" aria-label="Buscar" />
+      <div class="tiles">${mats}${arms}</div><p class="dim" id="nofix" hidden>Nada com esse nome.</p></div>`);
+    dlg.classList.add("wide");
+    filterFix();
+    $("findfix").focus();
+  }
+  function filterFix() {
+    const q = plain($("findfix").value.trim());
+    const key = q.replace(/[^a-z0-9]/g, "");
+    const kind = fixing.mat ? "m" : "w";
+    let n = 0;
+    dlg.querySelectorAll(".tiles button").forEach((b) => {
+      const hit =
+        b.dataset.kind === kind &&
+        (b.dataset.n.includes(q) || (key && b.dataset.n.includes(key)));
+      b.hidden = !hit;
+      n += !!hit;
+    });
+    $("nofix").hidden = n > 0;
+    dlg
+      .querySelectorAll("[data-do=fixkind]")
+      .forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === kind));
+  }
+  function setFix(v) {
+    const [k, i] = fixing.at.split(":");
+    const x = scan[k][i];
+    const mat = v[0] === "m";
+    if (!mat) {
+      x.n = x.mat ? 1 : Math.min(90, Math.max(1, x.n));
+      x.ref = (!x.mat && x.ref) || 1;
+    }
+    Object.assign(x, {
+      mat,
+      id: +v.slice(1),
+      take: true,
+      // o nome está certo; a quantidade ou o nível em dúvida continua
+      why: x.why.filter(
+        (w) => mat === !!x.mat && w !== "material" && w !== "arma",
+      ),
+      fixed: true,
+    });
+    if (k === "out") {
+      scan.out.splice(i, 1);
+      scan.list.push(x);
+    }
+    dlg.close();
+    setScan(scan);
+  }
+  const SCAN_PARTS = {
+    doubt: ["Confira", (x) => x.why.length || x.fixed],
+    mats: [
+      "Materiais que mudaram",
+      (x) => x.mat && !x.why.length && !x.fixed && !sameMat(x),
+    ],
+    arms: ["Armas", (x) => !x.mat && !x.why.length && !x.fixed],
+  };
   function scanRow(x, i) {
     const bad = (k) => (x.why.includes(k) ? 'class="doubt"' : "");
-    const db = (id) => (x.mat ? DB.mats[id] : weaponBy(id));
-    const ids = x.mat
-      ? Object.keys(DB.mats).map(Number)
-      : DB.weapons.map((w) => w.id);
-    const near = [...new Set([x.id, x.next])];
-    const r = db(x.id).r;
-    const rest = ids
-      .filter((id) => db(id).r === r && !near.includes(id))
-      .sort((a, b) => db(a).n.localeCompare(db(b).n, "pt"));
-    const name = `<select data-scan="${i}:id" aria-label="${x.mat ? "Material" : "Arma"}" ${bad(x.mat ? "material" : "arma")}>${[...near, ...rest].map((id) => option(id, esc(db(id).n), x.id)).join("")}</select>`;
+    const item = itemOf(x);
+    const name = `<button type="button" data-do="fix" data-v="list:${i}" ${bad(x.mat ? "material" : "arma")}>${esc(item.n)}</button>`;
     const more = x.mat
       ? `<input data-scan="${i}:n" type="number" min="0" inputmode="numeric" aria-label="Quantidade" value="${x.n}" ${bad("quantidade")} /><span class="dim">Era ${num(acc().stock[x.id] || 0)}</span>`
       : `<select data-scan="${i}:n" aria-label="Nível" ${bad("nível")}>${Array.from({ length: 90 }, (_, n) => option(n + 1, "Nv. " + (n + 1), x.n)).join("")}</select>
         <select data-scan="${i}:ref" aria-label="Refinamento" ${bad("refinamento")}>${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, x.ref)).join("")}</select>`;
-    return `<div class="scanrow"><input type="checkbox" data-take="${i}" aria-label="Guardar ${esc(db(x.id).n)}" ${x.take ? "checked" : ""} /><img src="${x.pic}" alt="Carta no print" width="48" height="59" /><div>${name}${more}</div></div>`;
+    return `<div class="scanrow"><input type="checkbox" data-take="${i}" aria-label="Guardar ${esc(item.n)}" ${x.take ? "checked" : ""} /><img src="${x.pic}" alt="Carta no print" width="48" height="59" /><div>${name}${more}</div></div>`;
   }
   const sameMat = (x) =>
-    x.mat && !x.why.length && (acc().stock[x.id] || 0) === x.n;
+    x.mat && !x.why.length && !x.fixed && (acc().stock[x.id] || 0) === x.n;
   function viewScan() {
     const wrap = (html) =>
       `<section id="scanbox" class="stack">${html}</section>`;
@@ -3167,18 +3258,24 @@
       );
     const { list, empty, out } = scan;
     const same = list.filter(sameMat).length;
-    const part = (name, test) => {
+    const part = (key) => {
+      const [name, test] = SCAN_PARTS[key];
+      const some = list.filter(test);
+      const on = some.some((x) => x.take);
       const html = list.map((x, i) => (test(x) ? scanRow(x, i) : "")).join("");
-      return html && `<h3>${name}</h3><div class="scans">${html}</div>`;
+      return (
+        html &&
+        `<div class="row"><h3>${name}</h3><button type="button" class="btn push" data-do="takeall" data-v="${key}:${on ? 0 : 1}">${on ? "Recusar todos" : "Marcar todos"}</button></div><div class="scans">${html}</div>`
+      );
     };
     const mats = list.filter((x) => x.mat).length;
     const arms = list.length - mats;
     return wrap(`<div class="row"><h2>${[mats && plural(mats, "material lido", "materiais lidos"), arms && plural(arms, "arma lida", "armas lidas")].filter(Boolean).join(" e ")}</h2></div>
       ${same ? `<p class="dim">${plural(same, "material já estava certo", "materiais já estavam certos")}.</p>` : ""}
       ${empty ? `<p class="hot">${plural(empty, "print", "prints")} sem armas nem materiais.</p>` : ""}
-      <div class="row"><button type="button" class="btn main" data-do="takescan">Guardar</button>${pick()}</div>
-      ${part("Confira", (x) => x.why.length)}${part("Materiais que mudaram", (x) => x.mat && !x.why.length && !sameMat(x))}${part("Armas", (x) => !x.mat && !x.why.length)}
-      ${out.length ? `<h3>Não reconheci ou o site não usa</h3><div class="outs">${out.map((x) => `<img src="${x.pic}" alt="Carta no print" width="48" height="59" />`).join("")}</div>` : ""}`);
+      <div class="row"><button type="button" class="btn main" data-do="takescan">Guardar</button>${pick()}<button type="button" class="btn" data-do="dropscan">Descartar leitura</button></div>
+      ${Object.keys(SCAN_PARTS).map(part).join("")}
+      ${out.length ? `<h3>Não reconheci ou o site não usa</h3><div class="outs">${out.map((x, i) => `<button type="button" data-do="fix" data-v="out:${i}" aria-label="Escolher o item desta carta"><img src="${x.pic}" alt="" width="48" height="59" /></button>`).join("")}</div>` : ""}`);
   }
   function takeScan() {
     const list = scan.list.filter((x) => x.take);
@@ -3239,11 +3336,18 @@
     const mine = at === now && arms && acc().plans[idx(id)].wp;
     const ref = own ? own.ref : (mine && mine.ref) || choice.ref;
     const o = readLv(choice.lv);
+    // a arma está com outro: os dois trocam
+    const other =
+      kind === "weapon" && at !== now && own && holders(own.i, id)[0];
+    const old = other && acc().plans[idx(id)].wp;
+    const swap = other
+      ? `com ${esc(CH[other.id].n)}, que ${old && old.i ? `fica com ${esc(weaponBy(old.id).n)}` : "fica sem arma"}`
+      : "";
     // nível e refinamento de uma arma que ainda não está guardada
     const level =
       own || mine
         ? own
-          ? `<p class="dim">${[armText(own), withWho(own.i, id)].filter(Boolean).join(" · ")}</p>`
+          ? `<p class="dim">${[armText(own), swap || withWho(own.i, id)].filter(Boolean).join(" · ")}</p>`
           : ""
         : `<fieldset><label>Nível atual<select data-arm="lv">${levelOptions({ from: o.n, up: o.up, to: 90 })}</select></label><label>Refinamento<select data-arm="ref">${[1, 2, 3, 4, 5].map((n) => option(n, "R" + n, ref)).join("")}</select></label></fieldset>`;
     const body = !arms
@@ -3259,7 +3363,7 @@
         ? `<button type="button" class="btn" data-do="backpiece">Manter este set</button>`
         : at === now
           ? `<button type="button" class="btn" data-do="use" data-v="0">${kind === "weapon" ? "Tirar a arma" : "Tirar o set"}</button>`
-          : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "arm" ? "Adicionar" : kind === "weapon" ? "Usar esta arma" : "Usar este set"}</button>`);
+          : `<button type="button" class="btn main" data-do="use" data-v="${at}">${kind === "arm" ? "Adicionar" : other ? `Trocar com ${esc(CH[other.id].n)}` : kind === "weapon" ? "Usar esta arma" : "Usar este set"}</button>`);
     $("look").firstChild.scrollTop = 0;
   }
   function filterChoice() {
@@ -3966,6 +4070,18 @@
       sub = v;
       draw();
     },
+    fix: openFix,
+    setfix: setFix,
+    fixkind: (v) => {
+      fixing.mat = v === "m";
+      filterFix();
+    },
+    takeall: (v) => {
+      const [key, on] = v.split(":");
+      scan.list.filter(SCAN_PARTS[key][1]).forEach((x) => (x.take = !!+on));
+      setScan(scan);
+    },
+    dropscan: () => setScan({}),
     stopscan: () => {
       stopReaders();
       setScan({});
@@ -4024,6 +4140,14 @@
           if (up) m.up = true;
           a.arms.push(m);
         }, "Arma adicionada.");
+      const other = kind === "weapon" && x < 0 && holders(-x, id)[0];
+      if (other) {
+        const old = acc().plans[idx(id)].wp;
+        return change(
+          (a) => L.swapArm(a, id, -x),
+          `${CH[id].n} ficou com ${weaponBy(armOf(-x).id).n}, e ${CH[other.id].n}, ${old && old.i ? `com ${weaponBy(old.id).n}` : "sem arma"}.`,
+        );
+      }
       change((a) => {
         const p = a.plans[idx(id)];
         if (kind === "set" || kind === "set2") {
@@ -4218,6 +4342,8 @@
       dlg
         .querySelectorAll("[data-n]")
         .forEach((b) => (b.hidden = !b.dataset.n.includes(q)));
+    } else if (t.id === "findfix") {
+      filterFix();
     } else if (t.id === "findw") {
       filterChoice();
     } else if (t.id === "seek") {
@@ -4260,15 +4386,10 @@
     if (t.dataset.scan) {
       const [i, k] = t.dataset.scan.split(":");
       const x = scan.list[i];
-      const row = t.closest(".scanrow");
       x[k] = Math.max(0, Math.floor(+t.value || 0));
-      if (k === "id") {
-        x.take = row.querySelector("[data-take]").checked = true;
-        if (x.mat)
-          row.querySelector(".dim").textContent =
-            `Era ${num(acc().stock[x.id] || 0)}`;
-      }
       t.classList.remove("doubt");
+      x.take = true;
+      t.closest(".scanrow").querySelector("[data-take]").checked = true;
       return;
     }
     if (t.dataset.take) return (scan.list[t.dataset.take].take = t.checked);
