@@ -303,7 +303,7 @@
       )}</i>`;
     const x = ((i % s.cols) / (s.cols - 1)) * 100;
     const y = s.rows > 1 ? (Math.floor(i / s.cols) / (s.rows - 1)) * 100 : 0;
-    return `<i style="background-image:url(img/${set}.webp?${s.h});background-size:${s.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
+    return `<i style="background-image:url(img/${set}-${s.h}.webp);background-size:${s.cols * 100}% ${s.rows * 100}%;background-position:${x}% ${y}%"></i>`;
   }
   const icon = (id, label) => {
     const m = DB.mats[id];
@@ -516,14 +516,22 @@
     t.t === "art"
       ? setPic(setById(t.set))
       : icon(t.t === "cexp" ? 104003 : mainMat(t.mats));
-  /** Hoje, com o que marcar, e os próximos dias em linhas curtas. */
+  let later = false; // "Próximos dias" aberto
+  document.addEventListener(
+    "toggle",
+    (e) => {
+      if (e.target.matches(".later")) later = e.target.open;
+    },
+    true,
+  );
+  /** Hoje, com o que marcar; os próximos dias ficam recolhidos. */
   function dayBox() {
     const [d, ...rest] = L.weekPlan(DB, acc(), each);
     const done = doneToday();
     const rows = d.tasks
       .map((t) => {
         const [title, sub] = jobTitle(t);
-        return `<label class="task"><input type="checkbox" data-task="${t.key}" data-resin="${t.resin}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${taskPic(t)}<span><strong>${esc(title)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}${faces(t.who)}</span><b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
+        return `<label class="task"><input type="checkbox" data-task="${t.key}" data-resin="${t.resin}" ${t.bid ? `data-boss="${t.bid}"` : ""} ${done.includes(t.key) ? "checked" : ""} />${taskPic(t)}<span><strong>${esc(title)}</strong>${DB.fams[t.fam] || t.t === "art" ? `<small>${esc(sub.replace("Domínio: ", ""))}</small>` : ""}</span>${faces(t.who)}<b>${t.runs}×<small>${num(t.resin)}</small></b></label>`;
       })
       .join("");
     // dias seguidos com as mesmas tarefas viram uma linha só
@@ -543,7 +551,7 @@
           `<li><b>${short3(x.from)}${x.to === x.from ? "" : " a " + short3(x.to)}</b><div>${x.tasks.map((t) => `<span>${taskPic(t)}${esc(jobTitle(t)[0])}${t.who.map(face).join("")}</span>`).join("") || '<span class="dim">Nada para farmar</span>'}</div></li>`,
       )
       .join("");
-    return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}${lines ? `<ul class="next">${lines}</ul>` : ""}</div>`;
+    return `<div class="today"><div class="row"><h2>${DAYS[d.weekday]}</h2><span class="dim push">${L.DAY - d.left} de ${L.DAY} de resina</span></div>${rows || '<p class="dim">Nada para farmar hoje.</p>'}${lines ? `<details class="later" ${later ? "open" : ""}><summary>Próximos dias</summary><ul class="next">${lines}</ul></details>` : ""}</div>`;
   }
   /** O que falta juntar, em ícones; passando de `max`, "+n". */
   function lacks(r, max) {
@@ -3042,7 +3050,7 @@
     const [ref, arms, mats] = await Promise.all([
       fetch("scan/ref.json").then((r) => r.json()),
       loadImage("scan/sheet.webp"),
-      loadImage(`img/mats.webp?${IC.mats.h}`),
+      loadImage(`img/mats-${IC.mats.h}.webp`),
     ]);
     const sheet = (img) => {
       const { im } = pixels(img);

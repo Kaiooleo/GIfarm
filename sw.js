@@ -3,7 +3,8 @@
  * - Código e dados: sempre pergunta ao servidor se há versão nova; a cópia
  *   guardada só entra sem internet.
  * - Imagens: mostra a cópia na hora e confere a nova em segundo plano. As folhas
- *   de ícones levam a versão no endereço (`?h`); ao chegar uma, a antiga sai.
+ *   de ícones levam a versão no nome (mats-1a2b3c4d.webp) e nunca mudam: a
+ *   guardada vale sempre, e a antiga sai quando chega outra.
  */
 const CACHE = "genshin-farm";
 const CORE = [
@@ -44,6 +45,34 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
 
+  const sheet = url.pathname.match(/\/img\/([a-z]+)-[0-9a-f]{8}\.webp$/);
+  if (sheet) {
+    event.respondWith(
+      caches.open(CACHE).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) {
+          const copy = res.clone();
+          const old = new RegExp(`/img/${sheet[1]}(-[0-9a-f]{8})?\\.webp$`);
+          event.waitUntil(
+            cache
+              .keys()
+              .then((keys) =>
+                Promise.all(
+                  keys
+                    .filter((k) => old.test(new URL(k.url).pathname))
+                    .map((k) => cache.delete(k)),
+                ),
+              )
+              .then(() => cache.put(req, copy)),
+          );
+        }
+        return res;
+      }),
+    );
+    return;
+  }
   if (/\/(img|icons)\//.test(url.pathname)) {
     event.respondWith(
       caches.open(CACHE).then((cache) =>

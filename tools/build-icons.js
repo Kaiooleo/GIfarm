@@ -1,5 +1,6 @@
 /*
  * Prepara as imagens do site e grava as posições em icons.js:
+ * As folhas levam a versão no nome (img/mats-1a2b3c4d.webp).
  *   img/mats.webp   ícones dos materiais (paimon.moe)
  *   img/weapons.webp  armas (paimon.moe)
  *   img/sets.webp  as cinco peças de cada set (Genshin Optimizer)
@@ -71,13 +72,17 @@ async function sheet(files, cols, size, out) {
     "- sem imagem:",
     missing.join(", ") || "nenhuma",
   );
-  // versão da imagem: vai no endereço, para o cache nunca juntar uma folha
-  // antiga com posições novas
+  // a versão vai no nome do arquivo: assim uma lista de posições antiga nunca
+  // encontra uma folha nova (o `?h` no endereço não impedia)
   const h = crypto
     .createHash("md5")
     .update(fs.readFileSync(path.join(img, out)))
     .digest("hex")
     .slice(0, 8);
+  const base = out.replace(".webp", "");
+  for (const f of fs.readdirSync(img))
+    if (f.startsWith(base + "-")) fs.unlinkSync(path.join(img, f));
+  fs.renameSync(path.join(img, out), path.join(img, `${base}-${h}.webp`));
   return { pos, rows, cols, h };
 }
 

@@ -83,7 +83,7 @@ function align(A, B) {
   const dirs = Object.fromEntries(
     fs.readdirSync(art).map((d) => [norm(d), path.join(art, d)]),
   );
-  const sheet = sharp(path.join(root, "img/weapons.webp"));
+  const sheet = sharp(path.join(root, `img/weapons-${IC.h}.webp`));
   const raw = { width: CW, height: CW, channels: 4 };
   const small = (b, o) => sharp(b, o).resize(S, S).png().toBuffer();
   const tiles = [];

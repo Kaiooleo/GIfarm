@@ -362,11 +362,19 @@ section > .row {
   color: var(--el);
   font-variant-numeric: tabular-nums;
 }
+.today .later {
+  border-top: 1px solid #ffffff26;
+}
+.today .later summary {
+  padding: 12px 0 6px;
+  color: #d9dde9;
+  font-weight: 500;
+  cursor: pointer;
+}
 .today .next {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 12px 0 0;
-  border-top: 1px solid #ffffff24;
+  margin: 0;
+  padding: 6px 0;
   display: grid;
   gap: 10px;
 }
@@ -482,16 +490,16 @@ section > .row {
 }
 .task {
   display: grid;
-  grid-template-columns: auto 48px minmax(0, 1fr) auto;
+  grid-template-columns: auto 42px minmax(0, 1fr) auto auto;
   gap: 12px;
   align-items: center;
-  padding: 12px 0;
+  padding: 8px 0;
   border-top: 1px solid #ffffff26;
   cursor: pointer;
 }
 .task .ic,
 .task .av {
-  width: 48px;
+  width: 42px;
 }
 .task .avs .av {
   width: 26px;
@@ -2227,6 +2235,13 @@ fieldset .full {
   .task {
     grid-template-columns: auto 42px minmax(0, 1fr) auto;
     gap: 10px;
+  }
+  .task .avs {
+    grid-area: 2 / 3;
+    margin-top: -6px;
+  }
+  .task:has(.avs) > b {
+    grid-area: 1 / 4 / 3;
   }
   .task .ic {
     width: 42px;
