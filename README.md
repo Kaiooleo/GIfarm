@@ -30,7 +30,7 @@ O estoque e os personagens podem ser importados de um arquivo GOOD (`.json`), co
 
 Detalhes:
 
-- Chefe semanal: 2,4 drops, um terço de cada tipo; o Solvente dos Sonhos (33%) troca um tipo por outro.
+- Chefe semanal: 2,4 drops, um terço de cada tipo; o Solvente dos Sonhos (33%) troca um tipo por outro. Uma luta serve a mais de um personagem: os tipos que não são do primeiro da fila descontam dos próximos que precisam deles, e o Solvente fica com o primeiro.
 - Pedras: desconta as que já devem cair nos chefes do plano.
 - Mora: desconta a dos domínios de talento e arma e dos chefes normais.
 - Nível de Mundo 9: chefes normais e o Lobo do Norte rendem 20% a mais, estimativa da [BWIKI](https://wiki.biligame.com/ys/%E6%8E%89%E8%90%BD%E7%B3%BB%E7%BB%9F%E5%AD%A6/%E5%B8%B8%E7%94%A8%E6%95%B0%E6%8D%AE). No chefe normal, são 3 drops certos e 1 chance em 15 do quarto.

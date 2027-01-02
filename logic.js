@@ -440,6 +440,9 @@
     });
   }
   const runsFor = (lack, src, got) => estimate(tierGoals(lack, src, got));
+  /** Drops úteis por luta para quem usa `kinds` dos três tipos. */
+  const weekMean = (kinds, drop = WEEK_DROP) =>
+    (drop * Math.min(3, kinds)) / 3 + (kinds < 3 ? SOLVENT : 0);
   /** Chefe semanal: `kinds` = quantos dos três tipos servem. */
   function weekRuns(n, kinds, drop = WEEK_DROP) {
     const p = Math.min(1, kinds / 3);
@@ -518,12 +521,9 @@
     }
     for (const b in weeks) {
       const { n, ...w } = weeks[b];
-      const est = weekRuns(
-        n,
-        w.mats.length,
-        WEEK_DROP * (wl > 8 && w.bid === WOLF ? WL9 : 1),
-      );
-      push({ t: "week", key: "week" + w.bid, ...w }, est, 30);
+      const drop = WEEK_DROP * (wl > 8 && w.bid === WOLF ? WL9 : 1);
+      const est = weekRuns(n, w.mats.length, drop);
+      push({ t: "week", key: "week" + w.bid, drop, ...w }, est, 30);
       addGem(w.el, est.runs, SOURCES.weekGem);
     }
     fams.forEach((i) => {
@@ -1475,12 +1475,28 @@
       left -= n * 20;
     };
     const list = order(acc).filter((i) => !acc.plans[i].off);
+    // numa luta de chefe semanal, os tipos que não servem a `i` vão para os
+    // próximos da fila que precisam deles (o Solvente fica com `i`)
+    const share = (i, j) => {
+      const taken = new Set(j.mats);
+      for (const k of list) {
+        if (k === i) continue;
+        const o = jobsOf(k).find((x) => x.t === "week" && x.bid === j.bid);
+        const mine = o ? o.mats.filter((id) => !taken.has(id)) : [];
+        if (!mine.length) continue;
+        mine.forEach((id) => taken.add(id));
+        // quanto isso vale das lutas que ele faria sozinho
+        const alone = weekMean(o.mats.length, o.drop);
+        o.runs -= (o.drop * mine.length) / 3 / alone;
+        if (day.also) day.also(k, j);
+      }
+    };
     for (const i of list) {
       const jobs = jobsOf(i)
         .filter((j) => opensOn(DB, j, day.weekday))
         .sort((a, b) => RANK[a.t] - RANK[b.t]);
       for (const j of jobs) {
-        let n = Math.min(j.runs, Math.floor(left / j.each));
+        let n = Math.min(Math.ceil(j.runs), Math.floor(left / j.each));
         if (j.t === "week") {
           // cada chefe uma vez por semana, três com desconto
           if (seen.has(j.bid) || slots < 1 || day.killed(j.bid)) continue;
@@ -1493,6 +1509,7 @@
         if (n < 1) continue;
         grant(i, j, n);
         left -= n * j.each;
+        if (j.t === "week") share(i, j);
       }
       if (acc.artFocus === acc.plans[i].id) artifacts(i);
     }
@@ -1528,6 +1545,10 @@
           budget: DAY + carry,
           slots: 3 - Object.values(done).filter((x) => x !== date).length,
           killed: (bid) => done[bid] && done[bid] !== date,
+          also: (i, j) => {
+            const { who } = tasks.find((x) => x.key === j.key);
+            if (!who.includes(acc.plans[i].id)) who.push(acc.plans[i].id);
+          },
         },
         (i) => todo[i].filter((j) => j.runs > 0),
         (i, j, n) => {

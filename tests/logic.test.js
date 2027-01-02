@@ -1203,3 +1203,60 @@ test("ressonâncias, passivas e sets mudam a meta de Taxa Crítica", () => {
   const rosaria = who("rosaria", { crit: 0.8 });
   assert.equal(goal(80, [skirk, rosaria, furina, escoffier]), 68);
 });
+
+test("uma luta de chefe semanal serve a mais de um personagem", () => {
+  // dois personagens, mesmo chefe, materiais diferentes
+  const by = {};
+  let pair = null;
+  for (const c of DB.chars) {
+    if (!c.week || c.weekOne) continue;
+    const { bid } = DB.mats[c.week];
+    by[bid] = by[bid] || c;
+    if (by[bid].week !== c.week) pair = pair || [by[bid].k, c.k];
+  }
+  const goals = {
+    tal: [
+      [1, 9],
+      [1, 9],
+      [1, 9],
+    ],
+  };
+  const days = (...names) => {
+    const acc = { plans: names.map((k) => plan(k, goals)), stock: {}, opt: {} };
+    const each = L.byChar(DB, acc);
+    const now = Date.UTC(2026, 11, 28, 15);
+    const f = L.forecast(DB, acc, each, now);
+    const tasks = L.weekPlan(DB, acc, each, now, 7).flatMap((d) => d.tasks);
+    return { f, each, week: tasks.find((t) => t.t === "week") };
+  };
+  const two = days(...pair);
+  const runs = two.each.map((r) => r.jobs.find((j) => j.t === "week").runs);
+  const need = two.each.map(
+    (r, i) => r.miss[DB.chars.find((c) => c.k === pair[i]).week],
+  );
+  // o segundo termina antes do que se cada um lutasse só para si
+  const weeks = two.f[1].days[0] / 7;
+  assert.ok(weeks < runs[0] + runs[1] - 2, `${weeks} de ${runs}`);
+  assert.deepEqual(two.week.who.length, 2);
+  // sorteio: uma luta por semana; o Solvente vai primeiro para o da frente
+  const rnd = rng(5);
+  let total = 0;
+  for (let t = 0; t < 3000; t++) {
+    const got = [0, 0, 0];
+    let solvent = 0;
+    for (let w = 1; ; w++) {
+      for (let q = roll(2.4, rnd); q > 0; q--) got[Math.floor(rnd() * 3)]++;
+      if (rnd() < 0.33) solvent++;
+      const lack = [0, 1].map((k) => Math.max(0, need[k] - got[k]));
+      const spare =
+        got[2] + [0, 1].reduce((s, k) => s + Math.max(0, got[k] - need[k]), 0);
+      if (lack[0] + lack[1] <= Math.min(solvent, spare)) {
+        total += w;
+        break;
+      }
+    }
+  }
+  const real = total / 3000;
+  if (process.env.SHOW) console.log("dois no chefe", { runs, weeks, real });
+  assert.ok(Math.abs(weeks - real) < 2, `${weeks} contra ${real}`);
+});
