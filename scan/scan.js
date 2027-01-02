@@ -671,7 +671,7 @@
           return { a, s: gapTo(a, p, bg, MASK2, ...f), f };
         }),
       );
-      for (const o of rank.slice(0, 4)) o.s = refine(o.a, p, bg, o.f)[0];
+      for (const o of rank.slice(0, 8)) o.s = refine(o.a, p, bg, o.f)[0];
       // o que ainda não tem tamanho medido é procurado sempre
       for (const o of rank) {
         if (ref.frames[o.a.id]) continue;
@@ -702,7 +702,10 @@
       const ratio = rank[1].s / one.s;
       const sure = ratio > 1.1;
       // longe de todos, ou meio longe de vários: é algo que o site não usa
-      const none = one.s > 25 || (one.s > 19 && ratio < 1.12);
+      const none =
+        one.s > 30 ||
+        (one.s > 25 && ratio < 1.25) ||
+        (one.s > 19 && ratio < 1.12);
       if (!sure && one.s < 30) {
         const near = [-2, -1, 1, 2]
           .map((d) => got[i + d])
@@ -715,7 +718,7 @@
         if (kin.length === 1) one = kin[0];
       }
       const why = [];
-      if (!sure) why.push("material");
+      if (!sure || one.s > 25) why.push("material");
       if (!n || ds.odd || ds.some((x) => x.s > 0.09 || x.gap < 0.015))
         why.push("quantidade");
       return {

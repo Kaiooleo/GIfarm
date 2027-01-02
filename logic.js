@@ -2091,11 +2091,13 @@
         .sort((a, b) => a - b)
         .map((r) => by[r]);
     };
+    // uma ou duas cartas lidas diferente não fazem a linha ser outra
     const same = (a, b) =>
       a.length === b.length &&
-      a.every(
+      a.filter(
         (x, i) => x.id === b[i].id && x.n === b[i].n && x.ref === b[i].ref,
-      );
+      ).length >=
+        a.length * 0.8;
     /** Quantas linhas do fim de `a` são o começo de `b`. */
     const overlap = (a, b) => {
       for (let k = Math.min(a.length, b.length); k; k--) {
@@ -2193,7 +2195,34 @@
         added++;
       }
     }
-    return { added, changed, same: list.length - left.length };
+    // `rest`: as que já estavam e não apareceram em nenhum print
+    const rest = [...free].map((x) => x.i);
+    return { added, changed, same: list.length - left.length, rest };
+  }
+  /**
+   * Tira armas da conta. Quem usava uma delas passa para outra igual que esteja
+   * livre; sem nenhuma, a arma fica só como meta, a partir do nível 1.
+   */
+  function dropArms(a, ids) {
+    a.arms = a.arms.filter((m) => !ids.includes(m.i));
+    for (const p of a.plans) {
+      if (!p.wp || !ids.includes(p.wp.i)) continue;
+      const used = new Set(a.plans.map((x) => x.wp && x.wp.i));
+      const [m] = a.arms
+        .filter((x) => x.id === p.wp.id && !used.has(x.i))
+        .sort((x, y) => y.n - x.n || y.ref - x.ref);
+      delete p.wp.up;
+      if (m) {
+        Object.assign(p.wp, { i: m.i, from: m.n, ref: m.ref });
+        if (m.up) p.wp.up = true;
+      } else {
+        delete p.wp.i;
+        p.wp.from = 1;
+      }
+      p.wp.to = Math.max(p.wp.to, p.wp.from);
+      if (p.paid) delete p.paid.wp;
+      if (p.owe) delete p.owe.wp;
+    }
   }
 
   /** Lê um arquivo GOOD (GI Helper, Irminsul, Inventory Kamera). */
@@ -2327,5 +2356,6 @@
     takeMats,
     swapArm,
     takeArms,
+    dropArms,
   };
 });

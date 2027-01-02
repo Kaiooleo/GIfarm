@@ -1237,7 +1237,12 @@ test("prints do inventário: junta linhas repetidas e atualiza as armas", () => 
   const top = { id: x1, ref: 1, n: 90 };
   const list = [top, { id: x2, ref: 5, n: 90 }, { id: x3, ref: 1, n: 20 }];
   // a que alguém usa é a que subiu
-  assert.deepEqual(L.takeArms(DB, a, list), { added: 1, changed: 1, same: 1 });
+  assert.deepEqual(L.takeArms(DB, a, list), {
+    added: 1,
+    changed: 1,
+    same: 1,
+    rest: [1],
+  });
   assert.deepEqual(a.arms[1], { i: 2, id: x1, ref: 1, n: 90 });
   assert.deepEqual(a.arms[3], { i: 4, id: x3, ref: 1, n: 20 });
   // sem prints do resto, a antiga pode só não ter aparecido
@@ -1269,6 +1274,33 @@ test("prints de materiais: um de cada, e o que não foi lido fica", () => {
   assert.deepEqual(a.stock, { 1: 5, 2: 8, 3: 9 });
   assert.equal(a.log.at(-1).at, "2027-01-02");
   assert.equal(a.plans[0].owe, undefined);
+});
+
+test("armas que sobram: saem, e quem usava passa para a igual", () => {
+  const [x1, x2] = DB.weapons.filter((w) => w.r === 4).map((w) => w.id);
+  const a = {
+    plans: [
+      { id: 1, wp: { id: x1, i: 1, from: 90, to: 90, ref: 5 } },
+      { id: 2, wp: { id: x2, i: 2, from: 70, to: 90, ref: 1 } },
+    ],
+    arms: [
+      { i: 1, id: x1, ref: 5, n: 90 },
+      { i: 2, id: x2, ref: 1, n: 70 },
+    ],
+  };
+  // no jogo ela está no 80: entra outra, e a do 90 sobra
+  const { rest } = L.takeArms(DB, a, [{ id: x1, ref: 5, n: 80 }]);
+  assert.deepEqual(rest, [1, 2]);
+  L.dropArms(a, rest);
+  assert.deepEqual(a.arms, [{ i: 3, id: x1, ref: 5, n: 80 }]);
+  assert.deepEqual(a.plans[0].wp, { id: x1, i: 3, from: 80, to: 90, ref: 5 });
+  assert.deepEqual(a.plans[1].wp, { id: x2, from: 1, to: 90, ref: 1 });
+  // linha repetida com uma carta lida diferente continua sendo a mesma
+  const row = (r, n) =>
+    [...Array(10).keys()].map((k) => ({ id: k, n, ref: 1, row: r }));
+  const two = row(0, 90);
+  two[3] = { ...two[3], n: 9 };
+  assert.equal(L.joinShots([row(1, 90), [...two, ...row(1, 20)]]).length, 20);
 });
 
 test("trocar de arma: as duas personagens trocam", () => {

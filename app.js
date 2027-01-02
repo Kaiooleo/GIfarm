@@ -3289,19 +3289,37 @@
       ${empty ? `<p class="hot">${plural(empty, "print", "prints")} sem armas nem materiais.</p>` : ""}
       <div class="row"><button type="button" class="btn main" data-do="takescan">Guardar</button>${pick()}<button type="button" class="btn" data-do="dropscan">Descartar leitura</button></div>
       ${Object.keys(SCAN_PARTS).map(part).join("")}
+      ${restHtml()}
       ${out.length ? `<h3>Não reconheci ou o site não usa</h3><div class="outs">${out.map((x, i) => `<button type="button" data-do="fix" data-v="out:${i}" aria-label="Escolher o item desta carta"><img src="${x.pic}" alt="" width="48" height="59" /></button>`).join("")}</div>` : ""}`);
   }
+  /** As armas do site que não apareceram nos prints. */
+  function restHtml() {
+    const arms = scan.list.filter((x) => !x.mat);
+    if (!arms.length) return "";
+    const { rest } = L.takeArms(DB, clone(acc()), arms);
+    if (!rest.length) return "";
+    const drop = (scan.drop = scan.drop || new Set());
+    const on = rest.some((i) => drop.has(i));
+    const row = (m) =>
+      `<label class="restrow"><input type="checkbox" data-drop="${m.i}" ${drop.has(m.i) ? "checked" : ""} />${armPic(m)}<span>${esc(weaponBy(m.id).n)}<small>Nv. ${lvText(m.n, m.up)}</small></span></label>`;
+    return `<div class="row"><h3>No site, mas não nos prints: ${num(rest.length)}</h3><button type="button" class="btn push" data-do="dropall" data-v="${on ? 0 : 1}">${on ? "Desmarcar todas" : "Marcar todas"}</button></div><p class="dim">As marcadas saem do site ao guardar. Só marque se os prints mostram todas as suas armas.</p><div class="scans">${rest.map(armOf).sort(byArm).map(row).join("")}</div>`;
+  }
   function takeScan() {
+    const gone = scan.drop || new Set();
     const list = scan.list.filter((x) => x.take);
     const arms = list.filter((x) => !x.mat);
     const mats = list.filter((x) => x.mat);
     scan = {};
-    if (!list.length) return draw();
+    if (!list.length && !gone.size) return draw();
     const put = (a) => {
       const m = mats.length && L.takeMats(a, mats, today());
-      return { m, w: arms.length && L.takeArms(DB, a, arms) };
+      const w = (arms.length || gone.size) && L.takeArms(DB, a, arms);
+      // só sai a que continua sem par depois das correções
+      const out = w ? w.rest.filter((i) => gone.has(i)) : [];
+      L.dropArms(a, out);
+      return { m, w, out };
     };
-    const { m, w } = put(clone(acc()));
+    const { m, w, out } = put(clone(acc()));
     sub = "itens";
     change(
       put,
@@ -3314,6 +3332,7 @@
         w &&
           w.same &&
           plural(w.same, "arma já estava certa", "armas já estavam certas"),
+        out.length && plural(out.length, "arma removida", "armas removidas"),
       ]
         .filter(Boolean)
         .join(", ") + ".",
@@ -4094,6 +4113,16 @@
       scan.list.filter(SCAN_PARTS[key][1]).forEach((x) => (x.take = !!+on));
       setScan(scan);
     },
+    dropall: (v) => {
+      scan.drop = new Set(
+        +v
+          ? [...document.querySelectorAll("#scanbox [data-drop]")].map(
+              (b) => +b.dataset.drop,
+            )
+          : [],
+      );
+      setScan(scan);
+    },
     dropscan: () => setScan({}),
     stopscan: () => {
       stopReaders();
@@ -4405,6 +4434,8 @@
       t.closest(".scanrow").querySelector("[data-take]").checked = true;
       return;
     }
+    if (t.dataset.drop)
+      return void scan.drop[t.checked ? "add" : "delete"](+t.dataset.drop);
     if (t.dataset.take) return (scan.list[t.dataset.take].take = t.checked);
     if (t.dataset.arm) {
       const k = t.dataset.arm;
