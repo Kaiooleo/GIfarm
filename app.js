@@ -3568,8 +3568,7 @@
     const blob = new Blob([dump()], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    const d = new Date();
-    a.download = `gifarm-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`;
+    a.download = "gifarm.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     setSaved({ at: Date.now() });
