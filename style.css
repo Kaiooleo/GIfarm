@@ -749,6 +749,12 @@ button.char {
 .hero.slim h1 {
   font-size: clamp(26px, 4vw, 34px);
 }
+.hero .lvl {
+  color: var(--el);
+  font-size: 0.68em;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .parts {
   position: sticky;
   top: 0;

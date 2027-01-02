@@ -480,12 +480,17 @@
     const w = when[i];
     const set = setNames(p);
     return `<div class="hero ${elOf(id)}${side ? " split" : ""}${slim ? " slim" : ""}">${back(id)}<div class="info">
-      <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}</h1></div>${slim ? place(i) : ""}</div>
+      <div class="who">${face(id)}<div><p class="dim">${EL[elOf(id)]} · ${WEAPON[c.w]}</p><h1>${esc(c.n)}${slim ? " " + level(p) : ""}</h1></div>${slim ? place(i) : ""}</div>
       ${r.open ? meter(r.progress) : ""}
       <div class="stats">${r.open ? `<span><b>${Math.floor(r.progress * 100)}%</b> da meta</span>` : ""}${r.resin && slim ? `<span><b>${range(...r.range)}</b> de resina</span>` : ""}${w ? `<span><b>${range(...w.days)}</b> ${w.days[1] === 1 ? "dia" : "dias"}</span><span>Pronto: <b>${dates(w.date)}</b></span>` : ""}${slim || !r.open ? `<span>Artefatos: <b>${art.toLowerCase()}</b></span>${set ? `<span><b>${esc(set)}</b></span>` : ""}` : ""}</div>
       ${slim || !lacks(r, 12) ? "" : `<div class="ics lacks">${lacks(r, 12)}</div>`}
       <div class="row">${p.off ? `<button type="button" class="btn main" data-do="start" data-v="${id}">Upar agora</button>` : r.ready ? `<button type="button" class="btn main" data-do="done" data-v="${i}">Upei tudo</button>` : ""}${buttons}</div></div>${side || ""}</div>`;
   }
+  /** O nível dele, para pôr ao lado do nome. */
+  const level = (p) => {
+    const { n, up, ask, guess } = levelOf(p);
+    return guess ? "" : `<span class="lvl">Nv. ${lvText(n, up, ask)}</span>`;
+  };
   const charCard = (id) => {
     const i = idx(id);
     const p = acc().plans[i];
@@ -1715,7 +1720,7 @@
   function levelOf(p) {
     if (p.lv) return { n: p.lv.from, up: p.lv.up, ask: p.lv.ask };
     const h = acc().have[p.id] || {};
-    return h.lv ? { n: h.lv, up: h.up, ask: h.ask } : { n: 90 };
+    return h.lv ? { n: h.lv, up: h.up, ask: h.ask } : { n: 90, guess: true };
   }
   /** Os status totais do personagem, com a arma e as peças do plano. */
   function sheetOf(p) {
@@ -2758,7 +2763,7 @@
           : `<button type="button" class="btn" data-do="weapons" data-v="${p.id}">Escolher arma</button>`
       }</article>
       <div class="tals3">${tal}</div><div class="cons" role="group" aria-label="Constelações">${stars6}</div></div>
-      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">Nível ${lvText(lv.n, lv.up, lv.ask)}${n < 5 ? ` · ${n} de 5 artefatos` : ""}</span></div>${rows}</article>${sets ? `<article class="gear">${sets}</article>` : ""}</div></div>`;
+      <div class="side"><article class="sheet"><div class="row"><h2>Status</h2><span class="dim push">${[lv.guess && "Nível 90/90", n < 5 && `${n} de 5 artefatos`].filter(Boolean).join(" · ")}</span></div>${rows}</article>${sets ? `<article class="gear">${sets}</article>` : ""}</div></div>`;
   }
 
   // ---------- Peças de artefato ----------
