@@ -89,6 +89,10 @@ A Taxa Crítica de cada um desconta o que o time dá (`teamBonus` e `critGoal`):
 
 `calc/ready.js` lista os times prontos do gcsim, um por quarteto, e `calc/all.json` tem a rotação de cada um, sempre contra um inimigo; os dois vêm de `tools/pack-sim.js`. Quem não tem arma e cinco peças entra com o build padrão do arquivo e não aparece na ordenação por dano.
 
+### Detalhes de um item e ordem
+
+Passar o mouse por um item (ou tocar nele) mostra o nome, onde conseguir, quanto tem e quanto falta. No Início, os cartões de quem está em Upando podem ser arrastados: com o mouse por qualquer parte, no toque pela alça. O lugar de um domínio é o nome do mapa (`place`), não o da fase (`dom`).
+
 ## Fases
 
 Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (metas prontas, build não), **Completos**, **Algum dia** (`off`: não reserva estoque nem entra nas contas) ou **Não tenho**. A pessoa só escolhe entre Upando e Algum dia; o resto vem de `phase()`, no `logic.js`.

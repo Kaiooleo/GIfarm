@@ -302,7 +302,7 @@
   }
   const icon = (id, label) => {
     const m = DB.mats[id];
-    return `<div class="ic r${m.r}" title="${esc(m.n)}" role="img" aria-label="${esc(m.n + (label === undefined ? "" : ": " + label))}">${sprite("mats", id, m.n)}${label === undefined ? "" : `<b>${esc(label)}</b>`}</div>`;
+    return `<div class="ic r${m.r}" data-mat="${id}" role="img" aria-label="${esc(m.n + (label === undefined ? "" : ": " + label))}">${sprite("mats", id, m.n)}${label === undefined ? "" : `<b>${esc(label)}</b>`}</div>`;
   };
   /** O elemento de um personagem; o do Viajante é o escolhido no plano. */
   const elOf = (id) => {
@@ -348,12 +348,18 @@
   const dayMonth = (d) => `${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]}`;
   const dates = ([a, b]) =>
     a === b ? dayMonth(a) : `${dayMonth(a)} a ${dayMonth(b)}`;
+  /** O item que representa uma tarefa: o de maior nível que ainda falta. */
+  const mainMat = (mats) =>
+    mats.filter((id) => sum.miss[id]).pop() || mats[mats.length - 1];
+  // o nome da fase do domínio (`dom`) não aparece: no mapa só há o do lugar
   const jobTitle = (j) => {
-    if (j.t === "book" || j.t === "wmat")
+    if (j.t === "book" || j.t === "wmat") {
+      const f = DB.fams[j.fam];
       return [
-        DB.fams[j.fam].dom,
-        DB.fams[j.fam].place + ", " + DB.fams[j.fam].reg,
+        DB.mats[mainMat(j.mats || f.ids)].n,
+        "Domínio: " + f.place + ", " + f.reg,
       ];
+    }
     if (j.t === "boss") return [DB.mats[j.mat].boss, "Chefe normal"];
     if (j.t === "week") return [j.boss, "Chefe semanal"];
     if (j.t === "gem")
@@ -361,7 +367,7 @@
     if (j.t === "mora") return ["Linha Ley de Mora", ""];
     if (j.t === "cexp") return ["Linha Ley de EXP", ""];
     const s = DB.sets.find((x) => x.id === j.set);
-    return [s.dom, "Artefatos: " + s.n];
+    return [s.n, "Domínio: " + s.place];
   };
   const daysOf = (j) => {
     const f = DB.fams[j.fam];
@@ -494,7 +500,7 @@
     const free = sort === "ordem" && !element && ids.length > 1;
     const arrow = (d, sign, label, off) =>
       `<button type="button" data-do="move" data-v="${id}:${d}" aria-label="${label}: ${esc(CH[id].n)}" title="${label}" ${off ? "disabled" : ""}>${sign}</button>`;
-    return `<article class="upc ${elOf(id)}">${free ? `<div class="mv">${arrow(-1, "↑", "Subir na ordem", !n)}${arrow(1, "↓", "Descer na ordem", n === ids.length - 1)}</div>` : ""}<a href="#p-${id}">${face(id)}<div class="who"><p>${focusId() === id ? "Foco" : n + 1 + "º"}</p><h3>${esc(CH[id].n)}</h3></div><div class="how">${meter(r.progress)}<p>${esc(status(acc().plans[i], r))}${w ? ` · ${dates(w.date)}` : ""}</p></div><div class="ics">${lacks(r, 7)}</div></a><button type="button" class="btn park" data-do="later" data-v="${id}" aria-label="Deixar ${esc(CH[id].n)} para algum dia">Algum dia</button></article>`;
+    return `<article class="upc ${elOf(id)}" ${free ? `data-drag="${id}"` : ""}>${free ? `<div class="mv">${arrow(-1, "↑", "Subir na ordem", !n)}<span class="grip" aria-hidden="true">≡</span>${arrow(1, "↓", "Descer na ordem", n === ids.length - 1)}</div>` : ""}<a href="#p-${id}" draggable="false">${face(id)}<div class="who"><p>${focusId() === id ? "Foco" : n + 1 + "º"}</p><h3>${esc(CH[id].n)}</h3></div><div class="how">${meter(r.progress)}<p>${esc(status(acc().plans[i], r))}${w ? ` · ${dates(w.date)}` : ""}</p></div><div class="ics">${lacks(r, 7)}</div></a><button type="button" class="btn park" data-do="later" data-v="${id}" aria-label="Deixar ${esc(CH[id].n)} para algum dia">Algum dia</button></article>`;
   }
   const doneToday = () => {
     const d = acc().day;
@@ -504,12 +510,7 @@
   const taskPic = (t) =>
     t.t === "art"
       ? setPic(setById(t.set))
-      : icon(
-          t.t === "cexp"
-            ? 104003
-            : t.mats.filter((id) => sum.miss[id]).pop() ||
-                t.mats[t.mats.length - 1],
-        );
+      : icon(t.t === "cexp" ? 104003 : mainMat(t.mats));
   /** Hoje, com o que marcar, e os próximos dias em linhas curtas. */
   function dayBox() {
     const [d, ...rest] = L.weekPlan(DB, acc(), each);
@@ -754,7 +755,7 @@
       .map(([n, t]) => `<p><b>${n}</b>${esc(t)}</p>`)
       .join("")}</div>`;
   const setPlace = (s) =>
-    s.dom ? `<p class="dim">${esc(s.dom + " · " + s.place)}</p>` : "";
+    s.dom ? `<p class="dim">${esc("Domínio: " + s.place)}</p>` : "";
   /** A arma no Farm: qual é e o refinamento; o nível fica na linha da meta. */
   function weaponHead(p) {
     const w = L.weaponOf(DB, p.wp);
@@ -1056,7 +1057,9 @@
         : `<div class="line">${icon(id)}<div>${esc(DB.mats[id].n)}<br /><span class="dim">${short(have)} de ${short(need)}</span></div><b class="${miss ? "hot" : "ok"}">${miss ? short(miss) : "ok"}</b></div>`;
     /** Uma fonte: o que falta dela, onde e quanto custa. */
     const source = (j) => {
-      const [place, sub] = jobTitle(j);
+      const [name, sub] = jobTitle(j);
+      // nos domínios, o nome é o do item, que já está na lista
+      const place = DB.fams[j.fam] && DB.fams[j.fam].dom ? "" : name;
       const ids =
         j.t === "cexp" ? [104003] : j.mats.filter((id) => sum.miss[id]);
       const lack = (id) =>
@@ -1207,7 +1210,7 @@
     const tile = (id) => {
       const m = DB.mats[id];
       const lack = sum.miss[id];
-      return `<div class="ic r${m.r}${+id === L.MORA ? " wide" : ""}" title="${esc(m.n)}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
+      return `<div class="ic r${m.r}${+id === L.MORA ? " wide" : ""}" data-mat="${id}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
     };
     const html = { many: "", one: {} };
     groups.forEach(({ ids, sec }, g) => {
@@ -1363,6 +1366,168 @@
       store();
     });
   }
+  /**
+   * Arrastar os cartões de quem está upando: com o mouse, por qualquer parte;
+   * no toque, pela alça, para o resto do cartão continuar rolando a página.
+   */
+  let drag = null;
+  function dragTo(y) {
+    const { card } = drag;
+    const box = (x) => x.getBoundingClientRect();
+    card.style.transform = "";
+    const before = card.previousElementSibling;
+    const after = card.nextElementSibling;
+    const mid = (x) => box(x).top + box(x).height / 2;
+    // o centro do cartão solto, e não o ponteiro, decide a troca
+    const center = y - drag.grab + box(card).height / 2;
+    if (before && center < mid(before)) before.before(card);
+    else if (after && center > mid(after)) after.after(card);
+    card.style.transform = `translateY(${y - drag.grab - box(card).top}px)`;
+  }
+  /** Perto da borda da tela, a página rola sozinha. */
+  function dragScroll() {
+    if (!drag || !drag.on) return;
+    const edge = 90;
+    const over =
+      drag.y < edge
+        ? drag.y - edge
+        : Math.max(0, drag.y - (innerHeight - edge));
+    if (over) {
+      scrollBy(0, over / 6);
+      dragTo(drag.y);
+    }
+    requestAnimationFrame(dragScroll);
+  }
+  function dragEnd(keep) {
+    if (!drag) return;
+    const { card, on } = drag;
+    drag = null;
+    if (!on) return;
+    card.classList.remove("held");
+    card.style.transform = "";
+    // o clique que vem depois de soltar não abre a ficha
+    const stop = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    addEventListener("click", stop, { capture: true, once: true });
+    setTimeout(() => removeEventListener("click", stop, true), 50);
+    const ids = [...card.parentNode.children].map((x) => +x.dataset.drag);
+    if (!keep) draw();
+    else if (ids.join() !== queue().join()) change((a) => setQueue(a, ids));
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest("[data-drag]");
+    if (!card || e.button || e.target.closest("button")) return;
+    const grip = e.target.closest(".grip");
+    if (e.pointerType !== "mouse" && !grip) return;
+    const grab = e.clientY - card.getBoundingClientRect().top;
+    drag = { card, grab, y: e.clientY, from: e.clientY, id: e.pointerId };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.y = e.clientY;
+    if (!drag.on) {
+      if (Math.abs(e.clientY - drag.from) < 6) return;
+      drag.on = true;
+      drag.card.classList.add("held");
+      hideItem();
+      getSelection().removeAllRanges();
+      requestAnimationFrame(dragScroll);
+    }
+    dragTo(e.clientY);
+  });
+  document.addEventListener("pointerup", () => dragEnd(true));
+  document.addEventListener("pointercancel", () => dragEnd(false));
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") dragEnd(false);
+  });
+  // ---------- detalhes de um item ----------
+  const FROM = {
+    gem: "Chefes normais e semanais do elemento",
+    common: "Inimigos comuns",
+    elite: "Inimigos de elite",
+    mora: "Linha Ley de Mora",
+    cexp: "Linha Ley de EXP",
+    wexp: "Expedições e forja",
+    crown: "Eventos",
+    solvent: "Chefes semanais",
+  };
+  /** Onde se consegue: o lugar e, se houver, os dias. */
+  function whereFrom(m) {
+    const f = DB.fams[m.f];
+    if (f && f.dom)
+      return [`Domínio: ${f.place}, ${f.reg}`, daysOf({ fam: m.f })];
+    if (m.t === "local") return [m.reg];
+    if (m.boss)
+      return [
+        `${m.boss} · ${m.t === "week" ? "chefe semanal" : "chefe normal"}`,
+      ];
+    return [FROM[f ? f.t : m.t]];
+  }
+  const tipBox = document.body.appendChild(document.createElement("div"));
+  tipBox.className = "itemtip";
+  // popover: fica por cima até das janelas abertas
+  tipBox.popover = "manual";
+  let tipFor = null;
+  function hideItem() {
+    if (!tipFor) return;
+    tipFor = null;
+    if (tipBox.matches(":popover-open")) tipBox.hidePopover();
+  }
+  function showItem(el) {
+    if (el === tipFor || !tipBox.showPopover) return;
+    hideItem();
+    tipFor = el;
+    const id = +el.dataset.mat;
+    const m = DB.mats[id];
+    const miss = Math.ceil(sum.miss[id] || 0);
+    const who = acc()
+      .plans.filter((p, i) => !p.off && each[i].miss[id] > 0)
+      .map((p) => p.id);
+    tipBox.innerHTML = `<h3>${esc(m.n)}</h3>${stars(m.r)}${whereFrom(m)
+      .filter(Boolean)
+      .map((t) => `<p>${esc(t)}</p>`)
+      .join(
+        "",
+      )}<div><span>Você tem</span><b>${num(acc().stock[id] || 0)}</b></div>${miss ? `<div><span>Falta no total</span><b class="hot">${num(miss)}</b></div>` : ""}${who.length ? `<div><span>Para</span>${faces(who)}</div>` : ""}`;
+    tipBox.showPopover();
+    const r = el.getBoundingClientRect();
+    const w = tipBox.offsetWidth;
+    const h = tipBox.offsetHeight;
+    const x = r.left + r.width / 2 - w / 2;
+    const up = r.top - h - 8;
+    tipBox.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + "px";
+    tipBox.style.top =
+      (up > 8 ? up : Math.min(r.bottom + 8, innerHeight - h - 8)) + "px";
+  }
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || (drag && drag.on)) return;
+    const el = e.target.closest("[data-mat]");
+    if (el) showItem(el);
+    else hideItem();
+  });
+  // no toque, tocar no item mostra os detalhes; botões e caixas seguem iguais
+  let touched = false;
+  document.addEventListener("pointerdown", (e) => {
+    touched = e.pointerType !== "mouse";
+    if (!touched) hideItem();
+  });
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!touched) return;
+      const el = e.target.closest("[data-mat]");
+      if (!el || el === tipFor || el.closest("button, label"))
+        return hideItem();
+      e.preventDefault();
+      e.stopPropagation();
+      showItem(el);
+    },
+    true,
+  );
+  addEventListener("scroll", hideItem, { passive: true, capture: true });
+  addEventListener("hashchange", hideItem);
   // ---------- Status ----------
   const STAT = {
     hp: "Vida",
