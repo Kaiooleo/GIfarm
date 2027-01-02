@@ -173,7 +173,7 @@
         for (let n = t[0] + 1; n <= t[1]; n++)
           merge(need, talentCost(DB, ch, n));
     const w = p.wp && weaponOf(DB, p.wp);
-    if (w) {
+    if (w && !w.free) {
       const table = DB.exp.weapon[w.r];
       wexp = Math.max(0, table[p.wp.to - 1] - table[p.wp.from - 1]);
       add(need, MORA, Math.ceil(wexp / 10));

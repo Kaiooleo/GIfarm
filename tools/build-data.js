@@ -305,9 +305,23 @@ for (const [id] of L.FORGE) mat(id, { t: "ore" });
 const weapons = [];
 for (const name of all(g.weapons)) {
   const en = g.weapons(name);
+  const pt = g.weapons(name, PT) || en;
+  // sobe nas estátuas de Snezhnaya, sem gastar nada (`free`)
+  if (en.id === 11521) {
+    weapons.push({
+      id: en.id,
+      n: pt.name,
+      k: goodKey(en.name),
+      w: en.weaponType.replace("WEAPON_", ""),
+      r: en.rarity,
+      free: 1,
+      ...weaponInfo(pt),
+      v: versionOf(en),
+    });
+    continue;
+  }
   if (en.rarity < 3 || !en.costs.ascend1 || en.costs.ascend1.length < 4)
     continue;
-  const pt = g.weapons(name, PT) || en;
   const a = en.costs;
   const w = {
     id: en.id,

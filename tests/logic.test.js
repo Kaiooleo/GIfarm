@@ -1303,6 +1303,12 @@ test("armas que sobram: saem, e quem usava passa para a igual", () => {
   assert.equal(L.joinShots([row(1, 90), [...two, ...row(1, 20)]]).length, 20);
 });
 
+test("arma que sobe sem gastar nada não pede farm", () => {
+  const w = DB.weapons.find((x) => x.free);
+  const p = { id: DB.chars[0].id, wp: { id: w.id, from: 1, to: 90 } };
+  assert.deepEqual(L.planCost(DB, p), { need: {}, cexp: 0, wexp: 0 });
+});
+
 test("trocar de arma: as duas personagens trocam", () => {
   const A = { id: 11, i: 1, from: 90, to: 90, ref: 1 };
   const B = { id: 12, i: 2, from: 50, to: 80, ref: 5 };

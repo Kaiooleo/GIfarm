@@ -110,15 +110,21 @@ async function sheet(files, cols, size, out) {
     80,
     "mats.webp",
   );
-  // SO=mats: só a folha de materiais, sem mexer nas outras
-  if (process.env.SO === "mats") {
+  const weapons = await sheet(
+    DB.weapons.map((w) => [w.id, w.k, weaponFiles[w.k]]),
+    20,
+    96,
+    "weapons.webp",
+  );
+  // SO=itens: só as folhas de materiais e de armas, sem mexer nas outras
+  if (process.env.SO === "itens") {
     const file = path.join(__dirname, "../icons.js");
     global.window = {};
     require(file);
     fs.writeFileSync(
       file,
       "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
-        JSON.stringify({ ...window.ICONS, mats }) +
+        JSON.stringify({ ...window.ICONS, mats, weapons }) +
         ";\n",
     );
     return;
@@ -135,12 +141,6 @@ async function sheet(files, cols, size, out) {
     12,
     192,
     "chars.webp",
-  );
-  const weapons = await sheet(
-    DB.weapons.map((w) => [w.id, w.k, weaponFiles[w.k]]),
-    20,
-    96,
-    "weapons.webp",
   );
   // peças: 4 flor, 2 pluma, 5 areia, 1 cálice, 3 tiara; posição = id do set e peça
   const adir = path.join(chars, "../artifacts");
