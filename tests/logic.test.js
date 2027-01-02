@@ -1294,6 +1294,39 @@ test("progresso: um retrato por dia, com as metas de hoje", () => {
   assert.equal(a.hist[1].stock, undefined);
 });
 
+test("minérios do ferreiro viram EXP de arma", () => {
+  const w = DB.weapons.find((x) => x.r === 5);
+  const p = { id: DB.chars[0].id, wp: { id: w.id, from: 1, to: 20 } };
+  const plan = (stock) => {
+    const r = L.takePlan(DB, stock, p);
+    return { r, stock };
+  };
+  const exp = plan({}).r.wexp;
+  assert.ok(exp > 0);
+  // cristal primeiro, só o bastante; a Mora da forja também sai do estoque
+  const n = Math.ceil(exp / 10000);
+  const { r, stock } = plan({ 101003: 1000, 101001: 1000, 202: 1e7 });
+  assert.equal(r.wexp, 0);
+  assert.deepEqual(r.conv.forge, [[101003, n * 4, 104013, n]]);
+  assert.equal(stock[101003], 1000 - n * 4);
+  assert.equal(stock[101001], 1000);
+  assert.ok(r.conv.mora >= n * 50);
+  // o minério pronto vem antes da forja
+  const ore = plan({ 104013: 1000, 101003: 1000 });
+  assert.deepEqual(ore.r.conv.forge, []);
+  // mais de um dia de forja: a EXP conta, mas ainda não dá para upar
+  const big = { ...p, wp: { id: w.id, from: 1, to: 90 } };
+  const stock2 = Object.fromEntries(
+    Object.keys(DB.mats).map((id) => [id, 1e6]),
+  );
+  for (const id of [104011, 104012, 104013]) stock2[id] = 0;
+  const acc = { plans: [big], stock: stock2, opt: { wl: 8 } };
+  const [x] = L.byChar(DB, acc);
+  assert.equal(x.wexp, 0);
+  assert.ok(x.conv.forged > L.FORGE_DAY);
+  assert.equal(x.ready, false);
+});
+
 test("recomendação do site: só no que o guia não diz, e bate com os guias", () => {
   const R = require("../roles.js");
   const TIPS = require("../tips.js");

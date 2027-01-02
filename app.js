@@ -79,6 +79,7 @@
     mora: "base",
     cexp: "base",
     wexp: "base",
+    ore: "base",
     crown: "book",
     week: "boss",
     boss: "boss",
@@ -962,7 +963,7 @@
     return `<fieldset><label>Elemento<select data-el="${p.id}">${els.join("")}</select></label><label>Gêmeo<select data-twin="${p.id}">${option("M", "Aether", acc().opt.twin)}${option("F", "Lumine", acc().opt.twin)}</select></label></fieldset>`;
   }
   /** O que passar na bancada para as metas: 3 de um nível → 1 do seguinte. */
-  function convBox({ made, swap, mora }) {
+  function convBox({ made, swap, mora, forge, forged }) {
     const one = (from, to) =>
       `<div class="conv">${from.map((x) => icon(...x)).join('<i aria-hidden="true">+</i>')}<i aria-hidden="true">→</i>${icon(...to)}</div>`;
     const list = Object.keys(made).map((id) => {
@@ -982,10 +983,15 @@
           [to, num(n)],
         ),
       );
+    for (const [from, q, to, n] of forge)
+      list.push(one([[from, num(q)]], [to, num(n)]));
+    const days = Math.ceil(forged / L.FORGE_DAY);
     return section(
       "Converter",
       list.length && `<div class="convs">${list.join("")}</div>`,
-      mora ? `<span class="dim push">${num(mora)} de Mora</span>` : "",
+      mora
+        ? `<span class="dim push">${num(mora)} de Mora${days > 1 ? ` · ${days} dias de forja` : ""}</span>`
+        : "",
     );
   }
   function partFarm(p, r, i) {
@@ -1217,6 +1223,37 @@
     Object.keys(DB.mats)
       .filter((id) => tabOf(id) === t)
       .sort((x, y) => (DB.mats[x].f ?? 0) - (DB.mats[y].f ?? 0) || x - y);
+  const REGIONS = [
+    ...new Set(
+      Object.values(DB.mats)
+        .filter((m) => m.t === "local")
+        .map((m) => m.reg.replace(/^Especialidade d[eao]s? /, "")),
+    ),
+  ];
+  /** A parte da aba em que um material aparece, na ordem em que vêm. */
+  const SECTIONS = [
+    "",
+    "Para forjar",
+    ...REGIONS,
+    "Coroa e missão",
+    "Chefes semanais",
+    "Solvente dos Sonhos",
+    "Chefes de mundo",
+  ];
+  function sectionOf(m) {
+    const f = m.f !== undefined && DB.fams[m.f];
+    if (f) return f.reg || "";
+    return (
+      {
+        local: (m.reg || "").replace(/^Especialidade d[eao]s? /, ""),
+        ore: "Para forjar",
+        crown: "Coroa e missão",
+        week: "Chefes semanais",
+        solvent: "Solvente dos Sonhos",
+        boss: "Chefes de mundo",
+      }[m.t] || ""
+    );
+  }
   function stockRows() {
     const q = plain(find.trim());
     if (tab === "arms" && !q) return armRows();
@@ -1240,7 +1277,7 @@
           ? "f" + m.f
           : m.t === "week"
             ? "w" + m.bid
-            : ["cexp", "wexp"].includes(m.t)
+            : ["cexp", "wexp", "ore"].includes(m.t)
               ? m.t
               : "m" + id;
       if (
@@ -1248,16 +1285,13 @@
         !(
           foc.has(g) ||
           foc.has("m" + id) ||
-          (exp && (m.t === "cexp" || m.t === "wexp"))
+          (exp && ["cexp", "wexp", "ore"].includes(m.t))
         )
       )
         continue;
       if (!groups.has(g))
         groups.set(g, {
-          sec:
-            m.t === "local"
-              ? m.reg.replace(/^Especialidade d[eao]s? /, "")
-              : "",
+          sec: sectionOf(m),
           ids: [],
         });
       if (m.f !== undefined) groups.get(g).ids = DB.fams[m.f].ids;
@@ -1276,22 +1310,23 @@
       const lack = sum.miss[id];
       return `<div class="ic r${m.r}${+id === L.MORA ? " wide" : ""}" data-mat="${id}">${sprite("mats", id, m.n)}${lack ? `<span class="lack">-${short(lack)}</span>` : ""}<input id="s${id}" data-mat="${id}" type="number" min="0" inputmode="numeric" aria-label="${esc(m.n)}" value="${acc().stock[id] || 0}" /></div>`;
     };
-    const html = { many: "", one: {} };
+    const html = {};
     groups.forEach(({ ids, sec }, g) => {
-      const box = `<article class="fam"><h3>${esc(name(g, ids))}</h3><div>${ids.map(tile).join("")}</div></article>`;
-      if (ids.length > 1 || +ids[0] === L.MORA) html.many += box;
-      else html.one[sec] = (html.one[sec] || "") + box;
+      const box = `<article class="fam">${g === "ore" || ids.includes(String(L.SOLVENT_ID)) ? "" : `<h3>${esc(name(g, ids))}</h3>`}<div>${ids.map(tile).join("")}</div></article>`;
+      const to = (html[sec] = html[sec] || ["", ""]);
+      to[
+        ids.length > 1 || +ids[0] === L.MORA || sec === "Chefes semanais"
+          ? 0
+          : 1
+      ] += box;
     });
-    const ones = Object.entries(html.one)
-      .map(
-        ([s, h]) =>
-          `<section>${s ? `<div class="row"><h2>${esc(s)}</h2></div>` : ""}<div class="fams one">${h}</div></section>`,
-      )
-      .join("");
     return (
-      (html.many
-        ? `<section><div class="fams">${html.many}</div></section>`
-        : "") + ones ||
+      SECTIONS.filter((x) => html[x])
+        .map((x) => {
+          const [many, one] = html[x];
+          return `<section>${x ? `<div class="row"><h2>${esc(x)}</h2></div>` : ""}${many ? `<div class="fams">${many}</div>` : ""}${one ? `<div class="fams one">${one}</div>` : ""}</section>`;
+        })
+        .join("") ||
       `<p class="dim">${q ? "Nenhum material com esse nome." : "Nada do foco nesta aba."}</p>`
     );
   }

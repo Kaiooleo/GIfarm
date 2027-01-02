@@ -105,6 +105,19 @@ async function sheet(files, cols, size, out) {
     80,
     "mats.webp",
   );
+  // SO=mats: só a folha de materiais, sem mexer nas outras
+  if (process.env.SO === "mats") {
+    const file = path.join(__dirname, "../icons.js");
+    global.window = {};
+    require(file);
+    fs.writeFileSync(
+      file,
+      "/* Gerado por tools/build-icons.js. */\nwindow.ICONS = " +
+        JSON.stringify({ ...window.ICONS, mats }) +
+        ";\n",
+    );
+    return;
+  }
   const faces = await sheet(
     [
       ...DB.chars.map((c) => [

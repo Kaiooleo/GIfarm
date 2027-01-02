@@ -19,6 +19,20 @@
     [104012, 2000],
     [104011, 400],
   ];
+  /*
+   * Forja do ferreiro: [minério, quantos, o que vira, Mora]. Receitas da wiki
+   * (Forging). O Pedaço de Cristal Mágico fica fora: a receita dele gasta resina.
+   */
+  const FORGE = [
+    [101003, 4, 104013, 50],
+    [101008, 4, 104013, 50],
+    [101009, 4, 104013, 50],
+    [101010, 4, 104013, 50],
+    [101002, 3, 104012, 10],
+    [101006, 3, 104012, 10],
+    [101001, 2, 104011, 5],
+  ];
+  const FORGE_DAY = 400000; // EXP de arma que dá para forjar por dia
   const CAPS = [20, 40, 50, 60, 70, 80]; // níveis em que se eleva
   const DAY = 200; // resina por dia usada nas contas (a regeneração natural é 180)
 
@@ -425,15 +439,41 @@
       }
     return exp;
   }
+  /**
+   * Forja o que falta de EXP de arma; devolve o que ainda falta. Em `conv` ficam
+   * as receitas usadas, a EXP forjada e a Mora, que sai do estoque ou de `miss`.
+   */
+  function forge(stock, exp, conv, miss) {
+    conv.forge = [];
+    conv.forged = 0;
+    let mora = 0;
+    for (const [id, q, to, cost] of FORGE) {
+      if (exp <= 0) break;
+      const each = WEXP.find((x) => x[0] === to)[1];
+      const n = Math.min(
+        Math.floor((stock[id] || 0) / q),
+        Math.ceil(exp / each),
+      );
+      if (!n) continue;
+      stock[id] -= n * q;
+      conv.forge.push([id, n * q, to, n]);
+      conv.forged += n * each;
+      exp -= n * each;
+      mora += n * cost;
+    }
+    const paid = Math.min(stock[MORA] || 0, mora);
+    if (paid) stock[MORA] -= paid;
+    if (mora > paid) add(miss, MORA, mora - paid);
+    conv.mora = (conv.mora || 0) + mora;
+    return Math.max(0, exp);
+  }
   function takePlan(DB, stock, p) {
     const c = planCost(DB, p);
     const conv = {};
-    return {
-      miss: take(DB, stock, c.need, conv),
-      conv,
-      cexp: takeExp(stock, CEXP, c.cexp),
-      wexp: takeExp(stock, WEXP, c.wexp),
-    };
+    const miss = take(DB, stock, c.need, conv);
+    const cexp = takeExp(stock, CEXP, c.cexp);
+    const wexp = forge(stock, takeExp(stock, WEXP, c.wexp), conv, miss);
+    return { miss, conv, cexp, wexp };
   }
 
   // ---------- Resina ----------
@@ -694,9 +734,9 @@
     const haveW = expIn(stock, WEXP);
     const conv = {};
     const miss = take(DB, stock, need, conv);
-    if (conv.mora) add(need, MORA, conv.mora);
     const missC = Math.max(0, cexp - haveC);
-    const missW = Math.max(0, wexp - haveW);
+    const missW = forge(stock, Math.max(0, wexp - haveW), conv, miss);
+    if (conv.mora) add(need, MORA, conv.mora);
     const jobs = jobsFor(DB, miss, missC, worldLevel(acc));
     const resin = resinOf(jobs);
     return {
@@ -705,7 +745,7 @@
       jobs,
       resin,
       range: resinRange(jobs),
-      exp: { cexp, wexp, haveC, haveW, missC, missW },
+      exp: { cexp, wexp, haveC, haveW: haveW + conv.forged, missC, missW },
     };
   }
 
@@ -1026,8 +1066,13 @@
     return out;
   }
 
+  // com mais de um dia de forja pela frente, ainda não dá para upar
   const isReady = (r) =>
-    !!r && !r.cexp && !r.wexp && !Object.keys(r.miss).length;
+    !!r &&
+    !r.cexp &&
+    !r.wexp &&
+    !Object.keys(r.miss).length &&
+    !(r.conv && r.conv.forged > FORGE_DAY);
 
   // ---------- Status ----------
   // "ST" é o conteúdo de stats.js. Porcentagens vão de 0 a 1; nos subatributos
@@ -2186,6 +2231,8 @@
     CEXP,
     expIn,
     WEXP,
+    FORGE,
+    FORGE_DAY,
     CAPS,
     DAY,
     SOURCES,

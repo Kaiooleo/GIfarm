@@ -287,6 +287,21 @@ function weaponInfo(pt) {
   } else o.pt = refs.map((r) => flat(r.description));
   return o;
 }
+// os chefes semanais dão três itens: os que ninguém usa ainda entram para contar
+// no estoque, porque o Solvente troca um pelo outro
+for (const id of Object.keys(mats).filter((id) => mats[id].t === "week")) {
+  const e = enemies.find((x) => x.id === mats[id].bid);
+  for (const r of (e && e.rewardPreview) || []) {
+    const m = byId[r.id];
+    if (!m || mats[r.id] || m.en.rarity !== 5) continue;
+    if (m.en.typeText !== byId[id].en.typeText || GEMS[r.id - (r.id % 10) + 1])
+      continue;
+    Object.assign(mats[mat(r.id, { t: "week" })], bossOf(r.id));
+  }
+}
+// minérios que o ferreiro transforma em EXP de arma
+for (const [id] of L.FORGE) mat(id, { t: "ore" });
+
 const weapons = [];
 for (const name of all(g.weapons)) {
   const en = g.weapons(name);

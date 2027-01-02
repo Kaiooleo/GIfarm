@@ -126,6 +126,10 @@ Cada personagem está em uma aba: **Upando** (tem meta aberta), **Artefatos** (m
 - Quem termina as metas vai para Artefatos e o próximo vira o foco. Os artefatos (em "Farmando" e com o set escolhido) só recebem o que sobrar de todos os que estão upando, a não ser que a pessoa escolha "Focar artefatos": aí o personagem fica na frente (`artFocus`) e recebe toda a resina.
 - Dados antigos tinham foco e fila à parte (`focus`); `oneOrder`, no `app.js`, converte.
 
+## Forja
+
+Os minérios do ferreiro (`t: "ore"`) contam como EXP de arma: o que os minérios de refinamento não cobrem sai deles (`FORGE` e `forge`, no `logic.js`), do cristal ao ferro, com a Mora da receita. Aparece em "Converter". As receitas são da [wiki](https://genshin-impact.fandom.com/wiki/Forging), porque a genshin-db não as tem; o limite de 400 mil de EXP por dia é o da página do [Mystic Enhancement Ore](https://genshin-impact.fandom.com/wiki/Mystic_Enhancement_Ore) (páginas antigas dizem 300 mil). Acima dele, a meta ainda não fica "pronta para upar". O Pedaço de Cristal Mágico fica fora, porque gasta resina.
+
 ## Subir nível e minhas armas
 
 - Subir um nível (`+` ou `»`) não mexe no estoque: fica em `plans[].owe` o nível de partida, e a ficha pergunta "Descontar do estoque?". Só o "Sim" desconta (`settle`, no `logic.js`), com um recibo por nível em `paid`, para o `−` devolver. Importar o estoque apaga a pergunta, porque o arquivo já vem sem o que foi gasto. "Upei tudo" continua descontando na hora.
