@@ -1622,6 +1622,9 @@ dialog.wide {
 .tiles .ic {
   width: 68px;
 }
+.look .top {
+  padding-top: 6px;
+}
 .armpic {
   position: relative;
   flex: none;
