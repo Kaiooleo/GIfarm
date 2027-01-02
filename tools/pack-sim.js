@@ -6,6 +6,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const genshindb = require("genshin-db");
 const DB = require("../data.js");
 const ROLES = require("../roles.js");
 const { roleOf, recOf } = require("../logic.js");
@@ -144,6 +145,38 @@ function usualMains(key) {
  * Quem é jogado dos dois jeitos fica com o melhor deles (roles.js) e o outro em
  * `alt`. Sem time num dos jeitos, a conta vale só para o outro.
  */
+/** Os talentos que dão escudo ou cura e o atributo com que crescem. */
+const GROWS = [
+  [/Elemental Mastery/, "em"],
+  [/Max HP/, "hp%"],
+  [/DEF/, "def%"],
+  [/ATK/, "atk%"],
+];
+function careOf(k) {
+  const [name, el] = k.split(":");
+  const q = el
+    ? `Traveler (${el[0]}${el.slice(1).toLowerCase()})`
+    : DB.chars.find((c) => c.k === name).n;
+  const opt = {
+    queryLanguages: ["Portuguese", "English"],
+    resultLanguage: "English",
+  };
+  const t = genshindb.talents(q, opt);
+  if (!t) throw new Error("sem talentos: " + k);
+  const out = [];
+  [t.combat1, t.combat2, t.combat3].forEach((x, i) => {
+    for (const l of (x.attributes || { labels: [] }).labels) {
+      const [what, how] = l.split("|");
+      const kind = /Absorption/.test(what)
+        ? "escudo"
+        : /Heal|HP Regen|^(Continuous )?Regeneration/.test(what) && "cura";
+      const by = GROWS.find(([re]) => re.test(how.replace("DEF DMG", "")));
+      if (kind && by && !out.some((o) => o[0] === i && o[1] === kind))
+        out.push([i, kind, by[1]]);
+    }
+  });
+  return out;
+}
 // de build-rec.js, se já foi rodado
 const recAt = path.join(dir, "rec.json");
 const rec = fs.existsSync(recAt) ? JSON.parse(fs.readFileSync(recAt)) : {};
@@ -160,7 +193,7 @@ for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k]))) {
       ...res[key],
       role,
       main: usualMains(key),
-      rec: rec[key] && recOf(rec[key]),
+      rec: rec[key] && recOf(rec[key], role, careOf(k)),
     };
     if (i) res[k].alt = one;
     else {

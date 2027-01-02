@@ -2291,12 +2291,16 @@
       .map((n, i) => `<div><span>${n}</span><b>${esc(mainOf[i])}</b></div>`)
       .join("");
     // sem as constelações, como na meta da aba Farm
+    const gives = (k) => {
+      const all = (tip.care || []).filter((x) => x[0] === k).map((x) => x[1]);
+      return all.length ? `<small>${all.join(" e ")}</small>` : "";
+    };
     const tals = (lv || tip.order || [])
       .map((n, k) => {
         const own = (acc().have[p.id] || {}).tal || [];
         const v = (p.tal && p.tal[k] && p.tal[k][0]) || own[k] || 1;
         if (!lv)
-          return `<div class="t"><span>${skillPic(p.id, k)}${TAL[k]}</span><b>${n ? n + "º" : "não precisa"}</b></div>`;
+          return `<div class="t"><span>${skillPic(p.id, k)}<span>${TAL[k]}${gives(k)}</span></span><b>${n ? n + "º" : "não precisa"}</b></div>`;
         return `<div class="t"><span>${skillPic(p.id, k)}${TAL[k]}</span><b><em class="${v < n ? "not" : "yes"}">${v}</em> / ${n}</b></div>`;
       })
       .join("");

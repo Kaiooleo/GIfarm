@@ -47,10 +47,12 @@ const level = (cfg, n, t) =>
     l.replace(/talent=[\d,]+/, `talent=${t.join()}`),
   );
 
+const only = process.env.SO && process.env.SO.split(",");
 const jobs = [];
 const list = [];
 for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k])))
   for (const s of [SIM[k], SIM[k] && SIM[k].alt].filter(Boolean)) {
+    if (only && !only.includes(k + "@" + s.role)) continue;
     const key = by[k + "@" + s.role] ? k + "@" + s.role : k;
     by[key].teams.forEach(([f, n, i], t) => {
       const id = `${k}@${s.role}|${t}|`;
@@ -77,7 +79,9 @@ for (const k of Object.keys(ROLES.of).filter((k) => /[>=]/.test(ROLES.of[k])))
         n,
       );
       for (const e of ER) add("er" + e, plus(free, n, `er=${e}`));
-      list.push({ k, role: s.role, by: s.by, id, cfg, n });
+      // fora de campo vale o dano do time: conta o que ele dá aos outros
+      const by = s.role === "off" ? "team" : s.by;
+      list.push({ k, role: s.role, by, id, cfg, n });
     });
   }
 const out = {};
@@ -90,7 +94,9 @@ for (const l of r.stdout.toString().split("\n"))
     const o = JSON.parse(l);
     out[o.id] = o;
   }
-const rows = {};
+const file = path.join(TMP, "rec.json");
+const rows = only ? JSON.parse(fs.readFileSync(file)) : {};
+for (const k of only || []) delete rows[k];
 for (const { k, role, by: m, id, cfg, n } of list) {
   const v = (x) => (out[id + x] && !out[id + x].err ? out[id + x][m] : 0);
   const base = v("t");
@@ -122,5 +128,5 @@ for (const { k, role, by: m, id, cfg, n } of list) {
     spare: !need && own > 1.1,
   });
 }
-fs.writeFileSync(path.join(TMP, "rec.json"), JSON.stringify(rows));
+fs.writeFileSync(file, JSON.stringify(rows));
 console.log(Object.keys(rows).length, "contas");

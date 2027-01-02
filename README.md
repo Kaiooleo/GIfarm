@@ -74,12 +74,14 @@ Quem joga dos dois jeitos tem metas, talentos, atributos, armas e sets separados
 
 A recomendação sai de `tools/build-rec.js`, que mede nos times simulados daquele jeito:
 
-- **Talentos:** quanto o dano cai com cada um no nível 6 em vez do 9. Só conta dano: escudo e cura não entram.
+- **Talentos:** quanto o dano cai com cada um no nível 6 em vez do 9. Fora de campo, o dano é o do time, para contar o que ele dá aos outros. Talento de escudo ou cura (dados do jogo) fica em 1º fora de campo; em campo, entra depois dos de dano.
 - **Subatributos:** quanto rendem cinco aumentos de cada um.
 - **Recarga:** a menor que mantém 97% do dano, do time do meio ao mais exigente.
 - **Atributos principais:** os mais usados nesses times.
 
 Sem time simulado, ela vem do kit (`rec`, no `roles.js`).
+
+Buffs e debuffs, de personagens, armas, sets e ressonâncias, já entram em toda simulação. Quem causa menos de 20% do dano é medido pelo dano do time; os outros, pelo próprio. Com os 88 medidos pelo próprio dano, comparar pelo do time só mudaria o melhor set da Escoffier, que por isso usa o do time.
 
 ### Calcular com os meus artefatos
 

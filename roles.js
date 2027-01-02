@@ -436,6 +436,7 @@
       off: {
         rec: {
           order: [0, 2, 1],
+          care: [[2, "cura"]],
           main: ["Proficiência ou Recarga", "Proficiência", "Proficiência"],
           subs: "Recarga até o Supremo voltar, Proficiência",
           set: [
@@ -526,6 +527,7 @@
       on: {
         rec: {
           order: [0, 1, 2],
+          care: [[1, "escudo"]],
           main: ["ATQ", "ATQ", "Crítico"],
           subs: "Crítico, ATQ, Recarga",
         },
@@ -542,6 +544,7 @@
       on: {
         rec: {
           order: [3, 1, 2],
+          care: [[1, "escudo"]],
           main: ["ATQ", "ATQ", "Crítico"],
           subs: "Recarga, Crítico, ATQ, Proficiência",
         },
@@ -557,5 +560,6 @@
         },
       },
     },
+    xinyan: { off: { goal: [] } },
   },
 });

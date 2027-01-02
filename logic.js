@@ -692,7 +692,7 @@
    * A recomendação do site para o que nenhum guia diz, a partir do que cada
    * coisa rendeu nos times simulados (tools/build-rec.js), com um item por time.
    */
-  function recOf(rows) {
+  function recOf(rows, role, care = []) {
     const mean = (f) => rows.reduce((a, r) => a + f(r), 0) / rows.length;
     const tal = [0, 1, 2].map((q) => mean((r) => r.tal[q]));
     const top = Math.max(...tal);
@@ -706,7 +706,21 @@
     const sub = { crit: mean((r) => Math.max(r.sub.cr, r.sub.cd)) };
     for (const k of Object.keys(REC))
       if (k !== "crit") sub[k] = mean((r) => r.sub[k]);
+    const order = use.length
+      ? tal.map((v) => (use.includes(v) ? place[rank.indexOf(v)] : 0))
+      : [0, 0, 0];
+    // escudo e cura: fora de campo valem tanto quanto o dano; em campo, depois
+    const last = Math.max(...order) + 1;
+    for (const [q] of care) {
+      if (role === "off") order[q] = 1;
+      else if (!order[q]) order[q] = last;
+    }
     const best = Math.max(...Object.values(sub));
+    const grow = [...new Set(care.map((x) => REC[x[2]]))];
+    const hurt = Object.keys(sub)
+      .filter((k) => best >= 0.003 && sub[k] >= best * 0.25)
+      .sort((a, b) => sub[b] - sub[a])
+      .map((k) => REC[k]);
     const ers = rows
       .filter((r) => !r.spare)
       .map((r) => Math.round(r.er * 20) * 5)
@@ -716,15 +730,11 @@
     if (ers.length === 2) er[0] = Math.round((ers[0] + ers[1]) / 10) * 5;
     const need = er[0] > 110;
     return {
-      order: use.length
-        ? tal.map((v) => (use.includes(v) ? place[rank.indexOf(v)] : 0))
-        : null,
+      order: order.some(Boolean) ? order : null,
+      care: care.length ? care.map((x) => x.slice(0, 2)) : undefined,
       subs: [
         need && "Recarga até a meta",
-        ...Object.keys(sub)
-          .filter((k) => best >= 0.003 && sub[k] >= best * 0.25)
-          .sort((a, b) => sub[b] - sub[a])
-          .map((k) => REC[k]),
+        ...new Set(role === "off" ? [...grow, ...hurt] : [...hurt, ...grow]),
       ]
         .filter(Boolean)
         .join(", "),
@@ -742,7 +752,10 @@
       out[k] = v;
       out.est.push(k);
     };
-    if (!tip.lv && !tip.order) put("order", rec.order);
+    if (!tip.lv && !tip.order) {
+      put("order", rec.order);
+      out.care = rec.care;
+    }
     if (!(tip.goal || []).length && rec.free) out.noEr = true;
     if (!(tip.goal || []).length)
       put("goal", rec.er && [["enerRech_", ...rec.er, "estimado"]]);

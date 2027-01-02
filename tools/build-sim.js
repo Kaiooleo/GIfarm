@@ -20,6 +20,9 @@ const [, , GC, BIN, TMP] = process.argv;
 
 // presas a outro jogo, sem efeito fora dele
 const SKIP = ["predator", "swordofdescension"];
+// causa bastante dano, mas o melhor para o time é outro: nos demais, o set e a
+// arma que mais rendem para o próprio dano também são os melhores para o time
+const GIVES = ["escoffier"];
 
 // ---------- personagens: apelidos do gcsim ----------
 const alias = {};
@@ -304,7 +307,7 @@ for (const [k, role] of only.flatMap((k) =>
   const mine = usual(fit.length ? fit : all, k, role);
   // dano próprio quando ele responde por boa parte do time; senão, o do time
   const share = median(mine.map((t) => t.r.char / t.r.team));
-  const metric = share >= 0.2 ? "char" : "team";
+  const metric = share >= 0.2 && !GIVES.includes(k) ? "char" : "team";
   const pick = (
     metric === "char"
       ? mine.filter((t) => t.r.char / t.r.team >= share * 0.75)
